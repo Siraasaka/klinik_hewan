@@ -96,7 +96,17 @@ docs/SPEC/           spesifikasi per fitur
 - `@types/node` dipin ke `^22`; vitest 5 menolak `^20`.
 - `vitest.config.mts` (bukan `.ts`) untuk menghindari peringatan ESM/CJS.
 - Docker/Postgres tidak tersedia lokal. Migrasi divalidasi dengan parser SQL, lalu
-  dijalankan ke Supabase saat kredensial tersedia.
+  diterapkan ke Supabase lewat MCP (`apply_migration`).
+- **Project Supabase tidak memberi GRANT otomatis.** Tabel baru perlu `GRANT` ke
+  `authenticated`/`service_role` (lihat `supabase/migrations/0010_grants.sql`);
+  tanpa itu query gagal `permission denied` walau RLS sudah benar.
+- **Seed user auth wajib mengisi** `confirmation_token`, `recovery_token`,
+  `email_change_token_new`, `email_change` dengan `''`. NULL membuat login gagal
+  dengan `Database error querying schema`.
+- `apply_migration` MCP memakai timestamp per detik — beri jeda ~1,3 detik antar
+  panggilan agar tidak bentrok di `schema_migrations_pkey`.
+- `notification_outbox` sengaja tanpa policy UPDATE; hanya worker (`service_role`)
+  yang mengubah status.
 - Status milestone dan catatan sesi ada di `PROGRESS.md` — baca dulu, update terakhir.
 
 ## Definisi selesai (per tugas)

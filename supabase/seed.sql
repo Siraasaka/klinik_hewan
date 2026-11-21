@@ -27,14 +27,18 @@ begin
       (v_client,  'klien@klinik.test',   'Budi Santoso')
     ) as t(id, email, full_name)
   loop
+    -- GoTrue memindai kolom token ini sebagai string. Kalau NULL, login gagal
+    -- dengan pesan "Database error querying schema". Harus string kosong.
     insert into auth.users (
       instance_id, id, aud, role, email, encrypted_password,
       email_confirmed_at, created_at, updated_at,
+      confirmation_token, recovery_token, email_change_token_new, email_change,
       raw_app_meta_data, raw_user_meta_data
     )
     values (
       '00000000-0000-0000-0000-000000000000', r.id, 'authenticated', 'authenticated',
       r.email, v_pass, now(), now(), now(),
+      '', '', '', '',
       '{"provider":"email","providers":["email"]}'::jsonb,
       jsonb_build_object('full_name', r.full_name)
     )
