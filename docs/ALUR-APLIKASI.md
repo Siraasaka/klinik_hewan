@@ -160,7 +160,7 @@ Aturan yang tidak boleh dilanggar:
 | Rekam medis SOAP | ✅ | ✅ | `medical-record.ts` | `medical_records` + trigger | ✅ |
 | Diagnosis & tindakan | ✅ | ✅ | `medical-record.ts` | `diagnoses`, `treatments` + trigger | ✅ |
 | Resep & approval dosis | ✅ | ✅ | `prescription.ts` | `prescriptions` + trigger | ✅ |
-| Farmasi & stok FIFO | 🟡 dispense di `/admin/medis` | ✅ | `prescription.ts` | `drugs`, `drug_batches`, `stock_movements` | 🟡 |
+| Farmasi & stok FIFO | ✅ `/admin/farmasi` + dispense di `/admin/medis` | ✅ | `prescription.ts`, `inventory.ts` | `drugs`, `drug_batches`, `stock_movements` | ✅ |
 | Kasir / invoice | ✅ | ✅ | `billing.ts`, `money.ts` | `invoices`, `invoice_items` + trigger | ✅ |
 | Pembayaran | ✅ | ✅ | `billing.ts`, adapter | `payments` + sync trigger + RPC | ✅ |
 | Webhook pembayaran | — | — | — | `webhook_events` | 📦 |
@@ -969,15 +969,18 @@ Aturan DB:
 
 ## 13. Farmasi, stok, dan FIFO
 
-**Status: 📦 skema + domain + view; UI `/admin/farmasi` placeholder M2.**
+**Status: ✅ UI + Server Action + RPC + RLS/audit; `/admin/farmasi` berfungsi untuk stok, batch, expiry, min stock, penerimaan, dan penyesuaian.**
 
 ### 13.1 Model
 
 - `drugs`: master obat, bentuk sediaan, kekuatan, satuan, `min_stock`.
 - `drug_batches`: satu kiriman/batch, `quantity_received` (jumlah yang pernah masuk),
   `expiry_date`, `unit_cost`, supplier.
-- `stock_movements`: ledger append-only; tipe `in, out, return, expired, disposal`.
+- `stock_movements`: ledger append-only; tipe `in, out, return, expired, disposal, adjustment`.
+  Penyesuaian memakai `adjustment_sign` (+1/−1) dan alasan wajib.
 - Stok berjalan **tidak disimpan**; dihitung dari ledger.
+- `0020_inventori.sql` menyediakan RPC atomik `receive_drug_batch` dan
+  `adjust_stock`; penerimaan/penyesuaian diaudit dari `/admin/farmasi`.
 
 ```mermaid
 flowchart TD
@@ -1016,13 +1019,14 @@ Catatan:
 
 - `v_drug_stock.is_low` memakai `stock <= min_stock`. Obat dengan `min_stock = 0`
   dan stok 0 juga dianggap low.
-- ADR 0008 menyebut tipe `adjustment`, tetapi CHECK di `stock_movements` hanya
-  mengizinkan `in, out, return, expired, disposal`. Koreksi dilakukan dengan baris
-  berlawanan arah, bukan `adjustment`.
+- Tipe `adjustment` memakai `adjustment_sign`: +1 menambah dan −1 mengurangi.
+  Trigger menolak alasan kosong serta pengurangan yang membuat sisa batch negatif.
 - `fifo.ts` mengurutkan batch berdasarkan tanggal kedaluwarsa, lalu `received_at`;
   batch yang sudah kedaluwarsa pada `asOf` dilewati; jika kurang, melempar
   `InsufficientStockError`.
-- Belum ada UI penerimaan barang, dispensing, adjustment, atau peringatan stok.
+- UI penerimaan, penyesuaian, peringatan stok minimum, batch hampir kedaluwarsa,
+  dan ledger terbaru tersedia di `/admin/farmasi`. Akses dibatasi untuk
+  owner/admin/dokter/paramedis; aksi tulis memakai Server Action + RPC dan audit.
 
 ---
 
