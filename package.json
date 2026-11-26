@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "validate:sql": "node scripts/validate-sql.mjs",
     "check": "npm run typecheck && npm run lint && npm run test && npm run validate:sql"
   },

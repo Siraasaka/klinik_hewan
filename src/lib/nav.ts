@@ -73,7 +73,6 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         label: "Farmasi",
         icon: "pharmacy",
         roles: ["vet", "paramedic", "owner", "admin"],
-        soon: true,
       },
       {
         href: "/admin/vaksinasi",
