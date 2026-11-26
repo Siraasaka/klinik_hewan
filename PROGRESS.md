@@ -472,11 +472,12 @@ QRIS dinamis/webhook (M3), laporan pendapatan (M4).
     resepsionis mendapat 0 baris serta tidak dapat insert stok.
 
 - [ ] Inventori lanjutan: laporan nilai stok dan rekonsiliasi supplier
-- [~] Vaksinasi (pencatatan, riwayat, jatuh tempo)
+- [x] Vaksinasi (pencatatan, riwayat, jatuh tempo)
   - `/admin/vaksinasi` memakai tabel existing `vaccine_programs`/`vaccinations`, audit `vaccination.create`, dan trigger booster database.
-  - Kartu vaksin PDF, koreksi append-only, dan pengingat masih ditunda.
-- [ ] Kartu vaksin PDF
-- [ ] Rawat inap & penitipan + catatan harian
+  - Kartu vaksin A4 siap cetak melalui browser (`/admin/vaksinasi/[petId]/kartu`); koreksi append-only dan pengingat masih ditunda.
+- [x] Kartu vaksin (format A4 print-to-PDF melalui browser)
+- [x] Rawat inap & penitipan + catatan harian — `/admin/rawat-inap` memakai `boarding_stays` + `boarding_logs` (schema live `0006_ops.sql`, disinkronkan `0024_rawat_inap_live_hardening.sql`, dikunci `0026_rawat_inap_hardening.sql`): catat hunian, catatan harian per jenis (makan/obat/tanda vital), dan pulangkan. Unique kandang aktif, riwayat tanpa DELETE/TRUNCATE, log append-only, dan resepsionis tidak bisa menulis catatan klinis. Domain `src/lib/domain/boarding.ts` + 8 test; E2E jalur tulis (buat hunian → catatan → pulang) di `tests/e2e/rawat-inap.spec.ts`.
+- [x] Hardening Supabase advisor (27 Nov 2026): `0025_security_advisor_hardening.sql` diterapkan live; `webhook_events` kini service-role-only dan fungsi app yang dilaporkan memiliki `search_path` eksplisit. E2E Chromium `/admin/rawat-inap` lulus (login dokter, heading/form/riwayat tampil). Advisor tersisa: 4 view publik security-definer (dipertahankan karena kontrak booking anonim), 5 RPC security-definer executable authenticated (perlu audit per-role sebelum revoke), pg_trgm di public, dan leaked-password protection (pengaturan dashboard).
 - [ ] Grooming
 - [ ] Worker open-wa live + consumer `notification_outbox`
 - [ ] Otomasi H-1/H+1/H+3/booster/stok/piutang

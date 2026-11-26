@@ -81,7 +81,7 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         roles: ["vet", "paramedic", "receptionist", "owner", "admin"],
         soon: true,
       },
-      { href: "/admin/rawat-inap", label: "Rawat inap", icon: "boarding", roles: ALL_STAFF, soon: true },
+      { href: "/admin/rawat-inap", label: "Rawat inap", icon: "boarding", roles: ALL_STAFF },
       {
         href: "/admin/grooming",
         label: "Grooming",
