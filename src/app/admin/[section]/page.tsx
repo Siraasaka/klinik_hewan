@@ -23,16 +23,6 @@ const SECTIONS: Record<string, SectionSpec> = {
     ],
     milestone: "M1",
   },
-  farmasi: {
-    title: "Farmasi",
-    description: "Stok obat berbasis ledger dan batch kedaluwarsa.",
-    items: [
-      "Stok dihitung dari pergerakan, bukan diedit langsung",
-      "FIFO berdasarkan tanggal kedaluwarsa",
-      "Peringatan stok minimum dan batch hampir kedaluwarsa",
-    ],
-    milestone: "M2",
-  },
   vaksinasi: {
     title: "Vaksinasi",
     description: "Program vaksin dan pengingat booster otomatis.",
