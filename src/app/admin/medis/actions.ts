@@ -1,0 +1,654 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { fail, fieldErrors, type FormState, guardStaff, text } from "@/lib/action";
+import { writeAudit } from "@/lib/auth/audit";
+import {
+  getActiveAllergies,
+  getMedicalRecord,
+  getVisitForMedicalRecord,
+  insertDiagnosis,
+  insertMedicalRecord,
+  insertTreatment,
+} from "@/lib/db/medical-records";
+import {
+  dispensePrescription,
+  getPetForPrescription,
+  getPrescription,
+  getPrescriptionItem,
+  getVisitForPrescription,
+  insertPrescription,
+  insertPrescriptionItem,
+  listActiveDrugs,
+  listPrescriptionItems,
+  updatePrescriptionItem,
+  updatePrescriptionStatus,
+} from "@/lib/db/prescriptions";
+import { idSchema } from "@/lib/domain/patient";
+import {
+  assertCanSupersede,
+  assertVisitForMedicalRecord,
+  diagnosisSchema,
+  findAllergyConflicts,
+  MedicalRecordError,
+  soapSchema,
+  treatmentSchema,
+} from "@/lib/domain/medical-record";
+import {
+  assertAllItemsApproved,
+  assertCanDispense,
+  assertPrescriptionDispensable,
+  assertPrescriptionNotEmpty,
+  assertPrescriptionTransition,
+  assertVisitForPrescription,
+  findDrugAllergyConflicts,
+  PrescriptionError,
+  prescriptionItemDraftSchema,
+  type PrescriptionItemDraftInput,
+} from "@/lib/domain/prescription";
+
+const PATH = "/admin/medis";
+
+/**
+ * Buat rekam medis baru (atau revisi).
+ * Hanya dokter — guard peran ini sejalan dengan policy RLS `medical_records_write`.
+ * Status kunjungan harus memungkinkan. Append-only: revisi = baris baru dengan supersedes_id.
+ */
+export async function createMedicalRecordAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(["vet"], PATH);
+  if ("error" in g) return g.error;
+
+  const visitId = text(formData, "visit_id");
+  if (!idSchema.safeParse(visitId).success) {
+    return fail(PATH, { ok: false, message: "Kunjungan tidak valid." });
+  }
+
+  const supersedesId = text(formData, "supersedes_id") || null;
+
+  const parsed = soapSchema.safeParse({
+    subjective: text(formData, "subjective"),
+    objective: text(formData, "objective"),
+    assessment: text(formData, "assessment"),
+    plan: text(formData, "plan"),
+    follow_up_on: text(formData, "follow_up_on"),
+  });
+
+  if (!parsed.success) {
+    return fail(PATH, {
+      ok: false,
+      message: "Periksa kembali isi SOAP.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  const visit = await getVisitForMedicalRecord(visitId);
+  if (!visit) return fail(PATH, { ok: false, message: "Kunjungan tidak ditemukan." });
+
+  try {
+    assertVisitForMedicalRecord(visit.status);
+  } catch (error) {
+    if (error instanceof MedicalRecordError) return fail(PATH, { ok: false, message: error.message });
+    throw error;
+  }
+
+  let existingRecord: { id: string; superseded_at: string | null } | null = null;
+  if (supersedesId) {
+    existingRecord = await getMedicalRecord(supersedesId);
+  }
+
+  try {
+    assertCanSupersede(supersedesId, existingRecord);
+  } catch (error) {
+    if (error instanceof MedicalRecordError) return fail(PATH, { ok: false, message: error.message });
+    throw error;
+  }
+
+  const soap = parsed.data;
+  try {
+    const recordId = await insertMedicalRecord({
+      visit_id: visitId,
+      pet_id: visit.pet_id,
+      author_id: g.staff.id,
+      subjective: soap.subjective,
+      objective: soap.objective,
+      assessment: soap.assessment,
+      plan: soap.plan,
+      follow_up_on: soap.follow_up_on,
+      supersedes_id: supersedesId,
+    });
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: supersedesId ? "medical_record.supersede" : "medical_record.create",
+      entityType: "medical_records",
+      entityId: recordId,
+      before: supersedesId ? { supersedes_id: supersedesId } : undefined,
+      after: {
+        visit_id: visitId,
+        supersedes_id: supersedesId,
+        has_subjective: !!soap.subjective,
+        has_objective: !!soap.objective,
+        has_assessment: !!soap.assessment,
+        has_plan: !!soap.plan,
+        follow_up_on: soap.follow_up_on,
+      },
+    });
+
+    revalidatePath(PATH);
+    return {
+      ok: true,
+      message: supersedesId ? "Revisi rekam medis disimpan." : "Rekam medis disimpan.",
+    };
+  } catch (error) {
+    console.error("[medical_record.create]", error);
+    return fail(PATH, { ok: false, message: "Gagal menyimpan rekam medis. Coba lagi." });
+  }
+}
+
+/**
+ * Tambah diagnosis ke rekam medis.
+ * Hanya dokter — sejalan dengan policy RLS `diagnoses_write`.
+ */
+export async function createDiagnosisAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(["vet"], PATH);
+  if ("error" in g) return g.error;
+
+  const medicalRecordId = text(formData, "medical_record_id");
+  if (!idSchema.safeParse(medicalRecordId).success) {
+    return fail(PATH, { ok: false, message: "Rekam medis tidak valid." });
+  }
+
+  const record = await getMedicalRecord(medicalRecordId);
+  if (!record) return fail(PATH, { ok: false, message: "Rekam medis tidak ditemukan." });
+
+  const parsed = diagnosisSchema.safeParse({
+    code: text(formData, "code"),
+    name: text(formData, "name"),
+    is_primary: text(formData, "is_primary") === "true",
+    notes: text(formData, "notes"),
+  });
+
+  if (!parsed.success) {
+    return fail(PATH, {
+      ok: false,
+      message: "Periksa kembali diagnosis.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  try {
+    const diagnosisId = await insertDiagnosis({
+      medical_record_id: medicalRecordId,
+      ...parsed.data,
+    });
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "diagnosis.create",
+      entityType: "diagnoses",
+      entityId: diagnosisId,
+      after: { medical_record_id: medicalRecordId, ...parsed.data },
+    });
+
+    revalidatePath(PATH);
+    return { ok: true, message: "Diagnosis ditambahkan." };
+  } catch (error) {
+    console.error("[diagnosis.create]", error);
+    return fail(PATH, { ok: false, message: "Gagal menambahkan diagnosis. Coba lagi." });
+  }
+}
+
+/**
+ * Tambah tindakan ke rekam medis.
+ * Dokter & paramedis — sejalan dengan policy RLS `treatments_write`.
+ * Tindakan yang menyebut alergen aktif wajib dikonfirmasi eksplisit.
+ */
+export async function createTreatmentAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(["vet", "paramedic"], PATH);
+  if ("error" in g) return g.error;
+
+  const medicalRecordId = text(formData, "medical_record_id");
+  if (!idSchema.safeParse(medicalRecordId).success) {
+    return fail(PATH, { ok: false, message: "Rekam medis tidak valid." });
+  }
+
+  const record = await getMedicalRecord(medicalRecordId);
+  if (!record) return fail(PATH, { ok: false, message: "Rekam medis tidak ditemukan." });
+
+  const parsed = treatmentSchema.safeParse({
+    name: text(formData, "name"),
+    notes: text(formData, "notes"),
+    performed_at: text(formData, "performed_at") || new Date().toISOString(),
+  });
+
+  if (!parsed.success) {
+    return fail(PATH, {
+      ok: false,
+      message: "Periksa kembali tindakan.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  const allergies = await getActiveAllergies(record.pet_id);
+  const conflicts = findAllergyConflicts(
+    allergies,
+    `${parsed.data.name} ${parsed.data.notes ?? ""}`,
+  );
+  const allergyConfirmed = text(formData, "confirm_allergy") === "true";
+
+  if (conflicts.length > 0 && !allergyConfirmed) {
+    return fail(PATH, {
+      ok: false,
+      message: `Tindakan menyebut alergen aktif: ${conflicts.join(", ")}. Centang konfirmasi alergi setelah diperiksa.`,
+    });
+  }
+
+  try {
+    const treatmentId = await insertTreatment({
+      medical_record_id: medicalRecordId,
+      name: parsed.data.name,
+      notes: parsed.data.notes,
+      performed_by: g.staff.id,
+      performed_at: parsed.data.performed_at,
+    });
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "treatment.create",
+      entityType: "treatments",
+      entityId: treatmentId,
+      after: {
+        medical_record_id: medicalRecordId,
+        ...parsed.data,
+        performed_by: g.staff.id,
+        allergy_conflicts: conflicts,
+        allergy_confirmed: allergyConfirmed,
+      },
+    });
+
+    revalidatePath(PATH);
+    return { ok: true, message: "Tindakan ditambahkan." };
+  } catch (error) {
+    console.error("[treatment.create]", error);
+    return fail(PATH, { ok: false, message: "Gagal menambahkan tindakan. Coba lagi." });
+  }
+}
+
+/**
+ * Buat resep baru (status draft).
+ * Hanya dokter.
+ */
+export async function createPrescriptionAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(["vet"], PATH);
+  if ("error" in g) return g.error;
+
+  const visitId = text(formData, "visit_id");
+  if (!idSchema.safeParse(visitId).success) {
+    return fail(PATH, { ok: false, message: "Kunjungan tidak valid." });
+  }
+
+  const visit = await getVisitForPrescription(visitId);
+  if (!visit) return fail(PATH, { ok: false, message: "Kunjungan tidak ditemukan." });
+
+  try {
+    assertVisitForPrescription(visit.status);
+  } catch (error) {
+    if (error instanceof PrescriptionError) return fail(PATH, { ok: false, message: error.message });
+    throw error;
+  }
+
+  const pet = await getPetForPrescription(visit.pet_id);
+  if (!pet) return fail(PATH, { ok: false, message: "Hewan tidak ditemukan." });
+
+  try {
+    const prescriptionId = await insertPrescription({
+      visit_id: visitId,
+      pet_id: visit.pet_id,
+      vet_id: g.staff.id,
+      status: "draft",
+      notes: text(formData, "notes") || null,
+    });
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "prescription.create",
+      entityType: "prescriptions",
+      entityId: prescriptionId,
+      after: { visit_id: visitId, pet_id: visit.pet_id, status: "draft" },
+    });
+
+    revalidatePath(PATH);
+    return { ok: true, message: "Resep dibuat (draft)." };
+  } catch (error) {
+    console.error("[prescription.create]", error);
+    return fail(PATH, { ok: false, message: "Gagal membuat resep. Coba lagi." });
+  }
+}
+
+/**
+ * Tambah item ke resep draft.
+ * Hanya dokter. Sistem tidak menghitung saran dosis; dokter wajib approve.
+ */
+export async function addPrescriptionItemAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(["vet"], PATH);
+  if ("error" in g) return g.error;
+
+  const prescriptionId = text(formData, "prescription_id");
+  if (!idSchema.safeParse(prescriptionId).success) {
+    return fail(PATH, { ok: false, message: "Resep tidak valid." });
+  }
+
+  const prescription = await getPrescription(prescriptionId);
+  if (!prescription) return fail(PATH, { ok: false, message: "Resep tidak ditemukan." });
+  if (prescription.status !== "draft") {
+    return fail(PATH, { ok: false, message: "Hanya resep draft yang bisa ditambah item." });
+  }
+
+  const drugId = text(formData, "drug_id");
+  if (!idSchema.safeParse(drugId).success) {
+    return fail(PATH, { ok: false, message: "Obat tidak valid." });
+  }
+
+  const drug = (await listActiveDrugs()).find((d) => d.id === drugId);
+  if (!drug) return fail(PATH, { ok: false, message: "Obat tidak ditemukan atau tidak aktif." });
+
+  const parsed = prescriptionItemDraftSchema.safeParse({
+    drug_id: drugId,
+    frequency: text(formData, "frequency"),
+    duration_days: Number(text(formData, "duration_days")),
+    quantity: Number(text(formData, "quantity")),
+    instructions: text(formData, "instructions") || null,
+    // approved_dose_mg & approved_dose_ml dikosongkan dulu; dokter approve nanti
+    approved_dose_mg: undefined,
+    approved_dose_ml: undefined,
+  });
+
+  if (!parsed.success) {
+    return fail(PATH, {
+      ok: false,
+      message: "Periksa kembali item resep.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  // Peringatan alergi juga ditegakkan di server, bukan hanya UI.
+  const allergies = await getActiveAllergies(prescription.pet_id);
+  const allergyConflicts = findDrugAllergyConflicts(allergies, drug);
+  const allergyConfirmed = text(formData, "confirm_allergy") === "true";
+
+  if (allergyConflicts.length > 0 && !allergyConfirmed) {
+    return fail(PATH, {
+      ok: false,
+      message: `Obat cocok dengan alergi aktif: ${allergyConflicts.join(", ")}. Centang konfirmasi alergi setelah diperiksa.`,
+    });
+  }
+
+  // Tidak ada kolom dosis mg/kg pada master obat, jadi sistem TIDAK menghitung saran.
+  // Dokter mengisi approved_dose_mg secara eksplisit (dosis adalah keputusan dokter).
+  try {
+    const itemId = await insertPrescriptionItem({
+      prescription_id: prescriptionId,
+      drug_id: drugId,
+      drug_name_snapshot: drug.name,
+      frequency: parsed.data.frequency,
+      duration_days: parsed.data.duration_days,
+      quantity: parsed.data.quantity,
+      instructions: parsed.data.instructions,
+    });
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "prescription_item.create",
+      entityType: "prescription_items",
+      entityId: itemId,
+      after: {
+        prescription_id: prescriptionId,
+        drug_id: drugId,
+        drug_name_snapshot: drug.name,
+        frequency: parsed.data.frequency,
+        duration_days: parsed.data.duration_days,
+        quantity: parsed.data.quantity,
+        approved_dose_mg: null,
+        allergy_conflicts: allergyConflicts,
+        allergy_confirmed: allergyConfirmed,
+      },
+    });
+
+    revalidatePath(PATH);
+    return { ok: true, message: "Item resep ditambahkan. Silakan setujui dosis." };
+  } catch (error) {
+    console.error("[prescription_item.create]", error);
+    return fail(PATH, { ok: false, message: "Gagal menambahkan item resep. Coba lagi." });
+  }
+}
+
+/**
+ * Setujui dosis item resep (dokter mengisi approved_dose_mg).
+ * Hanya dokter. Dosis yang sudah disetujui bersifat tetap (koreksi = item/resep baru).
+ * Memicu trigger DB check_dose_approver & prescription_items_append_only.
+ */
+export async function approvePrescriptionItemAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(["vet"], PATH);
+  if ("error" in g) return g.error;
+
+  const itemId = text(formData, "item_id");
+  if (!idSchema.safeParse(itemId).success) {
+    return fail(PATH, { ok: false, message: "Item resep tidak valid." });
+  }
+
+  const item = await getPrescriptionItem(itemId);
+  if (!item) return fail(PATH, { ok: false, message: "Item resep tidak ditemukan." });
+  if (item.approved_dose_mg !== null) {
+    return fail(PATH, {
+      ok: false,
+      message: "Dosis item ini sudah disetujui dan tidak bisa diubah. Buat item/resep baru untuk koreksi.",
+    });
+  }
+
+  const prescription = await getPrescription(item.prescription_id);
+  if (!prescription) return fail(PATH, { ok: false, message: "Resep tidak ditemukan." });
+  if (prescription.status !== "draft") {
+    return fail(PATH, { ok: false, message: "Dosis hanya bisa disetujui saat resep masih draft." });
+  }
+
+  const approvedDoseMg = Number(text(formData, "approved_dose_mg"));
+  const approvedDoseMl = text(formData, "approved_dose_ml") ? Number(text(formData, "approved_dose_ml")) : null;
+
+  if (!Number.isFinite(approvedDoseMg) || approvedDoseMg <= 0) {
+    return fail(PATH, { ok: false, message: "Dosis yang disetujui harus lebih dari 0." });
+  }
+  if (approvedDoseMl !== null && (!Number.isFinite(approvedDoseMl) || approvedDoseMl <= 0)) {
+    return fail(PATH, { ok: false, message: "Volume yang disetujui harus lebih dari 0." });
+  }
+
+  try {
+    await updatePrescriptionItem(itemId, {
+      approved_dose_mg: approvedDoseMg,
+      approved_dose_ml: approvedDoseMl,
+      approved_by: g.staff.id,
+    });
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "prescription_item.approve",
+      entityType: "prescription_items",
+      entityId: itemId,
+      before: {
+        approved_dose_mg: item.approved_dose_mg,
+        approved_dose_ml: item.approved_dose_ml,
+        approved_by: item.approved_by,
+        calculated_dose_mg: item.calculated_dose_mg,
+      },
+      after: { approved_dose_mg: approvedDoseMg, approved_dose_ml: approvedDoseMl, approved_by: g.staff.id },
+    });
+
+    revalidatePath(PATH);
+    return { ok: true, message: "Dosis disetujui." };
+  } catch (error) {
+    console.error("[prescription_item.approve]", error);
+    // Tangkap error trigger DB (check_violation / restrict_violation)
+    if (
+      error instanceof Error &&
+      (error.message.includes("check_violation") || error.message.includes("restrict_violation"))
+    ) {
+      return fail(PATH, { ok: false, message: error.message });
+    }
+    return fail(PATH, { ok: false, message: "Gagal menyetujui dosis. Coba lagi." });
+  }
+}
+
+/**
+ * Finalkan resep (draft → final).
+ * Hanya dokter. Memicu trigger DB require_approved_doses.
+ */
+export async function finalizePrescriptionAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(["vet"], PATH);
+  if ("error" in g) return g.error;
+
+  const prescriptionId = text(formData, "prescription_id");
+  if (!idSchema.safeParse(prescriptionId).success) {
+    return fail(PATH, { ok: false, message: "Resep tidak valid." });
+  }
+
+  const prescription = await getPrescription(prescriptionId);
+  if (!prescription) return fail(PATH, { ok: false, message: "Resep tidak ditemukan." });
+  try {
+    assertPrescriptionTransition(prescription.status, "final");
+  } catch (error) {
+    if (error instanceof PrescriptionError) return fail(PATH, { ok: false, message: error.message });
+    throw error;
+  }
+
+  // Validasi domain: item tidak kosong & semua approved
+  const items = await listPrescriptionItems(prescriptionId);
+  // Map DB rows to domain draft input type (approved_dose_mg is optional in draft)
+  const domainItems: PrescriptionItemDraftInput[] = items.map((item) => ({
+    drug_id: item.drug_id,
+    calculated_dose_mg: item.calculated_dose_mg,
+    approved_dose_mg: item.approved_dose_mg,
+    approved_dose_ml: item.approved_dose_ml,
+    frequency: item.frequency,
+    duration_days: item.duration_days,
+    quantity: item.quantity,
+    instructions: item.instructions,
+  }));
+  try {
+    assertPrescriptionNotEmpty(domainItems);
+    assertAllItemsApproved(domainItems);
+  } catch (error) {
+    if (error instanceof PrescriptionError) return fail(PATH, { ok: false, message: error.message });
+    throw error;
+  }
+
+  try {
+    await updatePrescriptionStatus(prescriptionId, "final");
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "prescription.finalize",
+      entityType: "prescriptions",
+      entityId: prescriptionId,
+      before: { status: "draft" },
+      after: { status: "final" },
+    });
+
+    revalidatePath(PATH);
+    return { ok: true, message: "Resep difinalkan. Siap dispense." };
+  } catch (error) {
+    console.error("[prescription.finalize]", error);
+    if (error instanceof Error && error.message.includes("check_violation")) {
+      return fail(PATH, { ok: false, message: error.message });
+    }
+    return fail(PATH, { ok: false, message: "Gagal memfinalkan resep. Coba lagi." });
+  }
+}
+
+/**
+ * Serahkan resep final (final → dispensed) oleh dokter/paramedis.
+ * Stok dipotong FIFO di DB lewat ledger `stock_movements` dalam satu transaksi.
+ */
+export async function dispensePrescriptionAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(["vet", "paramedic"], PATH);
+  if ("error" in g) return g.error;
+
+  const prescriptionId = text(formData, "prescription_id");
+  if (!idSchema.safeParse(prescriptionId).success) {
+    return fail(PATH, { ok: false, message: "Resep tidak valid." });
+  }
+
+  const prescription = await getPrescription(prescriptionId);
+  if (!prescription) return fail(PATH, { ok: false, message: "Resep tidak ditemukan." });
+
+  try {
+    assertCanDispense(g.staff.role);
+    assertPrescriptionDispensable(prescription.status);
+    assertPrescriptionTransition(prescription.status, "dispensed");
+  } catch (error) {
+    if (error instanceof PrescriptionError) return fail(PATH, { ok: false, message: error.message });
+    throw error;
+  }
+
+  try {
+    const result = await dispensePrescription(prescriptionId);
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "prescription.dispense",
+      entityType: "prescriptions",
+      entityId: prescriptionId,
+      before: { status: prescription.status },
+      after: {
+        status: "dispensed",
+        dispensed_by: g.staff.id,
+        total_quantity: result.total_quantity,
+        allocations: result.allocations,
+      },
+    });
+
+    revalidatePath(PATH);
+    return {
+      ok: true,
+      message: `Obat diserahkan. Stok dipotong dari ${result.allocations.length} batch.`,
+    };
+  } catch (error) {
+    console.error("[prescription.dispense]", error);
+    const message = error instanceof Error ? error.message : "";
+    // Teruskan pesan stok/status dari fungsi DB agar petugas tahu penyebabnya.
+    if (/stok|stock|final|dispensed|peran|privilege/i.test(message)) {
+      return fail(PATH, { ok: false, message });
+    }
+    return fail(PATH, { ok: false, message: "Gagal menyerahkan obat. Coba lagi." });
+  }
+}

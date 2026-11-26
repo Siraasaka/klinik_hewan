@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Construction } from "lucide-react";
+import { ArrowLeft, Construction, LogOut } from "lucide-react";
+import { signOut } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -84,6 +85,23 @@ export default async function PortalSectionPage({
           </ul>
         </CardContent>
       </Card>
+
+      {section === "akun" && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Sesi</CardTitle>
+            <CardDescription>Keluar dari akun di perangkat ini.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form action={signOut}>
+              <Button type="submit" variant="outline" className="gap-2">
+                <LogOut className="size-4" />
+                Keluar
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

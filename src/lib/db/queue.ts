@@ -1,0 +1,222 @@
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { isDuplicate } from "@/lib/action";
+import { todayWib } from "@/lib/domain/scheduling";
+import type { QueueRow } from "@/lib/domain/queue";
+
+/**
+ * Satu-satunya lapisan akses database untuk antrean.
+ * Semua query memakai cookie sesi sehingga RLS staf ikut berlaku.
+ */
+
+/** Baris antrean aktif hari ini, sudah diurutkan. */
+export async function listQueueRows(date: string): Promise<QueueRow[]> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("v_visit_queue")
+    .select(
+      "id, queue_number, queue_date, status, priority, chief_complaint, checked_in_at, " +
+        "pet_name, species, owner_name, owner_phone, doctor_name",
+    )
+    .eq("queue_date", date)
+    .order("queue_number");
+
+  if (error) throw new Error(`Gagal memuat antrean: ${error.message}`);
+  return (data ?? []) as unknown as QueueRow[];
+}
+
+export type NewVisit = {
+  pet_id: string;
+  owner_id: string;
+  doctor_id: string | null;
+  service_id: string | null;
+  source: "internal" | "public" | "walk_in";
+  status: string;
+  scheduled_at: string | null;
+  scheduled_end_at: string | null;
+  priority: boolean;
+  chief_complaint: string | null;
+  notes: string | null;
+  queue_date: string | null;
+  queue_number: number | null;
+  checked_in_at: string | null;
+  created_by: string;
+};
+
+/** Insert satu kunjungan. Digunakan oleh walk-in dan konfirmasi booking. */
+export async function insertVisit(input: NewVisit): Promise<string> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("visits")
+    .insert(input)
+    .select("id")
+    .single();
+
+  if (error) throw error;
+  return (data as { id: string }).id;
+}
+
+/**
+ * Buat kunjungan walk-in dengan nomor antrean berikutnya untuk hari ini.
+ *
+ * Keputusan: alokasi nomor dilakukan di aplikasi dengan INSERT + retry pada
+ * SQLSTATE 23505. Alasan:
+ *   1. Konsisten dengan pola booking (createBookingAction sudah pakai retry
+ *      pada isDuplicate) — satu pola balapan di seluruh aplikasi.
+ *   2. Tabel visits sudah punya indeks unik (queue_date, queue_number), jadi
+ *      Postgres yang menjamin keunikan. Aplikasi hanya perlu mengulangi.
+ *   3. Tidak perlu fungsi SQL security definer + GRANT execute tambahan.
+ *   4. Logika "nomor berikutnya" mudah diuji: max(queue_number) + 1, dan
+ *      retry menangani dua staf yang menekan tombol bersamaan.
+ */
+export async function createWalkInVisit(input: Omit<NewVisit, "queue_number" | "queue_date" | "checked_in_at">): Promise<string> {
+  const supabase = await getSupabaseServerClient();
+  const queueDate = todayWib();
+  const now = new Date().toISOString();
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const { data: maxRow, error: maxError } = await supabase
+      .from("visits")
+      .select("queue_number")
+      .eq("queue_date", queueDate)
+      .order("queue_number", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (maxError) throw maxError;
+    const next = ((maxRow as { queue_number: number | null } | null)?.queue_number ?? 0) + 1;
+
+    try {
+      const { data, error } = await supabase
+        .from("visits")
+        .insert({
+          ...input,
+          queue_date: queueDate,
+          queue_number: next,
+          checked_in_at: now,
+        })
+        .select("id")
+        .single();
+
+      if (error) throw error;
+      return (data as { id: string }).id;
+    } catch (error) {
+      if (isDuplicate(error)) continue;
+      throw error;
+    }
+  }
+
+  throw new Error("Gagal mengalokasikan nomor antrean. Coba lagi.");
+}
+
+/** Update satu kolom visits. */
+export async function updateVisit(id: string, patch: Record<string, unknown>): Promise<void> {
+  const supabase = await getSupabaseServerClient();
+  const { error } = await supabase.from("visits").update(patch).eq("id", id);
+  if (error) throw error;
+}
+
+/**
+ * Beri nomor antrean pada kunjungan yang sudah ada (mis. booking yang
+ * dikonfirmasi lalu datang). Sama seperti createWalkInVisit: max + 1, retry
+ * pada 23505, karena indeks unik (queue_date, queue_number) yang menjamin.
+ */
+export async function assignQueueNumber(visitId: string, queueDate: string): Promise<number> {
+  const supabase = await getSupabaseServerClient();
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const { data: maxRow, error: maxError } = await supabase
+      .from("visits")
+      .select("queue_number")
+      .eq("queue_date", queueDate)
+      .order("queue_number", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (maxError) throw maxError;
+    const next = ((maxRow as { queue_number: number | null } | null)?.queue_number ?? 0) + 1;
+
+    const { error } = await supabase
+      .from("visits")
+      .update({ queue_date: queueDate, queue_number: next })
+      .eq("id", visitId);
+
+    if (!error) return next;
+    if (isDuplicate(error)) continue;
+    throw error;
+  }
+
+  throw new Error("Gagal mengalokasikan nomor antrean. Coba lagi.");
+}
+
+export type ConfirmedVisitRow = {
+  id: string;
+  scheduled_at: string | null;
+  chief_complaint: string | null;
+  priority: boolean;
+  pet_id: string;
+  owner_id: string;
+  pet_name: string;
+  species: string;
+  owner_name: string;
+  owner_phone: string;
+  doctor_name: string | null;
+};
+
+/** Kunjungan berstatus confirmed yang siap di-check-in hari ini. */
+export async function listConfirmedVisits(): Promise<ConfirmedVisitRow[]> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("v_confirmed_visits")
+    .select(
+      "id, scheduled_at, chief_complaint, priority, pet_id, owner_id, pet_name, " +
+        "species, owner_name, owner_phone, doctor_name",
+    )
+    .order("scheduled_at");
+
+  if (error) throw new Error(`Gagal memuat kunjungan terkonfirmasi: ${error.message}`);
+  return (data ?? []) as unknown as ConfirmedVisitRow[];
+}
+
+/** Baca satu kunjungan (termasuk status, priority, keluhan). */
+export type VisitSummary = {
+  id: string;
+  status: string;
+  priority: boolean;
+  doctor_id: string | null;
+  pet_id: string;
+  owner_id: string;
+  chief_complaint: string | null;
+};
+
+export async function getVisit(id: string): Promise<VisitSummary | null> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("visits")
+    .select("id, status, priority, doctor_id, pet_id, owner_id, chief_complaint")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error) throw new Error(`Gagal memuat kunjungan: ${error.message}`);
+  return (data as VisitSummary | null) ?? null;
+}
+
+/** Tambah tanda vital. */
+export async function insertVitals(input: {
+  visit_id: string;
+  pet_id: string;
+  temperature_c: number;
+  heart_rate: number;
+  respiratory_rate: number;
+  weight_kg: number;
+  body_condition_score: number;
+  mucous_membrane: string | null;
+  capillary_refill_time: number | null;
+  pain_score: number | null;
+  notes: string | null;
+  recorded_by: string;
+}): Promise<string> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase.from("vitals").insert(input).select("id").single();
+  if (error) throw error;
+  return (data as { id: string }).id;
+}

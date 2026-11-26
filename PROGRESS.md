@@ -21,7 +21,8 @@ Memori antar sesi. Update di akhir setiap fase, sebelum sesi ditutup.
 ### Database live
 
 - Project ref: `qbohhnodbckqmftepkqw` (`https://qbohhnodbckqmftepkqw.supabase.co`)
-- 10 migrasi terpasang (0001 … 0010), `list_migrations` cocok dengan folder.
+- 19 migrasi terpasang (0001 … 0019); entri MCP terakhir bernama
+  `0019_kasir` untuk file `0019_kasir.sql`.
 - Seed: `staff=5`, `services=9`, `drugs=5`, `owners=2`, `pets=3`, `auth.users=6`.
 - `NEXT_PUBLIC_SUPABASE_URL` + anon key ada di `.env.local` (gitignored).
 
@@ -65,13 +66,378 @@ Hasil verifikasi (21 Nov 2026):
 
 ## M1 — Slice Kunjungan Utuh
 
-- [ ] CRUD pemilik & hewan, kartu alergi
-- [ ] Booking + slot dokter + link publik
-- [ ] Check-in, nomor antrean, triase, jalur darurat
-- [ ] SOAP + vital + peringatan alergi
-- [ ] Resep: saran dosis → approve dokter → potong stok FIFO
-- [ ] Kasir: invoice, pembayaran, struk 58/80/A5
+- [x] CRUD pemilik & hewan, kartu alergi
+- [x] Booking + slot dokter + link publik
+- [x] Check-in, nomor antrean, triase, jalur darurat
+- [x] SOAP + vital + peringatan alergi
+- [x] Resep: draft → approve dosis dokter → final (tanpa hitung saran; tanpa potong stok)
+- [x] Potong stok FIFO + UI dispense resep
+- [x] Kasir: invoice, pembayaran, struk 58/80/A5
 - [ ] E2E Playwright satu pasien booking → struk
+
+### M1.1 — CRUD pasien (selesai 23 Nov 2026)
+
+- Halaman `/admin/pasien` (cari + tambah pemilik) dan `/admin/pasien/[id]`
+  (data pemilik, hewan, alergi, kondisi kronis, peringatan alergi berat).
+- Migrasi `0011_patient_directory.sql`: `pg_trgm` + 3 indeks GIN,
+  view `v_patient_directory` (`security_invoker = true`), grant SELECT saja.
+- `src/lib/domain/patient.ts` (zod, normalisasi telepon, ownership check),
+  `src/lib/db/patients.ts` (satu-satunya akses DB), `src/lib/auth/audit.ts`.
+- Server Actions di `src/app/admin/pasien/actions.ts`: guard peran di server,
+  validasi zod, audit `owner.create`, `pet.create`, `pet.update`,
+  `pet_allergy.create`, `pet_condition.create`.
+- Verifikasi: `npm run check` hijau (73 test), `npm run build` sukses;
+  RLS klien hanya melihat 2 hewan sendiri, staf 3 hewan; resepsi boleh insert
+  owner, dokter ditolak `42501`, resepsi ditolak saat insert alergi.
+- Alur form nyata: validasi telepon gagal → 200 tanpa insert; owner → pet →
+  update pet → alergi berat → kondisi kronis semuanya 303 + audit tercatat.
+- Catatan: `revalidatePath` pada jalur error Server Action menghindari invariant
+  cookie Next 16 dev; `connection()` di layout/halaman admin menghindari
+  peringatan `Date.now()` saat prerender.
+- Audit log verifikasi bersifat append-only; entri uji tetap ada meski data uji
+  sudah dibersihkan.
+
+### M1.2 — Booking, slot dokter & link publik (selesai 23 Nov 2026)
+
+- Migrasi `0012_booking.sql`: tabel `booking_requests` (status pending → confirmed
+  → ditautkan ke `visits`), RLS + 4 policy + GRANT, satu indeks unik parsial
+  `booking_requests_slot_unique` (pending/confirmed) dan `visits_doctor_slot_unique`
+  (kunjungan aktif), serta 4 view publik: `v_public_doctors`, `v_public_schedule`,
+  `v_public_time_off`, `v_public_booked_slots`.
+- Slot tidak disimpan. `src/lib/domain/scheduling.ts` menghitung slot dari template
+  mingguan dikurangi jam libur dan slot terisi; WIB dipakai sebagai offset tetap
+  (`+07:00`) tanpa `Intl`/DST. Slot hari ini yang sudah lewat (tenggang 30 menit)
+  ditutup oleh `blockPastSlots` — dipakai halaman dan divalidasi ulang di aksi.
+  Helper form: `wibInputToIso`, `isoToWibInput`, `wibRange`, `addDays`,
+  `timeOffSchema`.
+- `src/lib/db/scheduling.ts` (jadwal & cuti staf), `src/lib/db/bookings.ts`
+  (insert anon + daftar/keputusan staf), `src/lib/db/public-booking.ts`
+  (view publik + layanan). `src/lib/supabase/public.ts` = client anon tanpa cookie
+  agar klien yang kebetulan login tetap dianggap anon oleh policy insert.
+- `/admin/jadwal` (semua staf boleh lihat; owner/admin mengubah jadwal & cuti,
+  resepsionis memutuskan booking) dan `/booking` publik tanpa akun: pilih tanggal
+  (jendela 60 hari), pilih slot, isi data hewan → nomor rujukan `BK-YYYYMMDD-XXXXXX`.
+- Aksi sensitif menulis audit: `schedule.create`, `schedule.toggle`,
+  `time_off.create`, `time_off.delete`, `booking.decide`.
+
+Verifikasi (23 Nov 2026):
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau, 105 test (7 test baru: helper WIB, jam libur, slot lewat) |
+| `npm run build` | sukses; `/booking` dan `/admin/jadwal` dinamis (ƒ) |
+| Anon insert pending | diterima (policy `booking_requests_public_insert`) |
+| Anon select | ditolak `42501 permission denied for table booking_requests` |
+| Anon insert status ≠ pending | ditolak RLS `new row violates row-level security policy` |
+| Dua booking slot sama | `23505 duplicate key ... booking_requests_slot_unique` |
+| Admin insert jadwal | diterima; resepsionis ditolak `42501` |
+| Resepsionis konfirmasi booking | 1 baris `confirmed` |
+| `GET /booking` tanpa login (22.3x WIB) | 200, semua slot hari ini ditutup ("Tidak ada slot kosong") |
+| `GET /booking?tanggal=2026-11-24` | 200, 14 slot Selasa |
+| `GET /booking?...&jam=09:30` | form booking tampil dengan slot terpilih |
+| `GET /booking?...&jam=10:15` | peringatan "tidak ada pada jadwal" |
+| `GET /admin/jadwal` tanpa cookie | 307 → `/masuk?next=/admin/jadwal` |
+
+Catatan: empat view publik sengaja bersifat *security definer* (hanya kolom
+terpilih) supaya anon tidak perlu GRANT ke `staff`/`visits`. Supabase Advisor
+menandainya `security_definer_view` — diterima sadar, karena alternatifnya memberi
+anon akses tabel dasar yang jauh lebih luas.
+
+### M1.3 — Check-in, nomor antrean, triase & jalur darurat (selesai 24 Nov 2026)
+
+- Celah M1.2 ditutup: konfirmasi booking membuat baris `visits` (`source 'public'`,
+  status `confirmed`, `doctor_id` + `scheduled_at` dari booking) lalu mengisi
+  `booking_requests.visit_id`. Pemilik/hewan dicocokkan dari nomor telepon + nama,
+  dibuat baru bila belum ada. `v_public_booked_slots` diperbaiki agar booking yang
+  sudah punya `visit_id` tidak dihitung dua kali.
+- Domain murni `src/lib/domain/queue.ts` (+ test): `sortQueue` (priority dulu, lalu
+  nomor), `PRIORITY_TRIGGERS` / `requiresPriority` / `assertPriorityRequired`
+  (kejang, sesak, perdarahan wajib `priority = true`), `triageSchema` dengan rentang
+  sesuai CHECK `vitals` (suhu 20–50, HR/RR 1–999, berat 0,01–200, BCS 1–9,
+  CRT 0,1–5, nyeri 0–4), serta `requiredRoles` / `availableTransitions` untuk tombol
+  per peran (server tetap memvalidasi ulang lewat state machine).
+- Alokasi nomor antrean: INSERT + retry pada SQLSTATE `23505`, bukan fungsi SQL
+  security definer. Alasannya ditulis di `createWalkInVisit`: indeks unik
+  `visits_queue_unique (queue_date, queue_number)` sudah menjamin keunikan, polanya
+  sama dengan booking, dan tidak perlu GRANT execute tambahan. Reset harian otomatis
+  lewat `queue_date`.
+- `src/lib/db/queue.ts` (baca `v_visit_queue`, walk-in, check-in booking, nomor
+  antrean, simpan vital, ubah status) + perluasan `src/lib/db/{bookings,patients}.ts`.
+  View baru `v_confirmed_visits` (`security_invoker`) untuk daftar booking siap
+  check-in.
+- `/admin/antrean` nyata (entri `antrean` dihapus dari placeholder `[section]`):
+  papan jalur darurat terpisah + antrean reguler, form walk-in, check-in dari
+  booking terkonfirmasi, form triase (tanda vital + prioritas), dan tombol hanya
+  untuk transisi legal. Peran: resepsionis check-in & panggil; dokter/paramedis
+  triase & periksa; owner/admin semua. Audit `visit.create`, `visit.check_in`,
+  `visit.transition`, `vitals.record`.
+- Migrasi `0013_visit_queue.sql` — tanpa tabel baru.
+
+Verifikasi (24 Nov 2026):
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau, 117 test (12 test baru: urutan, trigger darurat, triase, transisi per peran) |
+| `npm run build` | sukses; `/admin/antrean` dinamis (ƒ) |
+| `npm run validate:sql` | 14/14 file valid |
+| Migrasi `visit_queue` | diterapkan via MCP; anon tanpa akses view, authenticated SELECT `v_confirmed_visits` |
+| RLS staf | resepsionis insert `visits` + baca `v_visit_queue`; dokter insert `vitals`; rollback tanpa sisa baris |
+| Indeks unik | `visits_queue_unique`, `visits_doctor_slot_unique`, `booking_requests_slot_unique` ada |
+| `GET /admin/antrean` tanpa cookie | 307 → `/masuk?next=%2Fadmin%2Fantrean` |
+| E2E browser (Playwright) | login resepsi → check-in walk-in → "Pasien masuk antrean."; login dokter → triase → "Triase disimpan."; tanpa error konsol |
+| Audit alur E2E | `visit.create` (receptionist), `vitals.record` + `visit.transition` (vet) tercatat |
+
+Catatan: data kunjungan/vital uji E2E dihapus setelah verifikasi; audit tetap
+tersimpan (append-only). `playwright` ditambahkan sebagai devDependency untuk
+verifikasi browser nyata dan persiapan E2E di milestone berikutnya.
+
+Perbaikan login (24 Nov 2026): satu halaman `/masuk` kini mengarahkan staf ke
+`/admin` dan klien ke `/portal` lewat `landingPath()` (dipakai server page +
+Server Action `resolveLanding`). Proxy tidak lagi memaksa user login dari
+`/masuk` ke `/admin`, dan layout admin mengirim akun non-staf ke `/portal`.
+Sebelumnya akun klien yang membuka `/admin` terlempar bolak-balik
+`/admin ↔ /masuk` (307 tanpa henti) sampai time out. Diverifikasi browser:
+klien → `/portal` (termasuk `?next=/admin`), staf → `/admin`.
+
+### M1.3b — Auth klien: logout, satu pintu masuk, daftar mandiri (selesai 25 Nov 2026)
+
+- Landing publik kini hanya punya satu pintu auth di header ("Masuk" → `/masuk`):
+  tombol "Portal klien" dan tombol hero "Masuk dashboard" dihapus.
+- Logout klien nyata: form `signOut` di header `/portal` (selalu terlihat, juga di
+  layar kecil) dan kartu "Sesi" di `/portal/akun`. Sebelumnya akun klien tidak
+  punya jalan keluar dari portal.
+- `/masuk` memakai tab "Masuk" / "Daftar akun klien". Tab daftar mengirim
+  `signUpAction` (Server Action): zod nama (2–120), telepon dinormalisasi ke `62…`
+  lewat `normalizePhone` + `isValidPhone`, email di-lowercase, kata sandi 8–72.
+  Metadata Supabase: `{ full_name, phone, account_type: "client" }`.
+- Kata sandi punya tombol mata (`PasswordInput`, `aria-label` + `aria-pressed`)
+  untuk menampilkan/menyembunyikan, dipakai di form masuk dan daftar.
+- Bila Supabase langsung memberi sesi (konfirmasi email mati) → redirect `/portal`;
+  bila konfirmasi email aktif → pesan "Akun dibuat. Cek email…". Pesan error
+  dipetakan ke bahasa Indonesia: email sudah terdaftar, batas kirim email,
+  pendaftaran dinonaktifkan, email tidak valid.
+- Migrasi `0014_client_signup.sql`: trigger `on_auth_user_created_client`
+  (`after insert on auth.users`) memanggil `app.handle_new_client()` security
+  definer. Hanya metadata `account_type='client'` dengan nomor `^628…` yang
+  diproses; `owners` dibuat dengan `on conflict (phone) do nothing`, lalu
+  `owner_users` ditautkan hanya bila pemilik belum tertaut dan email lama kosong
+  atau sama. Tanpa tabel baru → tidak perlu RLS/GRANT tambahan. Verifikasi OTP
+  nomor WA tetap pekerjaan M3.
+- Migrasi `0015_client_signup_audit.sql` memperluas trigger yang sama: setiap
+  signup klien valid menulis `audit_logs` (`client.signup`,
+  `actor_role='client'`), termasuk percobaan yang tidak menautkan pemilik
+  (`after.reason = owner_already_linked` / `email_mismatch`).
+
+Verifikasi (25 Nov 2026):
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau, 117 test |
+| `npm run build` | sukses; `/`, `/portal`, `/masuk` ter-render |
+| `npm run validate:sql` | 16/16 file valid |
+| Migrasi `client_signup` + `client_signup_audit` | diterapkan via MCP |
+| Trigger signup klien (rollback) | 1 `owners` + 1 `owner_users` + audit `client.signup` (linked true) |
+| Trigger signup non-klien (rollback) | 0 `owners`; tanpa sisa baris |
+| Trigger nomor sudah tertaut (rollback) | audit `client.signup` dengan `linked=false`, `reason=owner_already_linked` |
+| Landing | tautan "Portal klien" = 0, tautan "Masuk" = 1 |
+| Eye toggle | `type=password` → `type=text` |
+| Login klien → logout | `/portal` → klik "Keluar" → `/masuk` |
+| Pesan error daftar | tampil "Batas pengiriman email tercapai…" |
+| Konsol browser | tanpa error |
+
+Catatan penting: **signup live belum bisa diuji sampai sukses** karena project
+Supabase memakai konfirmasi email + SMTP bawaan yang kena `email rate limit
+exceeded`. Agar klien baru bisa daftar lalu langsung masuk portal: matikan
+**Authentication → Providers → Email → Confirm email** (atau
+**Authentication → Settings**) di dashboard Supabase, atau pasang SMTP sendiri.
+Selama konfirmasi email aktif, alur yang benar adalah daftar → cek email →
+klik tautan → masuk. GoTrue juga menolak domain `.test` untuk signUp baru
+(baris seed tidak terpengaruh) — gunakan domain nyata saat menguji.
+
+### M1.4 — SOAP + diagnosis/tindakan + peringatan alergi (selesai 25 Nov 2026)
+
+- Halaman `/admin/medis` nyata: daftar antrean hari ini → pilih kunjungan → form SOAP.
+- Domain `src/lib/domain/medical-record.ts` (+ test): zod SOAP/diagnosis/tindakan,
+  validasi peran (hanya dokter menulis SOAP & diagnosis; dokter & paramedis tindakan),
+  validasi status kunjungan, helper alergi berat, deteksi konflik alergen pada teks tindakan,
+  logika supersede append-only.
+- DB layer `src/lib/db/medical-records.ts`: CRUD medical_records, diagnoses, treatments,
+  baca alergi aktif hewan, baca ringkasan kunjungan.
+- Server Actions `src/app/admin/medis/actions.ts`: `createMedicalRecordAction` (append-only
+  dengan `supersedes_id`), `createDiagnosisAction` (hanya dokter), `createTreatmentAction`
+  (dokter & paramedis, wajib konfirmasi bila teks menyebut alergen aktif).
+  Agregasi data halaman dilakukan langsung di server component, bukan sebagai Server Action.
+- UI `src/app/admin/medis/page.tsx` + `forms.tsx`: halaman hanya untuk dokter/paramedis
+  (peran lain melihat notice), daftar antrean, banner alergi berat, form SOAP
+  (subjektif/objektif/asesmen/rencana/follow-up), accordion diagnosis & tindakan,
+  checkbox konfirmasi alergi pada form tindakan, riwayat revisi dengan penanda
+  "Digantikan"/"Dasar revisi", nama hewan asli dari tabel `pets`.
+- Audit: `medical_record.create`, `medical_record.supersede`, `diagnosis.create`, `treatment.create`
+  (termasuk `allergy_conflicts` + `allergy_confirmed`).
+- Migrasi `0016_append_only_diagnoses_treatments.sql`: trigger append-only pada `diagnoses`
+  & `treatments` (menolak UPDATE/DELETE), mengikuti prinsip rekam medis.
+- RLS: `medical_records` baca vet/paramedis, insert vet; `diagnoses` baca vet/paramedis, tulis vet;
+  `treatments` baca/tulis vet/paramedis. Sudah terpasang sejak 0008 + 0010.
+  Menu "Rekam medis" dibatasi ke vet/paramedis agar tidak jadi dead-end.
+- Test domain: 39 test (validasi SOAP, diagnosis, tindakan, peran, status kunjungan,
+  alergi, konflik alergen, supersede, jalur gagal non-dokter, revisi tanpa baris lama).
+
+Verifikasi (25 Nov 2026):
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau, 156 test, 17/17 file SQL valid |
+| `npm run build` | sukses; `/admin/medis` dinamis |
+| Migrasi `0016_append_only_diagnoses_treatments` | diterapkan via MCP |
+| RLS (uji transaksi + `set local role authenticated`) | vet insert MR/diagnosis/tindakan ✅; paramedis baca MR + insert tindakan ✅, insert diagnosis ditolak `42501` ✅; resepsionis baca MR 0 baris, insert tindakan ditolak `42501` ✅ |
+| Trigger append-only | UPDATE/DELETE diagnosis, tindakan, dan edit/delete SOAP ditolak `23001` ✅ |
+| Audit log | 4 aksi sensitif baru tercatat |
+
+Catatan: alur resep + approval dosis dikerjakan di M1.5 (lihat bawah); konflik alergi
+baru menutup tindakan, belum resep/obat.
+
+### M1.5 — Resep & approval dosis (selesai 26 Nov 2026)
+
+- Halaman `/admin/medis`: kartu resep (draft → item → approve dosis → finalkan).
+  Dokter menulis; paramedis hanya membaca (sesuai requirement & RLS).
+- Domain `src/lib/domain/prescription.ts`: `prescriptionItemDraftSchema` /
+  `prescriptionItemFinalSchema`, `assertPrescriptionTransition`, `assertAllItemsApproved`,
+  `assertPrescriptionNotEmpty`, `formatPrescriptionItem` (+ test jalur gagal).
+- DB `src/lib/db/prescriptions.ts` (prescriptions, items, drugs, get item tunggal);
+  Server Actions di `src/app/admin/medis/actions.ts` (guard vet, audit `before`/`after`).
+- Migrasi `0017_append_only_prescriptions.sql`: DELETE resep/item ditolak; kolom klinis
+  immutable; transisi status dibatasi (`draft→final/cancelled`, `final→dispensed/cancelled`);
+  item hanya boleh ditambah saat resep draft; dosis hanya bisa disetujui **sekali**.
+- Keputusan: master obat tidak punya kolom dosis mg/kg, jadi sistem **tidak menghitung
+  saran dosis** (konsentrasi mg/ml tidak boleh dipakai sebagai mg/kg). Dokter mengisi
+  `approved_dose_mg` eksplisit; UI tidak lagi mem-prefill dosis.
+- Verifikasi: `npm run check` hijau (202 test), 18/18 file SQL valid; `0017` diterapkan
+  via MCP. Uji trigger dalam transaksi + rollback: approve kedua ditolak, delete item/resep
+  ditolak, `final→draft` ditolak, insert item ke resep final ditolak.
+- Sisa: potong stok FIFO saat dispense + UI dispense, peringatan alergi pada pemilihan obat.
+
+### M1.6 — Dispense resep, potong stok FIFO & peringatan alergi obat (selesai 26 Nov 2026)
+
+- Tombol **Serahkan Obat** muncul di kartu resep berstatus `final` untuk dokter &
+  paramedis. Server Action `dispensePrescriptionAction` (guard peran, validasi
+  transisi, panggil RPC, audit `prescription.dispense`) — bukan update status biasa.
+- Migrasi `0018_dispense_prescription.sql`:
+  - Fungsi `public.dispense_prescription(uuid)` security definer. Peran dibaca dari
+    sesi (`auth.uid()`), bukan argumen: hanya dokter/paramedis **aktif**.
+  - Hanya resep `final`. Stok dipotong **FIFO** dari batch dengan `expiry_date`
+    terdekat yang belum kedaluwarsa, lewat `stock_movements`
+    (`type='out'`, `ref_type='prescription'`, `ref_id=prescription_id`).
+  - Pemotongan + update `status='dispensed'` + `dispensed_at/by` berjalan dalam
+    satu transaksi; stok kurang → seluruh dispense dibatalkan.
+  - Indeks `stock_movements_ref_idx (ref_type, ref_id)`.
+- Trigger `prescriptions_append_only` diperluas: status `dispensed` wajib punya
+  `dispensed_at`/`dispensed_by`, wajib ada jejak `stock_movements` untuk resep itu,
+  dan pelakunya harus dokter/paramedis aktif. Kolom dispense hanya boleh diisi saat
+  transisi `final → dispensed`. Invariant 0017 (delete, dosis sekali approve, item
+  hanya saat draft, transisi sah) tetap berlaku.
+- Domain `src/lib/domain/prescription.ts`: `assertCanDispense`,
+  `assertPrescriptionDispensable`, `findDrugAllergyConflicts` (+ test jalur gagal).
+- Form item resep: peringatan alergi **langsung saat memilih obat** (cocokkan
+  nama/generic), checkbox konfirmasi wajib, dan server menolak bila belum
+  dikonfirmasi. Teks lama yang menyebut sistem menghitung saran dosis dihapus.
+- Policy RLS `prescriptions_write` tetap dokter-only; dispense paramedis hanya lewat
+  RPC security definer yang memvalidasi peran + ledger.
+
+Verifikasi (26 Nov 2026):
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau, 217 test, 19/19 file SQL valid |
+| `npm run build` | sukses; `/admin/medis` dinamis |
+| Migrasi `0018_dispense_prescription` | diterapkan via MCP; fungsi + indeks + trigger ada |
+| FIFO (paramedis, rollback) | batch expiry terdekat dipotong 5, batch berikutnya 7; status `dispensed`; 2 baris ledger `ref_type=prescription` |
+| Dispense kedua (rollback) | ditolak `23514` "Hanya resep berstatus final…" |
+| Stok kurang (rollback) | `23514` "Stok … kurang 2 unit"; status tetap `final`, 0 ledger, stok batch utuh |
+| Batch kedaluwarsa | tidak dipakai (batch valid 3 + expired 10, permintaan 5 tetap gagal) |
+| Resepsionis memanggil RPC (rollback) | ditolak `42501`; status tetap `final`, 0 ledger |
+| Update langsung `final → dispensed` (vet, rollback) | ditolak `23514` tanpa jejak `stock_movements` |
+| Ubah `dispensed_at` tanpa transisi (rollback) | ditolak `23001` |
+| Regresi invariant 0017 | final→draft, delete resep, item ke resep final, approve dosis kedua, ubah identitas semuanya ditolak |
+| Dispense oleh dokter (rollback) | sukses, `dispensed_by` = dokter, 1 baris ledger |
+
+### M1.7 — Kasir: invoice, pembayaran, struk 58/80/A5 (selesai 26 Nov 2026)
+
+- Halaman `/admin/kasir` nyata (placeholder `kasir` dihapus dari `[section]`):
+  ringkasan tagihan hari ini, kunjungan siap ditagih, invoice per tanggal, dan
+  daftar tagihan belum lunas. Rincian di `/admin/kasir/[id]`, struk di
+  `/admin/kasir/[id]/struk?format=58|80|a5`.
+- Migrasi `0019_kasir.sql`:
+  - `create_invoice_from_visit(uuid)` security definer: hanya owner/admin/
+    resepsionis aktif; satu invoice aktif per kunjungan (indeks unik parsial
+    `invoices_visit_active_unique`); nomor `INV-YYYYMMDD-NNNN` dari
+    `invoice_number_seq`.
+  - Invoice menarik **layanan** (harga `service_prices` yang berlaku hari ini),
+    **tindakan** (item 0 karena `treatments` belum punya tarif), dan **obat** dari
+    resep `dispensed` (snapshot `drug_batches.unit_cost` batch terakhir).
+  - `record_invoice_payment(uuid, bigint, text, text, text)` security definer:
+    nominal > 0 dan ≤ sisa, metode `cash/transfer/qris/card` (UI hanya 3 metode
+    pertama), insert `payments` confirmed, lalu satu transaksi dengan perubahan
+    status invoice + kunjungan.
+  - Trigger `sync_invoice_items`: subtotal/total invoice selalu mengikuti item.
+  - Trigger `guard_invoice_items`: item terkunci setelah ada pembayaran / invoice
+    paid/void.
+  - Trigger `guard_invoice_paid`: `paid_amount` hanya boleh berasal dari
+    `payments`; status `paid` wajib punya pembayaran confirmed yang menutup total;
+    total invoice lunas/void tidak bisa diubah.
+  - Trigger `guard_visit_paid`: kunjungan tidak bisa `paid` tanpa invoice lunas.
+    Pembayaran lunas pada kunjungan `awaiting_payment` otomatis memindahkannya ke
+    `paid`. Ini **menutup celah “paid tanpa payments”**.
+  - View `v_invoice_summary` (`security_invoker`) + grant SELECT authenticated.
+- Domain `src/lib/domain/billing.ts` (+ 23 test): schema pembayaran/item, sisa
+  tagihan, guard bayar/edit, label status & metode, format struk. Semua nominal
+  lewat `money.ts`/`bigint`.
+- DB layer `src/lib/db/billing.ts` (satu-satunya akses DB kasir), Server Actions
+  `src/app/admin/kasir/actions.ts` (audit `invoice.create`, `invoice.item_add`,
+  `invoice.item_update`, `invoice.item_remove`, `payment.create`), form/UI
+  `forms.tsx`, halaman daftar/detail/struk.
+- Struk 58 mm / 80 mm / A5 memakai `@page` dinamis; sidebar/topbar admin
+  disembunyikan saat print (`print:hidden`), struk tetap memakai layout admin
+  sehingga guard sesi/peran sama.
+- Guard ramah di `/admin/antrean`: transisi ke `paid` menolak bila invoice belum
+  lunas dan mengarahkan ke Kasir (DB tetap menolak walau UI dilewati).
+- Keputusan: tindakan masuk invoice dengan harga 0 dan bisa diisi kasir sebelum
+  pembayaran; obat memakai harga beli batch terakhir karena master obat belum punya
+  harga jual; invoice total 0 boleh dibuat, tetapi pembayaran baru mungkin setelah
+  item diberi harga.
+
+Verifikasi (26 Nov 2026):
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau, 240 test, 20/20 file SQL valid |
+| `npm run build` | sukses; `/admin/kasir`, `/admin/kasir/[id]`, `/admin/kasir/[id]/struk` ter-render |
+| Migrasi `0019_kasir` | diterapkan via MCP; 2 RPC, 4 trigger, indeks unik, sequence, view terverifikasi |
+| Happy path (resepsionis, rollback) | invoice `INV-20261126-0001`; item layanan 90.000 + tindakan 0; bayar 90.000 → invoice `paid`, kunjungan `paid` |
+| Edit/tambah/hapus item (rollback) | harga tindakan 50.000 × 2 + layanan 90.000 = 190.000; item manual 25.000 sempat menambah total lalu kembali 190.000 setelah dihapus |
+| Overpayment | ditolak `23514` “Nominal melebihi sisa tagihan (90000)” |
+| Update langsung invoice → `paid` | ditolak `23514` “Invoice tidak bisa paid tanpa pembayaran…” |
+| Kunjungan `paid` tanpa invoice | ditolak `23514` “Kunjungan tidak bisa ditandai paid tanpa invoice yang lunas” |
+| Invoice kedua untuk kunjungan sama | ditolak `23505` “sudah punya invoice aktif” |
+| Dokter memanggil RPC invoice | ditolak `42501` |
+| RLS dokter | 0 baris `invoices` + 0 baris `v_invoice_summary`; insert `payments` ditolak `42501` |
+| Owner buat invoice + bayar transfer | sukses; invoice `paid`, kunjungan `paid` |
+| Resepsionis baca invoice + view | 1 baris masing-masing |
+| Sisa data uji | 0 invoice/payment; `invoice_number_seq` direset ke 1 |
+
+Sisa: E2E Playwright booking → struk, void/refund lewat UI, diskon/pajak di UI,
+QRIS dinamis/webhook (M3), laporan pendapatan (M4).
+
+### Dokumentasi alur (25 Nov 2026)
+
+- `docs/ALUR-APLIKASI.md`: peta 20 area (aktor, auth, booking, jadwal, pasien,
+  antrean, siklus kunjungan, portal, rekam medis, farmasi, kasir, outbox,
+  vaksinasi/boarding/grooming, RLS/audit, kasus gagal, state machine).
+- Status dibedakan ✅ berfungsi · 🟡 sebagian/demo · 📦 skema/domain saja ·
+  🧭 placeholder. Gap yang dicatat antara lain: `stock_movements` tidak punya
+  tipe `adjustment`, login/logout belum diaudit, dan konfirmasi booking bukan
+  transaksi tunggal (visit bisa tertinggal bila update booking gagal). Gap
+  “kunjungan bisa ditandai `paid` tanpa invoice/payment” sudah ditutup di M1.7
+  lewat trigger DB + alur Kasir.
 
 ## M2 — Operasional Lengkap
 

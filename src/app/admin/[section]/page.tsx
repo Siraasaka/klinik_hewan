@@ -13,36 +13,6 @@ type SectionSpec = {
 };
 
 const SECTIONS: Record<string, SectionSpec> = {
-  jadwal: {
-    title: "Jadwal",
-    description: "Kalender booking dan ketersediaan dokter.",
-    items: [
-      "Slot dokter per hari dengan durasi layanan",
-      "Booking internal dan link booking publik",
-      "Blokir jadwal untuk cuti atau operasi",
-    ],
-    milestone: "M1",
-  },
-  antrean: {
-    title: "Antrean",
-    description: "Check-in, triase, dan pemanggilan pasien.",
-    items: [
-      "Nomor antrean harian dengan jalur darurat",
-      "Triase: tanda vital dan tingkat urgensi",
-      "Perpindahan status tervalidasi state machine",
-    ],
-    milestone: "M1",
-  },
-  pasien: {
-    title: "Pasien",
-    description: "Data pemilik dan hewan, dengan riwayat menempel pada hewan.",
-    items: [
-      "Satu pemilik bisa punya banyak hewan",
-      "Kartu alergi dan kondisi kronis yang menonjol",
-      "Pencarian berdasarkan nama hewan, pemilik, atau nomor telepon",
-    ],
-    milestone: "M1",
-  },
   medis: {
     title: "Rekam medis",
     description: "SOAP, tanda vital, diagnosis, dan tindakan.",
@@ -92,16 +62,6 @@ const SECTIONS: Record<string, SectionSpec> = {
       "Invoice otomatis setelah selesai",
     ],
     milestone: "M2",
-  },
-  kasir: {
-    title: "Kasir",
-    description: "Invoice, pembayaran, dan struk.",
-    items: [
-      "Invoice otomatis dari layanan dan resep",
-      "Tunai, transfer, QRIS (lewat adapter)",
-      "Struk 58 mm / 80 mm / A5",
-    ],
-    milestone: "M1",
   },
   pengingat: {
     title: "Pengingat",

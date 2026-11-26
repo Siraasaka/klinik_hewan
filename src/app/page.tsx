@@ -42,7 +42,7 @@ export default function Home() {
         </Link>
         <nav className="flex items-center gap-1">
           <Button variant="ghost" size="sm" asChild>
-            <Link href="/portal">Portal klien</Link>
+            <Link href="/booking">Booking</Link>
           </Button>
           <Button size="sm" asChild>
             <Link href="/masuk">Masuk</Link>
@@ -65,13 +65,10 @@ export default function Home() {
 
           <div className="mt-8 flex flex-wrap gap-3">
             <Button asChild size="lg">
-              <Link href="/masuk">
-                Masuk dashboard
+              <Link href="/booking">
+                Booking online
                 <ArrowRight className="size-4" />
               </Link>
-            </Button>
-            <Button asChild variant="outline" size="lg">
-              <Link href="/portal">Lihat portal klien</Link>
             </Button>
           </div>
         </div>

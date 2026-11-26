@@ -1,0 +1,322 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { connection } from "next/server";
+import { ArrowLeft, CreditCard, Printer, ShieldAlert, Wallet } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireStaff } from "@/lib/auth/session";
+import {
+  getInvoiceSummary,
+  listInvoiceItems,
+  listPayments,
+  type PaymentRow,
+} from "@/lib/db/billing";
+import {
+  INVOICE_STATUS_LABEL,
+  PAYMENT_METHOD_LABEL,
+  remainingAmount,
+  type InvoiceStatus,
+  type PaymentMethod,
+} from "@/lib/domain/billing";
+import { formatRupiah } from "@/lib/domain/money";
+import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status";
+import type { StaffRole } from "@/lib/nav";
+import { cn } from "@/lib/utils";
+import { AddInvoiceItemForm, InvoiceItemEditor, PaymentForm } from "../forms";
+
+export const instant = false;
+
+const CASHIER_ROLES: readonly StaffRole[] = ["owner", "admin", "receptionist"];
+
+function formatWib(value: string | null): string {
+  if (!value) return "—";
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(value));
+}
+
+function paymentMethodLabel(method: string): string {
+  return method in PAYMENT_METHOD_LABEL
+    ? PAYMENT_METHOD_LABEL[method as PaymentMethod]
+    : method;
+}
+
+function PaymentStatus({ payment }: { payment: PaymentRow }) {
+  const tone =
+    payment.status === "confirmed"
+      ? "border-success/40 bg-success/10 text-success"
+      : payment.status === "failed"
+        ? "border-destructive/40 bg-destructive/10 text-destructive"
+        : "border-warning/40 bg-warning/10 text-warning";
+  return (
+    <Badge variant="outline" className={cn("whitespace-nowrap", tone)}>
+      {payment.status}
+    </Badge>
+  );
+}
+
+export default async function InvoiceDetailPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  await connection();
+  const staff = await requireStaff();
+  const { id } = await params;
+
+  if (!CASHIER_ROLES.includes(staff.role)) {
+    return (
+      <div className="mx-auto w-full max-w-3xl space-y-6">
+        <h2 className="font-heading text-2xl font-semibold">Kasir</h2>
+        <Card className="border-warning/40 bg-warning/5">
+          <CardContent className="space-y-2 py-10 text-center">
+            <ShieldAlert className="mx-auto size-10 text-warning" aria-hidden="true" />
+            <p className="font-medium">Akses terbatas</p>
+            <p className="text-muted-foreground text-sm">
+              Rincian invoice hanya dapat dibuka oleh resepsionis, owner, dan admin.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  const invoice = await getInvoiceSummary(id);
+  if (!invoice) notFound();
+
+  const [items, payments] = await Promise.all([
+    listInvoiceItems(invoice.id),
+    listPayments(invoice.id),
+  ]);
+
+  const remaining = remainingAmount(invoice);
+  const editable = invoice.status !== "paid" && invoice.status !== "void" && invoice.paid_amount === 0;
+  const payable = invoice.status !== "paid" && invoice.status !== "void" && remaining > 0;
+  const status = (invoice.status in INVOICE_STATUS_LABEL ? invoice.status : "draft") as InvoiceStatus;
+
+  return (
+    <div className="mx-auto w-full max-w-4xl space-y-6">
+      <div>
+        <Button variant="ghost" size="sm" className="-ml-2 mb-2" asChild>
+          <Link href="/admin/kasir">
+            <ArrowLeft className="size-4" />
+            Kembali ke kasir
+          </Link>
+        </Button>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="font-heading text-2xl font-semibold tabular-nums">{invoice.number}</h2>
+            <p className="text-muted-foreground mt-1 text-sm">
+              {invoice.pet_name ?? "—"} · {invoice.owner_name} ·{" "}
+              <span className="tabular">{invoice.owner_phone}</span>
+            </p>
+            <p className="text-muted-foreground mt-0.5 text-xs">
+              Dibuat {formatWib(invoice.created_at)} · Kunjungan{" "}
+              {invoice.queue_number ? `antrean ${String(invoice.queue_number).padStart(2, "0")}` : "tanpa antrean"}
+              {invoice.visit_status
+                ? ` · ${VISIT_STATUS_LABEL[invoice.visit_status as VisitStatus] ?? invoice.visit_status}`
+                : ""}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant="outline"
+              className={cn(
+                "whitespace-nowrap",
+                status === "paid" && "border-success/40 bg-success/10 text-success",
+                status === "partial" && "border-warning/40 bg-warning/10 text-warning",
+                status === "issued" && "border-info/40 bg-info/10 text-info",
+                status === "void" && "border-destructive/40 bg-destructive/10 text-destructive",
+              )}
+            >
+              {INVOICE_STATUS_LABEL[status]}
+            </Badge>
+            <Button asChild size="sm" variant="outline">
+              <Link href={`/admin/kasir/${invoice.id}/struk?format=58`} target="_blank">
+                <Printer className="size-3.5" />
+                Struk
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription>Total tagihan</CardDescription>
+            <CardTitle className="font-heading text-2xl tabular-nums">{formatRupiah(invoice.total)}</CardTitle>
+          </CardHeader>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription>Terbayar</CardDescription>
+            <CardTitle className="font-heading text-2xl tabular-nums">{formatRupiah(invoice.paid_amount)}</CardTitle>
+          </CardHeader>
+        </Card>
+        <Card className={cn(remaining > 0 && "border-warning/40")}>
+          <CardHeader className="pb-2">
+            <CardDescription>Sisa</CardDescription>
+            <CardTitle className={cn("font-heading text-2xl tabular-nums", remaining > 0 && "text-warning")}>
+              {formatRupiah(remaining)}
+            </CardTitle>
+          </CardHeader>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Rincian item</CardTitle>
+          <CardDescription>
+            {editable
+              ? "Harga dan jumlah masih bisa diubah sebelum pembayaran pertama."
+              : "Item terkunci karena invoice sudah dibayar/ditutup."}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {items.length === 0 ? (
+            <p className="text-muted-foreground py-4 text-center text-sm">Belum ada item.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-muted-foreground border-b text-left">
+                    <th className="pb-2 pr-4">Keterangan</th>
+                    <th className="pb-2 pr-4 text-right">Harga</th>
+                    <th className="pb-2 pr-4 text-right">Jumlah</th>
+                    <th className="pb-2 pr-4 text-right">Subtotal</th>
+                    {editable && <th className="pb-2 text-right">Ubah</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((item) => (
+                    <tr key={item.id} className="border-t align-middle">
+                      <td className="py-2.5 pr-4">
+                        <p className="font-medium">{item.description}</p>
+                        {item.ref_type && (
+                          <p className="text-muted-foreground text-xs">{item.ref_type}</p>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-4 text-right tabular-nums">{formatRupiah(item.unit_price)}</td>
+                      <td className="py-2.5 pr-4 text-right tabular-nums">{item.quantity}</td>
+                      <td className="py-2.5 pr-4 text-right font-medium tabular-nums">
+                        {formatRupiah(item.line_total)}
+                      </td>
+                      {editable && (
+                        <td className="py-2.5">
+                          <InvoiceItemEditor
+                            itemId={item.id}
+                            unitPrice={item.unit_price}
+                            quantity={item.quantity}
+                          />
+                        </td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <div className="ml-auto w-full max-w-xs space-y-1 border-t pt-3 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Subtotal</span>
+              <span className="tabular-nums">{formatRupiah(invoice.subtotal)}</span>
+            </div>
+            {invoice.discount > 0 && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Diskon</span>
+                <span className="tabular-nums">−{formatRupiah(invoice.discount)}</span>
+              </div>
+            )}
+            {invoice.tax > 0 && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">Pajak</span>
+                <span className="tabular-nums">{formatRupiah(invoice.tax)}</span>
+              </div>
+            )}
+            <div className="flex justify-between border-t pt-1 font-semibold">
+              <span>Total</span>
+              <span className="tabular-nums">{formatRupiah(invoice.total)}</span>
+            </div>
+          </div>
+
+          {editable && (
+            <div className="rounded-lg border p-4">
+              <p className="mb-3 text-sm font-medium">Tambah item manual</p>
+              <AddInvoiceItemForm invoiceId={invoice.id} />
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Wallet className="size-4" />
+            Pembayaran ({payments.length})
+          </CardTitle>
+          <CardDescription>
+            Status invoice hanya berubah lewat pembayaran yang tercatat.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {payments.length === 0 ? (
+            <p className="text-muted-foreground py-2 text-center text-sm">Belum ada pembayaran.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-muted-foreground border-b text-left">
+                    <th className="pb-2 pr-4">Waktu</th>
+                    <th className="pb-2 pr-4">Metode</th>
+                    <th className="pb-2 pr-4 text-right">Nominal</th>
+                    <th className="pb-2 pr-4">Status</th>
+                    <th className="pb-2">Catatan</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {payments.map((payment) => (
+                    <tr key={payment.id} className="border-t">
+                      <td className="py-2.5 pr-4 whitespace-nowrap text-muted-foreground">
+                        {formatWib(payment.paid_at ?? payment.created_at)}
+                      </td>
+                      <td className="py-2.5 pr-4">{paymentMethodLabel(payment.method)}</td>
+                      <td className="py-2.5 pr-4 text-right tabular-nums">{formatRupiah(payment.amount)}</td>
+                      <td className="py-2.5 pr-4">
+                        <PaymentStatus payment={payment} />
+                      </td>
+                      <td className="py-2.5 text-muted-foreground text-xs">{payment.notes ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {payable && (
+            <div className="rounded-lg border p-4">
+              <p className="mb-1 flex items-center gap-2 text-sm font-medium">
+                <CreditCard className="size-4" />
+                Catat pembayaran
+              </p>
+              <p className="text-muted-foreground mb-3 text-xs">
+                Sisa tagihan {formatRupiah(remaining)}. Pembayaran tidak boleh melebihi sisa.
+              </p>
+              <PaymentForm invoiceId={invoice.id} remaining={remaining} />
+            </div>
+          )}
+
+          {invoice.status === "paid" && (
+            <p className="rounded-lg border border-success/30 bg-success/5 px-3 py-2 text-sm text-success">
+              Invoice lunas. Struk siap dicetak dalam format 58 mm, 80 mm, atau A5.
+            </p>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

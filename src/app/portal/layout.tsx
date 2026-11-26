@@ -1,6 +1,8 @@
 import Link from "next/link";
-import { PawPrint } from "lucide-react";
+import { LogOut, PawPrint } from "lucide-react";
+import { signOut } from "@/app/actions/auth";
 import { PortalNav } from "@/components/portal-nav";
+import { Button } from "@/components/ui/button";
 
 // Portal klien selalu bergantung pada sesi.
 export const instant = false;
@@ -19,9 +21,22 @@ export default function PortalLayout({
           </span>
           <span className="font-heading text-sm font-semibold">Klinik Hewan</span>
         </Link>
-        <span className="text-muted-foreground rounded-full border px-2 py-0.5 text-[11px]">
-          Portal klien
-        </span>
+        <div className="flex items-center gap-1">
+          <span className="text-muted-foreground hidden rounded-full border px-2 py-0.5 text-[11px] sm:inline">
+            Portal klien
+          </span>
+          <form action={signOut}>
+            <Button
+              type="submit"
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground hover:text-foreground gap-1.5"
+            >
+              <LogOut className="size-4" />
+              Keluar
+            </Button>
+          </form>
+        </div>
       </header>
 
       <main className="flex-1 px-4 pt-5 pb-24">{children}</main>

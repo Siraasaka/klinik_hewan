@@ -1,0 +1,140 @@
+import { describe, expect, it } from "vitest";
+import {
+  PRIORITY_TRIGGERS,
+  QueueError,
+  assertPriorityRequired,
+  availableTransitions,
+  requiresPriority,
+  sortQueue,
+  triageSchema,
+} from "./queue";
+
+function row(over: Partial<Parameters<typeof sortQueue>[0][number]> = {}) {
+  return {
+    id: "v1",
+    queue_number: 1,
+    queue_date: "2026-11-24",
+    status: "checked_in",
+    priority: false,
+    chief_complaint: null,
+    checked_in_at: null,
+    pet_name: "Milo",
+    species: "kucing",
+    owner_name: "Budi",
+    owner_phone: "6281234567890",
+    doctor_name: "drh. Sari",
+    ...over,
+  };
+}
+
+describe("queue ordering", () => {
+  it("priority dulu, lalu nomor", () => {
+    const sorted = sortQueue([
+      row({ queue_number: 2, priority: false }),
+      row({ queue_number: 1, priority: true }),
+      row({ queue_number: 3, priority: true }),
+    ]);
+    expect(sorted.map((r) => r.queue_number)).toEqual([1, 3, 2]);
+  });
+
+  it("urut stabil untuk prioritas sama", () => {
+    const sorted = sortQueue([
+      row({ queue_number: 5 }),
+      row({ queue_number: 1 }),
+      row({ queue_number: 3 }),
+    ]);
+    expect(sorted.map((r) => r.queue_number)).toEqual([1, 3, 5]);
+  });
+});
+
+describe("priority triggers", () => {
+  it("mengenali gejala darurat", () => {
+    expect(requiresPriority("anjing kejang terus")).toBe(true);
+    expect(requiresPriority("sesak napas")).toBe(true);
+    expect(requiresPriority("perdarahan dari hidung")).toBe(true);
+    expect(requiresPriority("kotoran biasa, tidak berdarah")).toBe(false);
+    expect(requiresPriority(null)).toBe(false);
+  });
+
+  it("daftar trigger tidak kosong", () => {
+    expect(PRIORITY_TRIGGERS.length).toBeGreaterThan(0);
+  });
+});
+
+describe("priority required", () => {
+  it("menolak prioritas false untuk keluhan darurat", () => {
+    expect(() => assertPriorityRequired("anjing sesak", false)).toThrow(QueueError);
+  });
+
+  it("mengizinkan prioritas true untuk keluhan biasa", () => {
+    expect(() => assertPriorityRequired("gatal-gatal", true)).not.toThrow();
+  });
+});
+
+describe("available transitions per role", () => {
+  it("resepsionis boleh memanggil, tidak memeriksa", () => {
+    const transitions = availableTransitions("checked_in", "receptionist", false);
+    expect(transitions).toContain("triaged");
+    expect(transitions).not.toContain("in_exam");
+  });
+
+  it("dokter boleh memeriksa pasien darurat", () => {
+    expect(availableTransitions("checked_in", "vet", true)).toContain("in_exam");
+    expect(availableTransitions("completed", "vet", false)).toHaveLength(0);
+  });
+
+  it("transisi ilegal tidak pernah ditawarkan", () => {
+    expect(availableTransitions("booked", "owner", false)).not.toContain("in_exam");
+  });
+});
+
+describe("triage schema", () => {
+  it("menerima tanda vital valid", () => {
+    const parsed = triageSchema.safeParse({
+      temperature_c: "38,5",
+      heart_rate: "120",
+      respiratory_rate: "30",
+      weight_kg: "4.2",
+      body_condition_score: "5",
+      mucous_membrane: "pinker",
+      capillary_refill_time: "1.5",
+      pain_score: "2",
+      notes: "Tenang",
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.temperature_c).toBe(38.5);
+      expect(parsed.data.weight_kg).toBe(4.2);
+    }
+  });
+
+  it("menolak suhu di luar rentang", () => {
+    const parsed = triageSchema.safeParse({
+      temperature_c: "10",
+      heart_rate: "120",
+      respiratory_rate: "30",
+      weight_kg: "4.2",
+      body_condition_score: "5",
+      mucous_membrane: null,
+      capillary_refill_time: null,
+      pain_score: null,
+      notes: null,
+    });
+    expect(parsed.success).toBe(false);
+  });
+
+  it("mengizinkan kolom opsional null", () => {
+    const parsed = triageSchema.safeParse({
+      temperature_c: "38",
+      heart_rate: "120",
+      respiratory_rate: "30",
+      weight_kg: "4.2",
+      body_condition_score: "5",
+      mucous_membrane: "",
+      capillary_refill_time: "",
+      pain_score: "",
+      notes: "",
+    });
+    expect(parsed.success).toBe(true);
+  });
+});
