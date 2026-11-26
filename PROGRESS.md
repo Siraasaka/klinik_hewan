@@ -472,7 +472,10 @@ QRIS dinamis/webhook (M3), laporan pendapatan (M4).
     resepsionis mendapat 0 baris serta tidak dapat insert stok.
 
 - [ ] Inventori lanjutan: laporan nilai stok dan rekonsiliasi supplier
-- [ ] Vaksinasi + kartu vaksin PDF
+- [~] Vaksinasi (pencatatan, riwayat, jatuh tempo)
+  - `/admin/vaksinasi` memakai tabel existing `vaccine_programs`/`vaccinations`, audit `vaccination.create`, dan trigger booster database.
+  - Kartu vaksin PDF, koreksi append-only, dan pengingat masih ditunda.
+- [ ] Kartu vaksin PDF
 - [ ] Rawat inap & penitipan + catatan harian
 - [ ] Grooming
 - [ ] Worker open-wa live + consumer `notification_outbox`
