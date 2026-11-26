@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import type { StaffRole } from "@/lib/nav";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
@@ -54,6 +55,25 @@ export async function getSession(): Promise<SessionContext | null> {
 /** Staf wajib ada untuk halaman admin. */
 export async function requireStaff(): Promise<StaffProfile> {
   const session = await getSession();
-  if (!session?.staff) throw new Error("Akses ditolak: akun ini bukan staf klinik.");
+  if (!session) redirect("/masuk?next=/admin");
+  // Akun non-staf (klien) diarahkan ke portal, bukan /masuk — mencegah loop
+  // redirect dengan proxy yang mengirim user login dari /masuk ke /admin.
+  if (!session.staff) redirect("/portal");
   return session.staff;
+}
+
+/**
+ * Tujuan setelah login berdasarkan peran. Staf → dashboard admin, klien →
+ * portal. `next` hanya dipakai bila masih berada di area peran yang sama
+ * (mencegah open redirect dan mencegah klien diarahkan ke /admin).
+ */
+export function landingPath(
+  session: SessionContext | null,
+  next?: string | null,
+): string {
+  if (!session) return "/masuk";
+
+  const base = session.staff ? "/admin" : "/portal";
+  if (next && (next === base || next.startsWith(`${base}/`))) return next;
+  return base;
 }

@@ -1,0 +1,114 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { fail, fieldErrors, text, type FormState } from "@/lib/action";
+import { getSession, landingPath } from "@/lib/auth/session";
+import { isValidPhone, normalizePhone } from "@/lib/domain/patient";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+
+const PATH = "/masuk";
+
+/**
+ * Menentukan tujuan setelah login berhasil. Dipanggil dari form login
+ * (client) setelah sesi Supabase tersimpan di cookie; server membaca cookie
+ * itu dan memilih dashboard staf atau portal klien berdasarkan peran.
+ */
+export async function resolveLanding(next: string | null): Promise<string> {
+  const session = await getSession();
+  return landingPath(session, next);
+}
+
+const signUpSchema = z.object({
+  full_name: z
+    .string()
+    .trim()
+    .min(2, "Nama minimal 2 karakter")
+    .max(120, "Nama maksimal 120 karakter"),
+  phone: z
+    .string()
+    .trim()
+    .min(1, "Nomor WhatsApp wajib diisi")
+    .transform(normalizePhone)
+    .refine(isValidPhone, "Nomor WhatsApp tidak valid. Contoh: 0812 3456 7890"),
+  email: z
+    .string()
+    .trim()
+    .transform((value) => value.toLowerCase())
+    .refine(
+      (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+      "Format email tidak valid",
+    ),
+  password: z
+    .string()
+    .min(8, "Kata sandi minimal 8 karakter")
+    .max(72, "Kata sandi maksimal 72 karakter"),
+});
+
+/**
+ * Pendaftaran klien mandiri. Akun auth dibuat lewat Supabase; trigger
+ * `app.handle_new_client()` (migrasi 0014) membuat/menautkan baris `owners`
+ * berdasarkan metadata `account_type = 'client'`.
+ */
+export async function signUpAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const parsed = signUpSchema.safeParse({
+    full_name: text(formData, "full_name"),
+    phone: text(formData, "phone"),
+    email: text(formData, "email"),
+    password: text(formData, "password"),
+  });
+
+  if (!parsed.success) {
+    return fail(PATH, {
+      ok: false,
+      message: "Periksa kembali data pendaftaran.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  const { full_name, phone, email, password } = parsed.data;
+  const supabase = await getSupabaseServerClient();
+
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        full_name,
+        phone,
+        account_type: "client",
+      },
+    },
+  });
+
+  if (error) {
+    const raw = error.message.toLowerCase();
+    const message = raw.includes("already registered")
+      ? "Email sudah terdaftar. Silakan masuk."
+      : raw.includes("rate limit")
+        ? "Batas pengiriman email tercapai. Coba lagi nanti, atau minta admin mengaktifkan akun Anda."
+        : raw.includes("signups not allowed") || raw.includes("signup is disabled")
+          ? "Pendaftaran mandiri dinonaktifkan. Hubungi klinik."
+          : raw.includes("invalid") && raw.includes("email")
+            ? "Email tidak valid. Gunakan alamat email yang aktif."
+            : error.message;
+    return fail(PATH, { ok: false, message });
+  }
+
+  // Bila konfirmasi email dimatikan, Supabase langsung memberi sesi.
+  if (data.session) {
+    revalidatePath("/portal");
+    redirect("/portal");
+  }
+
+  revalidatePath(PATH);
+  return {
+    ok: true,
+    message:
+      "Akun dibuat. Cek email untuk konfirmasi, lalu masuk dengan akun tersebut.",
+  };
+}

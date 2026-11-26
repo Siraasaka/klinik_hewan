@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { PawPrint } from "lucide-react";
+import { getSession, landingPath } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { LoginForm } from "./login-form";
 
@@ -20,7 +23,18 @@ const DEMO_ACCOUNTS = [
 
 export const instant = false;
 
-export default function LoginPage() {
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  await connection();
+  const session = await getSession();
+  if (session) {
+    const { next } = await searchParams;
+    redirect(landingPath(session, next));
+  }
+
   const configured = isSupabaseConfigured();
 
   return (

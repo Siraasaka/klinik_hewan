@@ -1,0 +1,312 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { fail, fieldErrors, type FormState, guardStaff, isDuplicate, text } from "@/lib/action";
+import { writeAudit } from "@/lib/auth/audit";
+import {
+  insertAllergy,
+  insertCondition,
+  insertOwner,
+  insertPet,
+  getOwnerDetail,
+  getPetById,
+  updatePet,
+} from "@/lib/db/patients";
+import {
+  allergySchema,
+  assertPetBelongsToOwner,
+  conditionSchema,
+  idSchema,
+  ownerSchema,
+  PatientError,
+  petSchema,
+} from "@/lib/domain/patient";
+import type { StaffRole } from "@/lib/nav";
+
+export type PatientFormState = FormState;
+
+const OWNER_WRITERS: StaffRole[] = ["owner", "admin", "receptionist"];
+const ALL_STAFF: StaffRole[] = ["owner", "admin", "receptionist", "vet", "paramedic"];
+const CLINICAL_WRITERS: StaffRole[] = ["owner", "admin", "vet", "paramedic"];
+
+export async function createOwnerAction(
+  _prev: PatientFormState,
+  formData: FormData,
+): Promise<PatientFormState> {
+  const g = await guardStaff(OWNER_WRITERS, "/admin/pasien");
+  if ("error" in g) return g.error;
+
+  const parsed = ownerSchema.safeParse({
+    full_name: text(formData, "full_name"),
+    phone: text(formData, "phone"),
+    email: text(formData, "email"),
+    address: text(formData, "address"),
+    notes: text(formData, "notes"),
+  });
+
+  if (!parsed.success) {
+    return fail("/admin/pasien", {
+      ok: false,
+      message: "Periksa kembali data pemilik.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  let ownerId: string;
+  try {
+    ownerId = await insertOwner(parsed.data);
+  } catch (error) {
+    if (isDuplicate(error)) {
+      return fail("/admin/pasien", {
+        ok: false,
+        message: "Nomor telepon sudah terdaftar.",
+        errors: { phone: ["Nomor ini sudah dipakai pemilik lain."] },
+      });
+    }
+    console.error("[owner.create]", error);
+    return fail("/admin/pasien", { ok: false, message: "Gagal menyimpan pemilik. Coba lagi." });
+  }
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "owner.create",
+    entityType: "owners",
+    entityId: ownerId,
+    after: parsed.data,
+  });
+
+  revalidatePath("/admin/pasien");
+  redirect(`/admin/pasien/${ownerId}`);
+}
+
+export async function createPetAction(
+  ownerId: string,
+  _prev: PatientFormState,
+  formData: FormData,
+): Promise<PatientFormState> {
+  const path = `/admin/pasien/${ownerId}`;
+  const g = await guardStaff(ALL_STAFF, path);
+  if ("error" in g) return g.error;
+
+  if (!idSchema.safeParse(ownerId).success) {
+    return fail(path, { ok: false, message: "Pemilik tidak valid." });
+  }
+
+  const owner = await getOwnerDetail(ownerId);
+  if (!owner) return fail(path, { ok: false, message: "Pemilik tidak ditemukan." });
+
+  const parsed = petSchema.safeParse({
+    name: text(formData, "name"),
+    species: text(formData, "species"),
+    breed: text(formData, "breed"),
+    sex: text(formData, "sex"),
+    birth_date: text(formData, "birth_date"),
+    weight_kg: text(formData, "weight_kg"),
+    color: text(formData, "color"),
+    microchip: text(formData, "microchip"),
+    notes: text(formData, "notes"),
+  });
+
+  if (!parsed.success) {
+    return fail(path, {
+      ok: false,
+      message: "Periksa kembali data hewan.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  let petId: string;
+  try {
+    petId = await insertPet(ownerId, parsed.data);
+  } catch (error) {
+    console.error("[pet.create]", error);
+    return fail(path, { ok: false, message: "Gagal menyimpan hewan. Coba lagi." });
+  }
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "pet.create",
+    entityType: "pets",
+    entityId: petId,
+    after: { owner_id: ownerId, ...parsed.data },
+  });
+
+  revalidatePath("/admin/pasien");
+  revalidatePath(path);
+  redirect(path);
+}
+
+export async function updatePetAction(
+  petId: string,
+  ownerId: string,
+  _prev: PatientFormState,
+  formData: FormData,
+): Promise<PatientFormState> {
+  const path = `/admin/pasien/${ownerId}`;
+  const g = await guardStaff(ALL_STAFF, path);
+  if ("error" in g) return g.error;
+
+  if (!idSchema.safeParse(petId).success || !idSchema.safeParse(ownerId).success) {
+    return fail(path, { ok: false, message: "Data hewan tidak valid." });
+  }
+
+  const pet = await getPetById(petId);
+  if (!pet) return fail(path, { ok: false, message: "Hewan tidak ditemukan." });
+
+  try {
+    assertPetBelongsToOwner(pet.owner_id, ownerId);
+  } catch (error) {
+    if (error instanceof PatientError) return fail(path, { ok: false, message: error.message });
+    throw error;
+  }
+
+  const parsed = petSchema.safeParse({
+    name: text(formData, "name"),
+    species: text(formData, "species"),
+    breed: text(formData, "breed"),
+    sex: text(formData, "sex"),
+    birth_date: text(formData, "birth_date"),
+    weight_kg: text(formData, "weight_kg"),
+    color: text(formData, "color"),
+    microchip: text(formData, "microchip"),
+    notes: text(formData, "notes"),
+  });
+
+  if (!parsed.success) {
+    return fail(path, {
+      ok: false,
+      message: "Periksa kembali data hewan.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  try {
+    await updatePet(petId, parsed.data);
+  } catch (error) {
+    console.error("[pet.update]", error);
+    return fail(path, { ok: false, message: "Gagal memperbarui hewan. Coba lagi." });
+  }
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "pet.update",
+    entityType: "pets",
+    entityId: petId,
+    before: pet,
+    after: parsed.data,
+  });
+
+  revalidatePath("/admin/pasien");
+  revalidatePath(path);
+  redirect(path);
+}
+
+export async function addAllergyAction(
+  petId: string,
+  ownerId: string,
+  _prev: PatientFormState,
+  formData: FormData,
+): Promise<PatientFormState> {
+  const path = `/admin/pasien/${ownerId}`;
+  const g = await guardStaff(CLINICAL_WRITERS, path);
+  if ("error" in g) return g.error;
+
+  const pet = await getPetById(petId);
+  if (!pet) return fail(path, { ok: false, message: "Hewan tidak ditemukan." });
+  try {
+    assertPetBelongsToOwner(pet.owner_id, ownerId);
+  } catch (error) {
+    if (error instanceof PatientError) return fail(path, { ok: false, message: error.message });
+    throw error;
+  }
+
+  const parsed = allergySchema.safeParse({
+    allergen: text(formData, "allergen"),
+    reaction: text(formData, "reaction"),
+    severity: text(formData, "severity"),
+  });
+
+  if (!parsed.success) {
+    return fail(path, {
+      ok: false,
+      message: "Periksa kembali data alergi.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  try {
+    await insertAllergy(petId, g.staff.id, parsed.data);
+  } catch (error) {
+    console.error("[pet_allergy.create]", error);
+    return fail(path, { ok: false, message: "Gagal menyimpan alergi. Coba lagi." });
+  }
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "pet_allergy.create",
+    entityType: "pet_allergies",
+    entityId: petId,
+    after: parsed.data,
+  });
+
+  revalidatePath(path);
+  redirect(path);
+}
+
+export async function addConditionAction(
+  petId: string,
+  ownerId: string,
+  _prev: PatientFormState,
+  formData: FormData,
+): Promise<PatientFormState> {
+  const path = `/admin/pasien/${ownerId}`;
+  const g = await guardStaff(CLINICAL_WRITERS, path);
+  if ("error" in g) return g.error;
+
+  const pet = await getPetById(petId);
+  if (!pet) return fail(path, { ok: false, message: "Hewan tidak ditemukan." });
+  try {
+    assertPetBelongsToOwner(pet.owner_id, ownerId);
+  } catch (error) {
+    if (error instanceof PatientError) return fail(path, { ok: false, message: error.message });
+    throw error;
+  }
+
+  const parsed = conditionSchema.safeParse({
+    name: text(formData, "name"),
+    diagnosed_on: text(formData, "diagnosed_on"),
+    notes: text(formData, "notes"),
+  });
+
+  if (!parsed.success) {
+    return fail(path, {
+      ok: false,
+      message: "Periksa kembali data kondisi.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  try {
+    await insertCondition(petId, g.staff.id, parsed.data);
+  } catch (error) {
+    console.error("[pet_condition.create]", error);
+    return fail(path, { ok: false, message: "Gagal menyimpan kondisi. Coba lagi." });
+  }
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "pet_condition.create",
+    entityType: "pet_conditions",
+    entityId: petId,
+    after: parsed.data,
+  });
+
+  revalidatePath(path);
+  redirect(path);
+}

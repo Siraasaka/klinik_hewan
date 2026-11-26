@@ -54,7 +54,7 @@ export const ADMIN_NAV: readonly NavGroup[] = [
     title: "Operasional",
     items: [
       { href: "/admin", label: "Beranda", icon: "dashboard", roles: ALL_STAFF },
-      { href: "/admin/jadwal", label: "Jadwal", icon: "calendar", roles: ALL_STAFF, soon: true },
+      { href: "/admin/jadwal", label: "Jadwal", icon: "calendar", roles: ALL_STAFF },
       { href: "/admin/antrean", label: "Antrean", icon: "queue", roles: ALL_STAFF },
       { href: "/admin/pasien", label: "Pasien", icon: "patients", roles: ALL_STAFF },
     ],
@@ -66,7 +66,7 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         href: "/admin/medis",
         label: "Rekam medis",
         icon: "medical",
-        roles: ["vet", "paramedic", "owner", "admin"],
+        roles: ["vet", "paramedic"],
       },
       {
         href: "/admin/farmasi",

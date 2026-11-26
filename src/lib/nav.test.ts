@@ -18,15 +18,19 @@ describe("visibleNav", () => {
     expect(receptionist).not.toContain("/admin/pengaturan");
   });
 
-  it("menyembunyikan rekam medis dari resepsionis", () => {
+  it("menyembunyikan rekam medis dari resepsionis, owner, dan admin", () => {
     expect(hrefs("receptionist")).not.toContain("/admin/medis");
+    expect(hrefs("owner")).not.toContain("/admin/medis");
+    expect(hrefs("admin")).not.toContain("/admin/medis");
     expect(hrefs("vet")).toContain("/admin/medis");
+    expect(hrefs("paramedic")).toContain("/admin/medis");
   });
 
-  it("memberi owner seluruh menu", () => {
+  it("memberi owner seluruh menu kecuali rekam medis klinis", () => {
     const owner = hrefs("owner");
     const all = ADMIN_NAV.flatMap((group) => group.items.map((item) => item.href));
-    expect(owner.sort()).toEqual(all.sort());
+    const expected = all.filter((href) => href !== "/admin/medis");
+    expect(owner.sort()).toEqual(expected.sort());
   });
 
   it("tidak menyisakan grup kosong", () => {

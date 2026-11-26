@@ -6,9 +6,13 @@ import { NextResponse, type NextRequest } from "next/server";
  *
  * Tugas di sini hanya dua:
  *  1. Menyegarkan cookie sesi Supabase.
- *  2. Pemeriksaan optimistis: belum login → /masuk, sudah login → /admin.
+ *  2. Pemeriksaan optimistis: belum login → /masuk.
  *
- * Otorisasi sesungguhnya tetap di server (RLS + pengecekan peran), bukan di sini.
+ * Tujuan setelah login (staf → /admin, klien → /portal) ditentukan oleh
+ * halaman /masuk dan layout admin berdasarkan peran masing-masing. Proxy tidak
+ * menebak peran supaya akun klien tidak terlempar ke /admin.
+ *
+ * Otorisasi sesungguhnya tetap di server (RLS + pengecekan peran).
  */
 
 const PROTECTED_PREFIXES = ["/admin", "/portal"];
@@ -53,13 +57,6 @@ export async function proxy(request: NextRequest) {
     loginUrl.pathname = "/masuk";
     loginUrl.searchParams.set("next", path);
     return NextResponse.redirect(loginUrl);
-  }
-
-  if (user && path === "/masuk") {
-    const adminUrl = request.nextUrl.clone();
-    adminUrl.pathname = "/admin";
-    adminUrl.search = "";
-    return NextResponse.redirect(adminUrl);
   }
 
   return response;

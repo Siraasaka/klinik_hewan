@@ -107,7 +107,17 @@ docs/SPEC/           spesifikasi per fitur
   panggilan agar tidak bentrok di `schema_migrations_pkey`.
 - `notification_outbox` sengaja tanpa policy UPDATE; hanya worker (`service_role`)
   yang mengubah status.
+- Signup klien mandiri bergantung pada konfirmasi email Supabase. SMTP bawaan
+  cepat kena `email rate limit exceeded`; untuk daftar → langsung masuk portal,
+  matikan **Confirm email** di dashboard atau pasang SMTP sendiri.
 - Status milestone dan catatan sesi ada di `PROGRESS.md` — baca dulu, update terakhir.
+
+## Serah terima antar sesi
+
+Di akhir setiap milestone, tampilkan **prompt lanjutan** yang bisa ditempel ke sesi
+baru: status terakhir, migrasi terpasang, file kunci, tugas berikutnya, dan
+perintah verifikasi. Ringkasan status tetap di `PROGRESS.md`; prompt tidak perlu
+disimpan sebagai file.
 
 ## Definisi selesai (per tugas)
 
