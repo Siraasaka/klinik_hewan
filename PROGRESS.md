@@ -498,3 +498,4 @@ QRIS dinamis/webhook (M3), laporan pendapatan (M4).
 - [ ] Ringkasan SOAP (draft, wajib approve)
 - [ ] Draft balasan chat (tidak auto-send)
 - [ ] Prediksi stok
+
