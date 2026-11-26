@@ -73,7 +73,7 @@ Hasil verifikasi (21 Nov 2026):
 - [x] Resep: draft → approve dosis dokter → final (tanpa hitung saran; tanpa potong stok)
 - [x] Potong stok FIFO + UI dispense resep
 - [x] Kasir: invoice, pembayaran, struk 58/80/A5
-- [ ] E2E Playwright satu pasien booking → struk
+- [x] E2E Playwright satu pasien booking → struk 58/80/A5 (1 passed; happy path UI penuh)
 
 ### M1.1 — CRUD pasien (selesai 23 Nov 2026)
 
@@ -427,6 +427,22 @@ Verifikasi (26 Nov 2026):
 Sisa: E2E Playwright booking → struk, void/refund lewat UI, diskon/pajak di UI,
 QRIS dinamis/webhook (M3), laporan pendapatan (M4).
 
+### M1.8 — E2E booking → struk (26 Nov 2026)
+
+- `playwright.config.ts` + `tests/e2e/visit-to-receipt.spec.ts` menguji alur UI penuh:
+  booking publik → konfirmasi → check-in → triase → SOAP → resep → approve dosis
+  → dispense → invoice → bayar → struk 58/80/A5.
+- Migrasi `0021_fix_invoice_batch_order.sql` memperbaiki pembuatan invoice FIFO
+  yang sebelumnya memakai kolom `drug_batches.created_at` yang tidak ada.
+- Migrasi `0022_slot_booking_pending.sql` membuat hanya booking `pending` yang
+  mengunci indeks booking; slot confirmed dijaga oleh kunjungan aktif sehingga
+  slot bebas setelah kunjungan selesai/dibatalkan.
+- Kolom `drugs.concentration_mg_per_ml` ditambahkan di `0020_inventori.sql` agar
+  halaman medis dan kalkulator dosis dapat memuat daftar obat.
+- Verifikasi: `npm run test:e2e` hijau; jejak rekam medis/resep/ledger/invoice
+  E2E tetap tersimpan sebagai riwayat append-only. Kunjungan stale Milo yang
+  tertinggal dari percobaan gagal dibatalkan lewat UI dan tercatat di audit.
+
 ### Dokumentasi alur (25 Nov 2026)
 
 - `docs/ALUR-APLIKASI.md`: peta 20 area (aktor, auth, booking, jadwal, pasien,
@@ -441,7 +457,21 @@ QRIS dinamis/webhook (M3), laporan pendapatan (M4).
 
 ## M2 — Operasional Lengkap
 
-- [ ] Inventori (batch, expired, min stock)
+- [x] M2.1 Inventori (batch, expired, min stock, ledger adjustment)
+  - Halaman `/admin/farmasi`: stok per obat, batch, expiry, stok minimum,
+    penerimaan, penyesuaian, dan pergerakan terbaru.
+  - Domain murni `src/lib/domain/inventory.ts` + 19 test; DB adapter
+    `src/lib/db/inventory.ts`; Server Actions dengan guard, validasi zod,
+    RPC, revalidasi, dan audit stok.
+  - Migrasi `0020_inventori.sql` + `0021_fix_invoice_batch_order.sql` +
+    `0022_slot_booking_pending.sql` diterapkan ke Supabase live.
+  - E2E `tests/e2e/farmasi.spec.ts` hijau: akses dokter, penolakan resepsionis,
+    terima 1 unit + kompensasi adjustment 1 unit (net stok tetap), dan audit.
+  - Verifikasi RPC/trigger stok dan RLS: transaksi rollback menghasilkan sisa
+    batch benar, alasan kosong/overdraw ditolak, ledger append-only, dan
+    resepsionis mendapat 0 baris serta tidak dapat insert stok.
+
+- [ ] Inventori lanjutan: laporan nilai stok dan rekonsiliasi supplier
 - [ ] Vaksinasi + kartu vaksin PDF
 - [ ] Rawat inap & penitipan + catatan harian
 - [ ] Grooming
