@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import {
   AlertTriangle,
   ArrowRight,
@@ -61,6 +62,7 @@ type AttentionItem = {
 export const instant = false;
 
 export default async function AdminDashboardPage() {
+  await connection();
   const today = todayWib();
 
   const [queue, invoices, vaccineDue, expiring, bookings, revenue] = await Promise.all([

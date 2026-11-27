@@ -711,6 +711,9 @@ Sesudah merge, yang dibereskan:
 - [x] **`npm run typecheck` menjalankan `next typegen` lebih dulu.** Tanpa itu,
   clone bersih gagal di `LayoutProps` (tipe global Next 16 baru ada setelah
   generate).
+- [x] **Build Vercel `/admin` gagal** karena `new Date()` di `todayWib()` saat
+  prerender. Ditambahkan `await connection()` di awal halaman (pola sama dengan
+  halaman admin lain); `/admin` kini dynamic.
 
 Masih terbuka dari branch itu:
 
