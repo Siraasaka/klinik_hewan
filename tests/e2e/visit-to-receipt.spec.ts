@@ -47,7 +47,7 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   const practiceDate = nextPracticeDate();
 
   await guest.goto(`/booking?tanggal=${practiceDate}`);
-  await expect(guest.getByRole("heading", { name: "Booking dokter hewan" })).toBeVisible();
+  await expect(guest.getByRole("heading", { name: "Booking jadwal" })).toBeVisible();
 
   // Slot pertama yang masih kosong.
   const slotLinks = guest.locator('a[href*="/booking?tanggal="][href*="jam="]');
