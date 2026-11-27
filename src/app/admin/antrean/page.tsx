@@ -68,6 +68,7 @@ function QueueList({
         return (
           <li
             key={row.id}
+            data-queue-number={row.queue_number}
             className={cn(
               "flex flex-col gap-3 px-5 py-4 xl:flex-row xl:items-start xl:gap-6",
               row.priority && "bg-danger/5",

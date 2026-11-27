@@ -42,7 +42,7 @@ Dibuat dari `feat/m2-operasional`. Hanya tampilan & UX. Tidak ada perubahan data
 ## Perlu ditambah (bagian sistem/admin)
 
 1. **Pengaturan klinik di admin**: tabel untuk alamat, link Maps, nomor WA, daftar sosmed. Sementara datanya di `src/lib/clinic-info.ts` (bentuk data sudah siap, landing tinggal membaca dari tabel).
-2. **Beranda admin** masih angka palsu yang ditulis di kode (`src/app/admin/page.tsx`). Perlu disambungkan ke data asli + kotak dari blueprint (rawat inap, stok menipis, grafik 7 hari).
+2. ~~**Beranda admin** masih angka palsu~~ — sudah disambungkan ke data asli (27 Nov 2026): antrean, selesai hari ini, pendapatan hari ini, booking menunggu, vaksin jatuh tempo, batch kedaluwarsa, tagihan belum lunas. Kotak rawat inap/stok menipis/grafik 7 hari belum ada.
 3. **Booking dari portal** belum tersambung ke akun klien (tersimpan sebagai teks nama/nomor). Sekarang hanya diisi otomatis di form.
 4. **Owner dan Admin** satu orang: gabungkan peran. Owner/Admin belum bisa melihat Rekam medis.
 5. Menu "segera": Laporan, Pengingat, Pengaturan.

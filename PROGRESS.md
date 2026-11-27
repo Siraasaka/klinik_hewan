@@ -693,3 +693,29 @@ Sengaja **tidak** diubah (alasan):
 - Refund setelah pembayaran: butuh keputusan bisnis; void hanya untuk belum dibayar.
 
 Verifikasi: `npm run check` hijau (285 test / 21 file, 37/37 SQL valid).
+
+## M4.5 - Merge UI `ui/audit-aren` + beranda data asli (27 Nov 2026)
+
+Branch `ui/audit-aren` (3 commit, 53 file, hanya tampilan) di-merge ke
+`feat/m2-operasional`. Tidak ada migrasi atau logika server di branch itu.
+
+Sesudah merge, yang dibereskan:
+
+- [x] **Beranda admin tidak lagi data contoh.** Angka diambil dari database:
+  antrean aktif (`v_visit_queue`), selesai hari ini, pendapatan hari ini
+  (`getRevenueReport` — hanya pembayaran confirmed), booking menunggu, vaksin
+  jatuh tempo <= 7 hari, batch kedaluwarsa < 60 hari, dan total tagihan belum
+  lunas. Badge "Data contoh" dan tanggal hardcoded dihapus.
+- [x] **E2E antrean** disesuaikan: UI antrean memakai kartu, jadi nomor dibaca
+  dari `data-queue-number` pada `<li>` (bukan `td` tabel).
+- [x] **`npm run typecheck` menjalankan `next typegen` lebih dulu.** Tanpa itu,
+  clone bersih gagal di `LayoutProps` (tipe global Next 16 baru ada setelah
+  generate).
+
+Masih terbuka dari branch itu:
+
+- Alamat & jawaban FAQ di `src/lib/clinic-info.ts` / `src/app/page.tsx` masih
+  contoh; harus diganti data klinik sebenarnya.
+- Foto landing belum ada (slot "Foto menyusul").
+- Booking dari portal belum menautkan akun klien.
+- Halaman "segera": Pengingat, Pengaturan.
