@@ -23,7 +23,13 @@ export type NavIcon =
   | "cashier"
   | "reminder"
   | "report"
+  | "staff"
   | "settings";
+
+export type NavChild = {
+  href: string;
+  label: string;
+};
 
 export type NavItem = {
   href: string;
@@ -32,7 +38,11 @@ export type NavItem = {
   roles: readonly StaffRole[];
   /** Belum diimplementasikan — ditandai di UI, tidak bisa diklik. */
   soon?: boolean;
+  /** Submenu satu level. Item induk tetap bisa diklik. */
+  children?: readonly NavChild[];
 };
+
+export type NavLink = Pick<NavItem, "href" | "label">;
 
 export type NavGroup = {
   title: string;
@@ -56,7 +66,16 @@ export const ADMIN_NAV: readonly NavGroup[] = [
       { href: "/admin", label: "Beranda", icon: "dashboard", roles: ALL_STAFF },
       { href: "/admin/jadwal", label: "Jadwal", icon: "calendar", roles: ALL_STAFF },
       { href: "/admin/antrean", label: "Antrean", icon: "queue", roles: ALL_STAFF },
-      { href: "/admin/pasien", label: "Pasien", icon: "patients", roles: ALL_STAFF },
+      {
+        href: "/admin/pasien",
+        label: "Pasien",
+        icon: "patients",
+        roles: ALL_STAFF,
+        children: [
+          { href: "/admin/pasien/pemilik", label: "Pemilik" },
+          { href: "/admin/pasien/hewan", label: "Hewan" },
+        ],
+      },
     ],
   },
   {
@@ -117,11 +136,17 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         soon: true,
       },
       {
+        href: "/admin/pegawai",
+        label: "Pegawai",
+        icon: "staff",
+        roles: MANAGEMENT,
+        soon: true,
+      },
+      {
         href: "/admin/pengaturan",
         label: "Pengaturan",
         icon: "settings",
         roles: MANAGEMENT,
-        soon: true,
       },
     ],
   },
@@ -143,12 +168,18 @@ export function visibleNav(
 export function findNavItem(
   href: string,
   nav: readonly NavGroup[] = ADMIN_NAV,
-): NavItem | undefined {
+): NavLink | undefined {
+  let match: NavLink | undefined;
   for (const group of nav) {
-    const item = group.items.find((entry) => entry.href === href);
-    if (item) return item;
+    for (const item of group.items) {
+      for (const entry of [item, ...(item.children ?? [])]) {
+        if (href === entry.href || href.startsWith(`${entry.href}/`)) {
+          if (!match || entry.href.length > match.href.length) match = entry;
+        }
+      }
+    }
   }
-  return undefined;
+  return match;
 }
 
 export type IconMap = Record<NavIcon, LucideIcon>;

@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import {
   BedDouble,
   Bell,
   CalendarDays,
   ChartColumn,
+  ChevronDown,
   LayoutDashboard,
   ListOrdered,
   LogOut,
@@ -17,6 +19,7 @@ import {
   Settings,
   Stethoscope,
   Syringe,
+  UserCog,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -42,6 +45,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   cashier: Receipt,
   reminder: Bell,
   report: ChartColumn,
+  staff: UserCog,
   settings: Settings,
 };
 
@@ -69,6 +73,7 @@ export function AppSidebar({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const groups = visibleNav(role);
 
   return (
@@ -103,6 +108,17 @@ export function AppSidebar({
                     ? pathname === "/admin"
                     : pathname === item.href ||
                       pathname.startsWith(`${item.href}/`);
+                const childActive =
+                  item.children?.some(
+                    (child) =>
+                      pathname === child.href ||
+                      pathname.startsWith(`${child.href}/`),
+                  ) ?? false;
+                const open = expanded[item.href] ?? childActive;
+                const parentActive = item.children
+                  ? pathname === item.href
+                  : active;
+                const submenuId = `submenu-${item.href.replace(/\//g, "-")}`;
 
                 if (item.soon) {
                   return (
@@ -117,6 +133,82 @@ export function AppSidebar({
                           segera
                         </span>
                       </span>
+                    </li>
+                  );
+                }
+
+                if (item.children) {
+                  return (
+                    <li key={item.href}>
+                      <div
+                        className={cn(
+                          "flex items-center rounded-lg transition-colors",
+                          parentActive
+                            ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                            : "text-sidebar-foreground/85 hover:bg-sidebar-accent/50 hover:text-white",
+                        )}
+                      >
+                        <Link
+                          href={item.href}
+                          onClick={onNavigate}
+                          aria-current={parentActive ? "page" : undefined}
+                          className="flex h-10 min-w-0 flex-1 items-center gap-3 px-3 text-sm"
+                        >
+                          <Icon className="size-[18px] shrink-0" />
+                          <span className="truncate">{item.label}</span>
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpanded((prev) => ({
+                              ...prev,
+                              [item.href]: !open,
+                            }))
+                          }
+                          aria-expanded={open}
+                          aria-controls={submenuId}
+                          aria-label={`${open ? "Tutup" : "Buka"} submenu ${item.label}`}
+                          className="hover:bg-sidebar-accent/60 mr-1 grid size-8 shrink-0 place-items-center rounded-md"
+                        >
+                          <ChevronDown
+                            className={cn(
+                              "size-4 transition-transform",
+                              open && "rotate-180",
+                            )}
+                          />
+                        </button>
+                      </div>
+                      {open && (
+                        <ul
+                          id={submenuId}
+                          className="border-sidebar-border mt-0.5 ml-6 space-y-0.5 border-l pl-2"
+                        >
+                          {item.children.map((child) => {
+                            const isActive =
+                              pathname === child.href ||
+                              pathname.startsWith(`${child.href}/`);
+                            return (
+                              <li key={child.href}>
+                                <Link
+                                  href={child.href}
+                                  onClick={onNavigate}
+                                  aria-current={
+                                    isActive ? "page" : undefined
+                                  }
+                                  className={cn(
+                                    "flex h-9 items-center rounded-lg px-3 text-sm transition-colors",
+                                    isActive
+                                      ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                                      : "text-sidebar-foreground/75 hover:bg-sidebar-accent/50 hover:text-white",
+                                  )}
+                                >
+                                  {child.label}
+                                </Link>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
                     </li>
                   );
                 }
