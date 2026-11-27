@@ -40,6 +40,42 @@ export type TreatmentRow = {
   performed_at: string;
 };
 
+export type PetMedicalHistoryRecord = MedicalRecordRow & {
+  diagnoses: DiagnosisRow[];
+  treatments: TreatmentRow[];
+};
+
+export type PetMedicalHistory = {
+  visit_id: string;
+  status: string;
+  scheduled_at: string | null;
+  created_at: string;
+  chief_complaint: string | null;
+  doctor_name: string | null;
+  records: PetMedicalHistoryRecord[];
+};
+
+type RawHistoryVisit = {
+  id: string;
+  status: string;
+  scheduled_at: string | null;
+  created_at: string;
+  chief_complaint: string | null;
+  staff: { full_name: string } | { full_name: string }[] | null;
+  medical_records:
+    | (MedicalRecordRow & {
+        diagnoses: DiagnosisRow[] | null;
+        treatments: TreatmentRow[] | null;
+      })[]
+    | null;
+};
+
+/** Relasi many-to-one bisa dikembalikan PostgREST sebagai objek atau array. */
+function one<T>(value: T | T[] | null | undefined): T | null {
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value ?? null;
+}
+
 /** Baca rekam medis untuk satu kunjungan (termasuk revisi). */
 export async function listMedicalRecordsByVisit(visitId: string): Promise<MedicalRecordRow[]> {
   const supabase = await getSupabaseServerClient();
@@ -97,6 +133,55 @@ export async function listTreatmentsByRecord(recordId: string): Promise<Treatmen
 
   if (error) throw new Error(`Gagal memuat tindakan: ${error.message}`);
   return (data ?? []) as unknown as TreatmentRow[];
+}
+
+/**
+ * Riwayat medis satu hewan: kunjungan → rekam medis → diagnosis & tindakan.
+ * RLS tetap berlaku; peran tanpa izin baca akan mendapat daftar kosong.
+ */
+export async function listMedicalHistoryByPet(petId: string): Promise<PetMedicalHistory[]> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("visits")
+    .select(
+      "id, status, scheduled_at, created_at, chief_complaint, staff:doctor_id(full_name), " +
+        "medical_records(id, visit_id, pet_id, author_id, subjective, objective, assessment, plan, " +
+        "follow_up_on, supersedes_id, superseded_at, superseded_by, created_at, " +
+        "diagnoses(id, medical_record_id, code, name, is_primary, notes), " +
+        "treatments(id, medical_record_id, name, notes, performed_by, performed_at))",
+    )
+    .eq("pet_id", petId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) throw new Error(`Gagal memuat riwayat medis: ${error.message}`);
+
+  return ((data ?? []) as unknown as RawHistoryVisit[]).map((row) => {
+    const doctor = one(row.staff);
+    const records = (row.medical_records ?? [])
+      .map((record) => ({
+        ...record,
+        diagnoses: [...(record.diagnoses ?? [])].sort(
+          (a, b) =>
+            Number(b.is_primary) - Number(a.is_primary) ||
+            a.name.localeCompare(b.name),
+        ),
+        treatments: [...(record.treatments ?? [])].sort((a, b) =>
+          a.performed_at.localeCompare(b.performed_at),
+        ),
+      }))
+      .sort((a, b) => a.created_at.localeCompare(b.created_at));
+
+    return {
+      visit_id: row.id,
+      status: row.status,
+      scheduled_at: row.scheduled_at,
+      created_at: row.created_at,
+      chief_complaint: row.chief_complaint,
+      doctor_name: doctor?.full_name ?? null,
+      records,
+    };
+  });
 }
 
 /** Insert rekam medis baru (atau revisi dengan supersedes_id). Hanya dokter. */

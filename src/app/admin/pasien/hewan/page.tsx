@@ -39,10 +39,9 @@ export default async function HewanPage() {
           ) : (
             <ul className="divide-y">
               {rows.map((row) => (
-                // Detail hewan menyusul; sementara arahkan ke pemilik agar tidak 404.
                 <li key={row.pet_id}>
                   <Link
-                    href={`/admin/pasien/pemilik/${row.owner_id}`}
+                    href={`/admin/pasien/hewan/${row.pet_id}`}
                     className="hover:bg-muted/50 flex items-center gap-3 px-5 py-3.5 transition-colors"
                   >
                     <span className="bg-accent text-accent-foreground grid size-10 shrink-0 place-items-center rounded-full">
