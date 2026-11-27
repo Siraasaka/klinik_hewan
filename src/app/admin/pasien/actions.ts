@@ -78,7 +78,7 @@ export async function createOwnerAction(
   });
 
   revalidatePath("/admin/pasien");
-  redirect(`/admin/pasien/${ownerId}`);
+  redirect(`/admin/pasien/pemilik/${ownerId}`);
 }
 
 export async function createPetAction(
@@ -86,7 +86,7 @@ export async function createPetAction(
   _prev: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  const path = `/admin/pasien/${ownerId}`;
+  const path = `/admin/pasien/pemilik/${ownerId}`;
   const g = await guardStaff(ALL_STAFF, path);
   if ("error" in g) return g.error;
 
@@ -145,7 +145,7 @@ export async function updatePetAction(
   _prev: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  const path = `/admin/pasien/${ownerId}`;
+  const path = `/admin/pasien/pemilik/${ownerId}`;
   const g = await guardStaff(ALL_STAFF, path);
   if ("error" in g) return g.error;
 
@@ -211,7 +211,7 @@ export async function addAllergyAction(
   _prev: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  const path = `/admin/pasien/${ownerId}`;
+  const path = `/admin/pasien/pemilik/${ownerId}`;
   const g = await guardStaff(CLINICAL_WRITERS, path);
   if ("error" in g) return g.error;
 
@@ -264,7 +264,7 @@ export async function addConditionAction(
   _prev: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  const path = `/admin/pasien/${ownerId}`;
+  const path = `/admin/pasien/pemilik/${ownerId}`;
   const g = await guardStaff(CLINICAL_WRITERS, path);
   if ("error" in g) return g.error;
 

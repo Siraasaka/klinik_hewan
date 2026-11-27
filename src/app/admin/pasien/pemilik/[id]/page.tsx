@@ -32,7 +32,7 @@ import {
   type PetSex,
   type PetSpecies,
 } from "@/lib/domain/patient";
-import { AllergyForm, ConditionForm, PetForm } from "../forms";
+import { AllergyForm, ConditionForm, PetForm } from "../../forms";
 
 export const instant = false;
 
@@ -236,9 +236,9 @@ export default async function PasienDetailPage({
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <div>
         <Button variant="ghost" size="sm" className="-ml-2 mb-2" asChild>
-          <Link href="/admin/pasien">
+          <Link href="/admin/pasien/pemilik">
             <ArrowLeft className="size-4" />
-            Daftar pasien
+            Daftar pemilik
           </Link>
         </Button>
         <div className="flex flex-wrap items-end justify-between gap-3">
