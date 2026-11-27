@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { PlusCircle, ReceiptText, Save, Trash2 } from "lucide-react";
+import { Ban, PlusCircle, ReceiptText, Save, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +15,7 @@ import {
   recordPaymentAction,
   removeInvoiceItemAction,
   updateInvoiceItemAction,
+  voidInvoiceAction,
 } from "./actions";
 
 const INITIAL: FormState = { ok: false };
@@ -105,15 +106,18 @@ export function CreateInvoiceButton({ visitId }: { visitId: string }) {
 export function PaymentForm({
   invoiceId,
   remaining,
+  paymentKey,
 }: {
   invoiceId: string;
   remaining: number;
+  paymentKey: string;
 }) {
   const [state, action, pending] = useActionState(recordPaymentAction, INITIAL);
 
   return (
     <form action={action} className="space-y-4">
       <input type="hidden" name="invoice_id" value={invoiceId} />
+      <input type="hidden" name="idempotency_key" value={paymentKey} />
       <FormAlert state={state} />
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -296,5 +300,25 @@ export function InvoiceItemEditor({
         </p>
       )}
     </div>
+  );
+}
+
+/** Batalkan invoice yang belum dibayar. */
+export function VoidInvoiceButton({ invoiceId }: { invoiceId: string }) {
+  const [state, action, pending] = useActionState(voidInvoiceAction, INITIAL);
+
+  return (
+    <form action={action} className="flex flex-col items-end gap-1">
+      <input type="hidden" name="invoice_id" value={invoiceId} />
+      <Button type="submit" size="sm" variant="outline" disabled={pending}>
+        <Ban className="size-3.5" />
+        {pending ? "Membatalkan…" : "Batalkan invoice"}
+      </Button>
+      {state.message && !state.ok && (
+        <p role="alert" className="text-destructive max-w-52 text-right text-xs">
+          {state.message}
+        </p>
+      )}
+    </form>
   );
 }

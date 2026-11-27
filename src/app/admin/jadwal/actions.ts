@@ -4,17 +4,10 @@ import { revalidatePath } from "next/cache";
 import { fail, fieldErrors, type FormState, guardStaff, text } from "@/lib/action";
 import { writeAudit } from "@/lib/auth/audit";
 import {
-  confirmBookingWithVisit,
+  confirmBooking,
   decideBookingRequest,
-  getBookingRequest,
   type BookingStatus,
 } from "@/lib/db/bookings";
-import {
-  findOwnerByPhone,
-  findPetByOwnerAndName,
-  insertOwnerMinimal,
-  insertPetMinimal,
-} from "@/lib/db/patients";
 import {
   deleteTimeOff,
   insertScheduleRule,
@@ -209,51 +202,10 @@ export async function decideBookingAction(
   const note = text(formData, "note").trim().slice(0, 300) || null;
 
   // Konfirmasi booking wajib membuat kunjungan (source 'public') sekaligus
-  // menautkannya. Nama & telepon dari form publik dicocokkan ke pemilik/hewan
-  // yang sudah ada; bila belum ada, dibuat baru supaya kunjungan punya FK.
+  // menautkannya. Semua langkahnya ada di satu transaksi database.
   if (status === "confirmed") {
-    const booking = await getBookingRequest(id);
-    if (!booking) return fail(PATH, { ok: false, message: "Permintaan booking tidak ditemukan." });
-    if (booking.status !== "pending") {
-      return fail(PATH, { ok: false, message: "Permintaan sudah diputuskan." });
-    }
-
     try {
-      let ownerId = (await findOwnerByPhone(booking.phone))?.id ?? null;
-      if (!ownerId) {
-        ownerId = await insertOwnerMinimal({
-          full_name: booking.owner_name,
-          phone: booking.phone,
-          email: null,
-        });
-      }
-
-      let petId = (await findPetByOwnerAndName(ownerId, booking.pet_name))?.id ?? null;
-      if (!petId) {
-        petId = await insertPetMinimal(ownerId, {
-          name: booking.pet_name,
-          species: booking.species,
-          breed: null,
-          sex: "tidak_diketahui",
-        });
-      }
-
-      const result = await confirmBookingWithVisit(id, g.staff.id, note, {
-        pet_id: petId,
-        owner_id: ownerId,
-        service_id: booking.service_id,
-        notes: null,
-      });
-
-      await writeAudit({
-        actorId: g.staff.id,
-        actorRole: g.staff.role,
-        action: "booking.decide",
-        entityType: "booking_requests",
-        entityId: id,
-        before: { status: "pending" },
-        after: { status: result.booking.status, note, visit_id: result.visitId },
-      });
+      const result = await confirmBooking(id, note);
 
       await writeAudit({
         actorId: g.staff.id,
@@ -272,7 +224,11 @@ export async function decideBookingAction(
       };
     } catch (error) {
       console.error("[booking.confirm]", error);
-      return fail(PATH, { ok: false, message: "Gagal mengonfirmasi booking. Coba lagi." });
+      const message =
+        error instanceof Error && error.message.includes("sudah diputuskan")
+          ? error.message
+          : "Gagal mengonfirmasi booking. Coba lagi.";
+      return fail(PATH, { ok: false, message });
     }
   }
 

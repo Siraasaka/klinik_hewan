@@ -103,7 +103,6 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         label: "Laporan",
         icon: "report",
         roles: MANAGEMENT,
-        soon: true,
       },
     ],
   },

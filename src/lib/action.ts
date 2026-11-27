@@ -87,3 +87,9 @@ export function isDuplicate(error: unknown): boolean {
   return typeof error === "object" && error !== null && "code" in error &&
     (error as { code?: string }).code === "23505";
 }
+
+/** true bila yang bentrok hanya nomor antrean, bukan slot dokter atau data lain. */
+export function isQueueCollision(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "message" in error &&
+    String((error as { message?: unknown }).message).includes("visits_queue_unique");
+}

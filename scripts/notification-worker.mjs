@@ -12,6 +12,7 @@ async function rpc(name, body) {
     method: "POST",
     headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(30_000),
   });
   if (!response.ok) throw new Error(`${name}: HTTP ${response.status} ${await response.text()}`);
   return response.json();
@@ -25,6 +26,7 @@ for (const message of messages) {
       method: "POST",
       headers: { Authorization: `Bearer ${waToken}`, "Content-Type": "application/json" },
       body: JSON.stringify({ to: message.to_phone, body: message.body, idempotency_key: message.idempotency_key }),
+      signal: AbortSignal.timeout(15_000),
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || !result.id) throw new Error(result.error ?? `OpenWA HTTP ${response.status}`);
@@ -33,8 +35,8 @@ for (const message of messages) {
   } catch (error) {
     const attempts = Number(message.attempts ?? 0) + 1;
     const dead = attempts >= Number(message.max_attempts ?? 5);
-    const delay = [60, 300, 900, 3600][attempts - 1];
-    const retry = dead || delay === undefined ? null : new Date(Date.now() + delay * 1000).toISOString();
+    const delay = [60, 300, 900, 3600][attempts - 1] ?? 3600;
+    const retry = dead ? null : new Date(Date.now() + delay * 1000).toISOString();
     await rpc("fail_notification_outbox", { p_id: message.id, p_error: String(error), p_retry_at: retry, p_dead: dead });
   }
 }

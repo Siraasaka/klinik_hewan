@@ -33,6 +33,12 @@ describe("visibleNav", () => {
     expect(owner.sort()).toEqual(expected.sort());
   });
 
+  it("menampilkan laporan hanya untuk owner dan admin", () => {
+    expect(hrefs("owner")).toContain("/admin/laporan");
+    expect(hrefs("admin")).toContain("/admin/laporan");
+    expect(hrefs("receptionist")).not.toContain("/admin/laporan");
+  });
+
   it("tidak menyisakan grup kosong", () => {
     for (const role of ["owner", "admin", "receptionist", "vet", "paramedic"] as const) {
       for (const group of visibleNav(role)) {
