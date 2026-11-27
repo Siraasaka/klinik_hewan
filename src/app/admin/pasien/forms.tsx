@@ -149,7 +149,15 @@ export function OwnerForm() {
   );
 }
 
-export function PetForm({ ownerId, pet }: { ownerId: string; pet?: PetRecord }) {
+export function PetForm({
+  ownerId,
+  pet,
+  redirectTo,
+}: {
+  ownerId: string;
+  pet?: PetRecord;
+  redirectTo?: string;
+}) {
   const action = pet
     ? updatePetAction.bind(null, pet.id, ownerId)
     : createPetAction.bind(null, ownerId);
@@ -158,6 +166,7 @@ export function PetForm({ ownerId, pet }: { ownerId: string; pet?: PetRecord }) 
 
   return (
     <form action={formAction} className="grid gap-4 sm:grid-cols-2">
+      {redirectTo && <input type="hidden" name="redirectTo" value={redirectTo} />}
       <FormAlert state={state} />
       <TextInput
         name="name"
