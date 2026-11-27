@@ -23,6 +23,7 @@ export type NavIcon =
   | "cashier"
   | "reminder"
   | "report"
+  | "staff"
   | "settings";
 
 export type NavItem = {
@@ -116,12 +117,12 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         roles: ["receptionist", "owner", "admin"],
         soon: true,
       },
+      { href: "/admin/pegawai", label: "Pegawai", icon: "staff", roles: MANAGEMENT },
       {
         href: "/admin/pengaturan",
         label: "Pengaturan",
         icon: "settings",
         roles: MANAGEMENT,
-        soon: true,
       },
     ],
   },

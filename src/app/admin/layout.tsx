@@ -31,7 +31,7 @@ export default async function AdminLayout({
 
   return (
     <div className="flex min-h-dvh">
-      <aside className="bg-sidebar hidden w-60 shrink-0 md:block print:hidden">
+      <aside className="bg-sidebar hidden w-68 shrink-0 md:block print:hidden">
         <div className="sticky top-0 h-dvh">
           <AppSidebar role={role} name={name} demo={!configured} />
         </div>

@@ -1,3 +1,4 @@
+import { FormSheet } from "@/components/form-sheet";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -9,7 +10,7 @@ import {
   MapPin,
   PawPrint,
   Phone,
-  Plus,
+  Pencil,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -176,34 +177,24 @@ function PetCard({
         </div>
 
         <div className="flex flex-wrap gap-2 border-t pt-3">
-          <details className="w-full">
-            <summary className="text-primary cursor-pointer text-sm font-medium">
-              Ubah data hewan
-            </summary>
-            <div className="mt-3">
-              <PetForm ownerId={ownerId} pet={pet} />
-            </div>
-          </details>
-
+          <FormSheet
+            label="Ubah data"
+            title={`Ubah data ${pet.name}`}
+            variant="outline"
+            size="sm"
+            icon={<Pencil className="size-4" />}
+          >
+            <PetForm ownerId={ownerId} pet={pet} />
+          </FormSheet>
           {canManageClinical && (
-            <div className="grid w-full gap-2 sm:grid-cols-2">
-              <details>
-                <summary className="text-primary cursor-pointer text-sm font-medium">
-                  Tambah alergi
-                </summary>
-                <div className="mt-3">
-                  <AllergyForm petId={pet.id} ownerId={ownerId} />
-                </div>
-              </details>
-              <details>
-                <summary className="text-primary cursor-pointer text-sm font-medium">
-                  Tambah kondisi kronis
-                </summary>
-                <div className="mt-3">
-                  <ConditionForm petId={pet.id} ownerId={ownerId} />
-                </div>
-              </details>
-            </div>
+            <>
+              <FormSheet label="Alergi" title="Tambah alergi" variant="outline" size="sm">
+                <AllergyForm petId={pet.id} ownerId={ownerId} />
+              </FormSheet>
+              <FormSheet label="Kondisi kronis" title="Tambah kondisi kronis" variant="outline" size="sm">
+                <ConditionForm petId={pet.id} ownerId={ownerId} />
+              </FormSheet>
+            </>
           )}
         </div>
       </CardContent>
@@ -314,14 +305,18 @@ export default async function PasienDetailPage({
       </Card>
 
       <div className="space-y-4">
-        <h3 className="font-heading text-lg font-semibold">Hewan</h3>
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="font-heading text-lg font-semibold">Hewan</h3>
+          <FormSheet label="Tambah hewan">
+            <PetForm ownerId={owner.id} />
+          </FormSheet>
+        </div>
         {pets.length === 0 ? (
           <Card>
             <CardContent className="py-10 text-center">
               <PawPrint className="text-muted-foreground mx-auto size-8" />
               <p className="mt-3 font-medium">Belum ada hewan</p>
               <p className="text-muted-foreground mt-1 text-sm">
-                Tambahkan hewan pertama untuk pemilik ini.
               </p>
             </CardContent>
           </Card>
@@ -337,19 +332,6 @@ export default async function PasienDetailPage({
         )}
       </div>
 
-      <Card>
-        <details>
-          <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium">
-            <span className="inline-flex items-center gap-2">
-              <Plus className="size-4" />
-              Tambah hewan
-            </span>
-          </summary>
-          <div className="border-t px-4 py-4">
-            <PetForm ownerId={owner.id} />
-          </div>
-        </details>
-      </Card>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import {
   Receipt,
   Scissors,
   Settings,
+  UserCog,
   Stethoscope,
   Syringe,
   Users,
@@ -43,6 +44,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   reminder: Bell,
   report: ChartColumn,
   settings: Settings,
+  staff: UserCog,
 };
 
 function initialsOf(name: string) {
@@ -54,6 +56,12 @@ function initialsOf(name: string) {
       .slice(0, 2)
       .map((part) => part[0]?.toUpperCase())
       .join("") || "KH"
+  );
+}
+
+function GroupLabel({ title }: { title: string }) {
+  return (
+    <p className="px-3 pt-2 pb-2 text-[13px] font-bold tracking-wider text-white uppercase">{title}</p>
   );
 }
 
@@ -92,9 +100,7 @@ export function AppSidebar({
       >
         {groups.map((group) => (
           <div key={group.title}>
-            <p className="text-sidebar-foreground/55 px-3 pb-1.5 text-[11px] font-medium tracking-wider uppercase">
-              {group.title}
-            </p>
+            <GroupLabel title={group.title} />
             <ul className="space-y-0.5">
               {group.items.map((item) => {
                 const Icon = ICONS[item.icon];

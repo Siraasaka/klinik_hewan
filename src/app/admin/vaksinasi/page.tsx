@@ -1,3 +1,4 @@
+import { FormSheet } from "@/components/form-sheet";
 import Link from "next/link";
 import { connection } from "next/server";
 import { ChevronRight, Syringe } from "lucide-react";
@@ -37,9 +38,11 @@ export default async function VaccinationPage() {
       <PageHeader
         title="Vaksinasi"
         description="Jadwal booster dan catatan vaksin."
-        actionLabel="Catat vaksin"
-        actionHref="#catat"
-      />
+      >
+        <FormSheet label="Catat vaksin">
+          <VaccinationForm pets={pets} programs={programs} today={todayWib()} />
+        </FormSheet>
+      </PageHeader>
 
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <Card>
@@ -107,9 +110,6 @@ export default async function VaccinationPage() {
         </Card>
       </div>
 
-      <div id="catat" className="scroll-mt-6">
-        <VaccinationForm pets={pets} programs={programs} today={todayWib()} />
-      </div>
     </div>
   );
 }

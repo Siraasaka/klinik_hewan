@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { AlertTriangle, ArrowRight, PawPrint, Plus, Search } from "lucide-react";
+import { AlertTriangle, ArrowRight, PawPrint, Search } from "lucide-react";
+import { FormSheet } from "@/components/form-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { requireStaff } from "@/lib/auth/session";
 import { searchPatients } from "@/lib/db/patients";
@@ -37,12 +38,12 @@ export default async function PasienPage({
           </p>
         </div>
         {canCreateOwner && (
-          <Button asChild>
-            <a href="#tambah-pemilik">
-              <Plus className="size-4" />
-              Tambah pemilik
-            </a>
-          </Button>
+          <FormSheet
+            label="Tambah pemilik"
+            title="Tambah pemilik baru"
+          >
+            <OwnerForm />
+          </FormSheet>
         )}
       </div>
 
@@ -130,19 +131,6 @@ export default async function PasienPage({
         </CardContent>
       </Card>
 
-      {canCreateOwner && (
-        <Card id="tambah-pemilik" className="scroll-mt-6">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Plus className="size-4" />
-              Tambah pemilik baru
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <OwnerForm />
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }

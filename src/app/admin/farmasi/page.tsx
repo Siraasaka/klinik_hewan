@@ -1,9 +1,11 @@
+import { FormSheet } from "@/components/form-sheet";
 import { connection } from "next/server";
 import {
   AlertTriangle,
   Boxes,
   CalendarClock,
   Pill,
+  SlidersHorizontal,
   ShieldAlert,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -197,18 +199,28 @@ export default async function FarmasiPage() {
       <PageHeader
         title="Farmasi"
         description="Stok obat, batch, dan kedaluwarsa. Stok berubah lewat Terima stok atau Penyesuaian."
-      />
+      >
+        <FormSheet label="Batas minimum" variant="outline" icon={<SlidersHorizontal className="size-4" />}>
+          <MinStockForm drugs={drugOptions} />
+        </FormSheet>
+        <FormSheet label="Penyesuaian" title="Penyesuaian stok" variant="outline" icon={<CalendarClock className="size-4" />}>
+          <AdjustStockForm batches={batches} />
+          {batches.length === 0 && (
+            <p className="text-muted-foreground text-xs">Belum ada batch bersisa.</p>
+          )}
+        </FormSheet>
+        <FormSheet label="Terima stok" icon={<Boxes className="size-4" />}>
+          <ReceiveStockForm drugs={drugOptions} today={today} />
+        </FormSheet>
+      </PageHeader>
 
       <nav
         aria-label="Bagian halaman farmasi"
-        className="bg-background/90 no-scrollbar sticky top-14 z-20 -mx-4 flex gap-2 overflow-x-auto px-4 py-2 backdrop-blur-sm md:top-0 md:-mx-8 md:px-8"
+        className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0"
       >
         {[
           ["#stok", "Stok"],
           ["#batch", "Batch"],
-          ["#terima", "Terima stok"],
-          ["#penyesuaian", "Penyesuaian"],
-          ["#minimum", "Batas minimum"],
           ["#riwayat", "Riwayat"],
         ].map(([href, label]) => (
           <a
@@ -384,55 +396,6 @@ export default async function FarmasiPage() {
         </CardContent>
       </Card>
 
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Card id="terima" className="scroll-mt-28">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Boxes className="size-4" />
-              Terima stok
-            </CardTitle>
-            <CardDescription>
-              Membuat batch baru sekaligus mencatat pergerakan masuk.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ReceiveStockForm drugs={drugOptions} today={today} />
-          </CardContent>
-        </Card>
-
-        <Card id="penyesuaian" className="scroll-mt-28">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <CalendarClock className="size-4" />
-              Penyesuaian stok
-            </CardTitle>
-            <CardDescription>
-              Stock opname, kemasan rusak, atau koreksi hitung. Alasan wajib
-              diisi.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <AdjustStockForm batches={batches} />
-            {batches.length === 0 && (
-              <p className="text-muted-foreground text-xs">
-                Belum ada batch bersisa. Terima stok terlebih dahulu.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-        <Card id="minimum" className="scroll-mt-28">
-          <CardHeader>
-            <CardTitle className="text-base">Batas minimum stok</CardTitle>
-            <CardDescription>
-              Peringatan muncul saat stok menyentuh atau turun di bawah angka
-              ini.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <MinStockForm drugs={drugOptions} />
-          </CardContent>
-        </Card>
-      </div>
 
       <Card id="riwayat" className="scroll-mt-28">
         <CardHeader>
