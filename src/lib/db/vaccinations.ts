@@ -38,13 +38,13 @@ export async function listVaccinations(petId?: string) {
 export async function getVaccinationCard(petId: string): Promise<VaccinationCard | null> {
   const supabase = await getSupabaseServerClient();
   const [{ data: pet, error: petError }, vaccinations] = await Promise.all([
-    supabase.from("pets").select("id, name, species, owners(name)").eq("id", petId).maybeSingle(),
+    supabase.from("pets").select("id, name, species, owners(full_name)").eq("id", petId).maybeSingle(),
     listVaccinations(petId),
   ]);
   if (petError) throw new Error(`Gagal memuat hewan: ${petError.message}`);
   if (!pet) return null;
   const owner = Array.isArray(pet.owners) ? pet.owners[0] : pet.owners;
-  return { pet: { id: pet.id as string, name: pet.name as string, species: pet.species as string, owner_name: owner?.name ?? "-" }, vaccinations };
+  return { pet: { id: pet.id as string, name: pet.name as string, species: pet.species as string, owner_name: owner?.full_name ?? "-" }, vaccinations };
 }
 
 export async function insertVaccination(input: Record<string, unknown>, administeredBy: string) {

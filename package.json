@@ -11,6 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "worker:notifications": "node scripts/notification-worker.mjs",
+    "automation:daily": "node scripts/automation-daily.mjs",
     "validate:sql": "node scripts/validate-sql.mjs",
     "check": "npm run typecheck && npm run lint && npm run test && npm run validate:sql"
   },

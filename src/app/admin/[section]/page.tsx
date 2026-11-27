@@ -43,16 +43,6 @@ const SECTIONS: Record<string, SectionSpec> = {
     ],
     milestone: "M2",
   },
-  grooming: {
-    title: "Grooming",
-    description: "Booking groomer dan hasil kerja.",
-    items: [
-      "Jadwal per groomer",
-      "Catatan kondisi kulit dan foto sebelum/sesudah",
-      "Invoice otomatis setelah selesai",
-    ],
-    milestone: "M2",
-  },
   pengingat: {
     title: "Pengingat",
     description: "Antrean pesan WhatsApp dan template.",

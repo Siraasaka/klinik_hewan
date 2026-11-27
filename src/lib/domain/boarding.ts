@@ -49,6 +49,7 @@ export const boardingLogKinds = ["note", "feeding", "medication", "vitals"] as c
 
 export const boardingStaySchema = z.object({
   pet_id: z.uuid("Pilih hewan."),
+  visit_id: z.uuid("Kunjungan tidak valid.").optional().or(z.literal("")),
   kennel_id: z.uuid("Pilih kandang."),
   kind: z.enum(boardingKinds),
   admitted_on: wibDateField,

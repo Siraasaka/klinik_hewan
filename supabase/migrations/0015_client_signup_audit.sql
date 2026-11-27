@@ -61,7 +61,7 @@ begin
     return new;
   end if;
 
-  -- Jangan klaim data lama yang sudah punya email berbeda (OTP menyusul di M3).
+  -- Jangan klaim data lama yang sudah punya email berbeda.
   if v_owner_email is not null
      and lower(v_owner_email) <> lower(coalesce(new.email, '')) then
     insert into public.audit_logs

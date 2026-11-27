@@ -79,7 +79,6 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         label: "Vaksinasi",
         icon: "vaccine",
         roles: ["vet", "paramedic", "receptionist", "owner", "admin"],
-        soon: true,
       },
       { href: "/admin/rawat-inap", label: "Rawat inap", icon: "boarding", roles: ALL_STAFF },
       {
@@ -87,7 +86,6 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         label: "Grooming",
         icon: "grooming",
         roles: ["receptionist", "paramedic", "owner", "admin"],
-        soon: true,
       },
     ],
   },
