@@ -1,7 +1,18 @@
 import { connection } from "next/server";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MoreItems, PageHeader } from "@/components/page-header";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { requireStaff } from "@/lib/auth/session";
-import { listGroomerOptions, listGroomingBookings, listGroomingServices } from "@/lib/db/grooming";
+import {
+  listGroomerOptions,
+  listGroomingBookings,
+  listGroomingServices,
+} from "@/lib/db/grooming";
 import { listOwnerPetOptions } from "@/lib/db/patients";
 import { GROOMING_STATUS_LABEL } from "@/lib/domain/grooming";
 import { formatRupiah } from "@/lib/domain/money";
@@ -34,46 +45,35 @@ export default async function GroomingPage() {
   ]);
 
   const active = bookings.filter(
-    (booking) => booking.status === "booked" || booking.status === "in_progress",
+    (booking) =>
+      booking.status === "booked" || booking.status === "in_progress",
   );
   const history = bookings.filter(
-    (booking) => booking.status !== "booked" && booking.status !== "in_progress",
+    (booking) =>
+      booking.status !== "booked" && booking.status !== "in_progress",
   );
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
-      <div>
-        <p className="text-sm text-muted-foreground">Operasional klinik</p>
-        <h1 className="font-heading text-2xl font-semibold">Grooming</h1>
-        <p className="text-sm text-muted-foreground">
-          Jadwalkan grooming, tugaskan groomer, dan catat penyelesaiannya.
-        </p>
-      </div>
-
-      {canWrite ? (
-        <GroomingForm
-          pets={pets}
-          services={services}
-          groomers={groomers}
-          defaultSchedule={`${today}T09:00`}
-        />
-      ) : (
-        <Card>
-          <CardContent className="py-6 text-sm text-muted-foreground">
-            Peran Anda hanya dapat melihat jadwal grooming. Perubahan jadwal dilakukan
-            resepsionis, paramedis, atau owner/admin.
-          </CardContent>
-        </Card>
-      )}
+      <PageHeader
+        title="Grooming"
+        description="Jadwal grooming, groomer, dan statusnya."
+        actionLabel={canWrite ? "Jadwalkan grooming" : undefined}
+        actionHref="#jadwalkan"
+      />
 
       <Card>
         <CardHeader>
           <CardTitle>Jadwal aktif</CardTitle>
-          <CardDescription>{active.length} jadwal menunggu atau sedang dikerjakan.</CardDescription>
+          <CardDescription>
+            {active.length} jadwal menunggu atau sedang dikerjakan.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {active.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Belum ada jadwal grooming aktif.</p>
+            <p className="text-sm text-muted-foreground">
+              Belum ada jadwal grooming aktif.
+            </p>
           ) : (
             <ul className="space-y-4 text-sm">
               {active.map((booking) => (
@@ -91,12 +91,19 @@ export default async function GroomingPage() {
                       {formatDateTime(booking.scheduled_at)} ·{" "}
                       {GROOMING_STATUS_LABEL[booking.status]}
                       {booking.groomer_name ? ` · ${booking.groomer_name}` : ""}
-                      {booking.price > 0 ? ` · ${formatRupiah(booking.price)}` : ""}
+                      {booking.price > 0
+                        ? ` · ${formatRupiah(booking.price)}`
+                        : ""}
                     </p>
-                    {booking.notes && <p className="text-muted-foreground">{booking.notes}</p>}
+                    {booking.notes && (
+                      <p className="text-muted-foreground">{booking.notes}</p>
+                    )}
                   </div>
                   {canWrite && (
-                    <GroomingStatusForm bookingId={booking.id} status={booking.status} />
+                    <GroomingStatusForm
+                      bookingId={booking.id}
+                      status={booking.status}
+                    />
                   )}
                 </li>
               ))}
@@ -108,14 +115,19 @@ export default async function GroomingPage() {
       <Card>
         <CardHeader>
           <CardTitle>Riwayat</CardTitle>
-          <CardDescription>Jadwal yang selesai, batal, atau tidak datang.</CardDescription>
+          <CardDescription>
+            Jadwal yang selesai, batal, atau tidak datang.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {history.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Belum ada riwayat grooming.</p>
+            <p className="text-sm text-muted-foreground">
+              Belum ada riwayat grooming.
+            </p>
           ) : (
-            <ul className="space-y-2 text-sm">
-              {history.map((booking) => (
+            <MoreItems
+              className="space-y-2 text-sm"
+              items={history.map((booking) => (
                 <li
                   key={booking.id}
                   data-booking-id={booking.id}
@@ -128,14 +140,34 @@ export default async function GroomingPage() {
                   <span className="text-muted-foreground">
                     {formatDateTime(booking.scheduled_at)} ·{" "}
                     {GROOMING_STATUS_LABEL[booking.status]}
-                    {booking.price > 0 ? ` · ${formatRupiah(booking.price)}` : ""}
+                    {booking.price > 0
+                      ? ` · ${formatRupiah(booking.price)}`
+                      : ""}
                   </span>
                 </li>
               ))}
-            </ul>
+            />
           )}
         </CardContent>
       </Card>
+
+      <div id="jadwalkan" className="scroll-mt-6">
+        {canWrite ? (
+          <GroomingForm
+            pets={pets}
+            services={services}
+            groomers={groomers}
+            defaultSchedule={`${today}T09:00`}
+          />
+        ) : (
+          <Card>
+            <CardContent className="py-6 text-sm text-muted-foreground">
+              Peran Anda hanya dapat melihat jadwal grooming. Perubahan jadwal
+              dilakukan resepsionis, paramedis, atau owner/admin.
+            </CardContent>
+          </Card>
+        )}
+      </div>
     </div>
   );
 }

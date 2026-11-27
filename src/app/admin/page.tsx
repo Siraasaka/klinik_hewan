@@ -14,6 +14,7 @@ import { VisitStatusBadge } from "@/components/visit-status-badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -67,9 +68,9 @@ export default function AdminDashboardPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-muted-foreground text-sm">Sabtu, 21 November 2026</p>
-          <h2 className="font-heading mt-1 text-2xl font-semibold">
+          <h1 className="font-heading mt-1 text-2xl font-semibold">
             Selamat pagi, tim Klinik Hewan
-          </h2>
+          </h1>
         </div>
         <div className="flex items-center gap-2">
           <span className="border-warning/30 bg-warning/10 rounded-full border px-2.5 py-1 text-[11px] font-medium text-warning">
@@ -110,14 +111,14 @@ export default function AdminDashboardPage() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card>
-          <CardHeader className="flex-row items-center justify-between">
-            <div>
-              <CardTitle>Antrean sekarang</CardTitle>
-              <CardDescription>Pasien yang sedang di klinik</CardDescription>
-            </div>
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/admin/antrean">Lihat semua</Link>
-            </Button>
+          <CardHeader>
+            <CardTitle>Antrean sekarang</CardTitle>
+            <CardDescription>Pasien yang sedang di klinik</CardDescription>
+            <CardAction>
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/admin/antrean">Lihat semua</Link>
+              </Button>
+            </CardAction>
           </CardHeader>
           <CardContent className="px-0">
             <Table>

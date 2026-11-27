@@ -36,13 +36,13 @@
   --destructive-foreground: oklch(0.99 0 0);
 
   --border: oklch(0.9 0.009 70);
-  --input: oklch(0.9 0.009 70);
+  --input: oklch(0.68 0.012 70);
   --ring: oklch(0.515 0.088 181);
 
   /* Status operasional */
   --info: oklch(0.52 0.18 260);
   --success: oklch(0.55 0.15 150);
-  --warning: oklch(0.62 0.14 65);
+  --warning: oklch(0.52 0.13 60);
   --danger: oklch(0.55 0.2 27);
 
   --chart-1: oklch(0.515 0.088 181);
@@ -51,16 +51,24 @@
   --chart-4: oklch(0.55 0.15 150);
   --chart-5: oklch(0.55 0.2 27);
 
-  --sidebar: oklch(0.995 0.003 80);
-  --sidebar-foreground: oklch(0.3 0.012 55);
-  --sidebar-primary: oklch(0.515 0.088 181);
-  --sidebar-primary-foreground: oklch(0.99 0.005 180);
-  --sidebar-accent: oklch(0.955 0.024 180);
-  --sidebar-accent-foreground: oklch(0.36 0.06 181);
-  --sidebar-border: oklch(0.9 0.009 70);
+  --sidebar: oklch(0.28 0.045 186);
+  --sidebar-foreground: oklch(0.93 0.012 180);
+  --sidebar-primary: oklch(0.72 0.11 178);
+  --sidebar-primary-foreground: oklch(0.22 0.04 186);
+  --sidebar-accent: oklch(0.36 0.055 184);
+  --sidebar-accent-foreground: oklch(0.99 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.515 0.088 181);
 
   --radius: 0.75rem;
+
+  /* Pastel untuk landing (kartu layanan) */
+  --pastel-mint: oklch(0.95 0.04 170);
+  --pastel-peach: oklch(0.94 0.045 55);
+  --pastel-butter: oklch(0.96 0.06 95);
+  --pastel-lilac: oklch(0.94 0.04 300);
+  --pastel-sky: oklch(0.94 0.04 230);
+  --pastel-rose: oklch(0.94 0.04 15);
 }
 
 .dark {
@@ -100,6 +108,13 @@
   --sidebar-accent-foreground: oklch(0.92 0.02 181);
   --sidebar-border: oklch(1 0 0 / 12%);
   --sidebar-ring: oklch(0.7 0.09 181);
+
+  --pastel-mint: oklch(0.3 0.04 170);
+  --pastel-peach: oklch(0.3 0.04 55);
+  --pastel-butter: oklch(0.3 0.04 95);
+  --pastel-lilac: oklch(0.3 0.04 300);
+  --pastel-sky: oklch(0.3 0.04 230);
+  --pastel-rose: oklch(0.3 0.04 15);
 }
 
 @theme inline {
@@ -134,6 +149,12 @@
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
 
+  --color-pastel-mint: var(--pastel-mint);
+  --color-pastel-peach: var(--pastel-peach);
+  --color-pastel-butter: var(--pastel-butter);
+  --color-pastel-lilac: var(--pastel-lilac);
+  --color-pastel-sky: var(--pastel-sky);
+  --color-pastel-rose: var(--pastel-rose);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -202,5 +223,102 @@
   .receipt-a5 {
     width: 148mm;
     min-height: 210mm;
+  }
+}
+
+/* ── Scrollbar: disembunyikan (permintaan desain), scroll tetap jalan ── */
+html {
+  scrollbar-width: none;
+}
+html::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── Animasi: satu kali, halus, mati bila pengguna minta kurangi gerak ── */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* Pindah halaman: isi halaman naik pelan. */
+  .page-in {
+    animation: page-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+}
+
+/* ── Animasi pembuka landing: hanya saat html[data-intro] (sekali per sesi) ── */
+@keyframes intro-up {
+  from {
+    opacity: 0;
+    translate: 0 40px;
+  }
+}
+@keyframes intro-pop {
+  0% {
+    opacity: 0;
+    scale: 0.3;
+  }
+  70% {
+    opacity: 1;
+    scale: 1.12;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-intro] .page-in {
+    animation: none;
+  }
+  [data-intro] .intro-up {
+    animation: intro-up 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 120ms);
+  }
+  [data-intro] .intro-pop {
+    animation: intro-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 120ms + 200ms);
+  }
+}
+
+/* Gelembung chat FAQ muncul pelan (feedback saat pertanyaan diklik). */
+@keyframes chat-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat-in {
+    animation: chat-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+}
+
+/* Scroll reveal (dipicu RevealOnScroll lewat IntersectionObserver). */
+@media (prefers-reduced-motion: no-preference) {
+  .reveal-ready .reveal {
+    transition:
+      opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+      translate 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+      scale 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    transition-delay: calc(var(--i, 0) * 100ms);
+  }
+  .reveal-ready .reveal:not(.is-visible) {
+    opacity: 0;
+    translate: 0 48px;
+    scale: 0.96;
   }
 }

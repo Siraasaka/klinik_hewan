@@ -558,6 +558,24 @@ Verifikasi slice QRIS:
 | `npm run test -- --run` | hijau, 278 test / 18 file |
 | QRIS tanpa `QRIS_IMAGE_URL` | fallback bayar di kasir, tidak 500 |
 
+## UI/UX — audit & perbaikan tampilan (branch `ui/audit-aren`)
+
+- [x] Audit + perbaikan UI landing, booking, login, portal klien, dan semua halaman admin
+  (27 Nov 2026). Hanya tampilan, tanpa migrasi atau perubahan logika server.
+  Rincian: `UI-AUDIT-AREN.md`.
+- [!] Alamat klinik di `src/lib/clinic-info.ts` masih contoh; ganti sebelum rilis.
+- [ ] Pengaturan klinik (alamat, Maps, WA, sosmed) dari admin: butuh tabel baru.
+- [ ] Beranda admin masih data contoh di kode; sambungkan ke data asli.
+- [ ] Booking portal tersambung ke akun klien (sekarang hanya isi otomatis di form).
+
+Verifikasi 27 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau, 278 test / 18 file, 31/31 file SQL valid, 0 error lint |
+| Tampilan 960px + HP 390px | tanpa scroll samping di semua halaman yang diubah |
+| `npm run test:e2e` | belum dijalankan ulang; `farmasi.spec.ts` disesuaikan (judul `level: 1`) |
+
 ## M4 — Insight, Hardening, Go-Live
 
 - [x] **M4.1 Audit keamanan dan RLS (27 Nov 2026)**
