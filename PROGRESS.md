@@ -804,7 +804,7 @@ Verifikasi sesi 28 Nov 2026:
 | Cek | Hasil |
 |---|---|
 | `npm run check` | hijau; 285 test / 21 file; 38/38 SQL valid |
-| `npm run test:e2e` | hijau; 7/7 Chromium |
+| `npm run test:e2e` | hijau; 8/8 Chromium (termasuk `pasien-crud.spec.ts`) |
 | `0037_owner_archive` | diterapkan ke Supabase live |
 | Smoke UI | toggle Pasien, redirect `/admin/pasien`, daftar Pemilik/Hewan, Pengaturan, Pegawai |
 
