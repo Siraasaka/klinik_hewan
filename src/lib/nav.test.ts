@@ -53,4 +53,23 @@ describe("findNavItem", () => {
     expect(findNavItem("/admin/kasir")?.label).toBe("Kasir");
     expect(findNavItem("/tidak-ada")).toBeUndefined();
   });
+
+  it("memakai item terpanjang untuk halaman anak", () => {
+    expect(findNavItem("/admin/pasien")?.label).toBe("Pasien");
+    expect(findNavItem("/admin/pasien/pemilik")?.label).toBe("Pemilik");
+    expect(findNavItem("/admin/pasien/pemilik/abc")?.label).toBe("Pemilik");
+    expect(findNavItem("/admin/pasien/hewan/abc")?.label).toBe("Hewan");
+  });
+});
+
+describe("submenu pasien", () => {
+  it("menyediakan Pemilik dan Hewan satu level di bawah Pasien", () => {
+    const pasien = ADMIN_NAV.flatMap((group) => group.items).find(
+      (item) => item.href === "/admin/pasien",
+    );
+    expect(pasien?.children?.map((child) => child.href)).toEqual([
+      "/admin/pasien/pemilik",
+      "/admin/pasien/hewan",
+    ]);
+  });
 });
