@@ -30,7 +30,7 @@ test("portal klien: beranda, riwayat, kartu vaksin, tagihan", async ({ page }) =
 
   await page.goto("/portal/tagihan");
   await expect(page.getByRole("heading", { name: "Tagihan", exact: true })).toBeVisible();
-  await expect(page.getByText("Tagihan saya", { exact: true })).toBeVisible();
+  await expect(page.locator("main").getByText(/Rp\s?[\d.]+/).first()).toBeVisible();
   await expect(page.getByText(/INV-\d{8}-\d{4}/).first()).toBeVisible();
   await expect(page.getByText(/Terbit|Sebagian|Lunas|Dibatalkan/).first()).toBeVisible();
 
