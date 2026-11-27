@@ -1,24 +1,30 @@
-import { FormSheet } from "@/components/form-sheet";
 import { connection } from "next/server";
+import {
+  BedDouble,
+  CircleCheck,
+  Pencil,
+  ShieldAlert,
+  Wrench,
+} from "lucide-react";
+import { FormSheet } from "@/components/form-sheet";
 import { MoreItems, PageHeader } from "@/components/page-header";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { requireStaff } from "@/lib/auth/session";
-import {
-  listBoardingLogs,
-  listBoardingStays,
-  listKennels,
-} from "@/lib/db/boarding";
+import { listBoardingLogs, listBoardingStays, listKennels } from "@/lib/db/boarding";
 import { listOwnerPetOptions } from "@/lib/db/patients";
 import { listQueueRows } from "@/lib/db/queue";
 import { formatRupiah } from "@/lib/domain/money";
 import { todayWib } from "@/lib/domain/scheduling";
-import { BoardingForms, DischargeButton } from "./forms";
+import { CreateStayForm, KennelManager, StayActions } from "./forms";
 
 export const instant = false;
 
@@ -28,12 +34,10 @@ const statusLabel: Record<string, string> = {
   cancelled: "Batal",
 };
 
-const logKindLabel: Record<string, string> = {
-  note: "Catatan",
-  feeding: "Makan",
-  medication: "Obat",
-  vitals: "Tanda vital",
-  photo: "Foto",
+const kennelKindLabel: Record<string, string> = {
+  inap: "Rawat inap",
+  penitipan: "Penitipan",
+  isolasi: "Isolasi",
 };
 
 function formatDate(value: string | null) {
@@ -44,114 +48,221 @@ function formatDate(value: string | null) {
   }).format(new Date(value));
 }
 
-function formatDateTime(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Jakarta",
-  }).format(new Date(value));
-}
-
 export default async function BoardingPage() {
   await connection();
-  await requireStaff();
+  const staff = await requireStaff();
   const today = todayWib();
   const [pets, stays, kennels, visits] = await Promise.all([
     listOwnerPetOptions(),
     listBoardingStays(),
-    listKennels(),
+    listKennels(true),
     listQueueRows(today),
   ]);
   const logs = await listBoardingLogs(stays.map((stay) => stay.id));
+
   const activeStays = stays.filter((stay) => stay.status === "active");
   const pastStays = stays.filter((stay) => stay.status !== "active");
+  const activeKennels = kennels.filter((kennel) => kennel.active);
+  const occupiedIds = new Set(
+    activeStays.map((stay) => stay.kennel_id).filter((id): id is string => Boolean(id)),
+  );
+  const availableKennels = activeKennels.filter((kennel) => !occupiedIds.has(kennel.id));
+  const occupiedKennels = activeKennels.filter((kennel) => occupiedIds.has(kennel.id));
+  const isolationKennels = activeKennels.filter((kennel) => kennel.kind === "isolasi");
+  const brokenKennels = kennels.filter((kennel) => !kennel.active);
+  const canManageKennels = staff.role === "owner" || staff.role === "admin";
+  const canNote = ["owner", "admin", "vet", "paramedic"].includes(staff.role);
+
+  const stats = [
+    {
+      label: "Kandang tersedia",
+      value: availableKennels.length,
+      hint: `dari ${activeKennels.length} kandang aktif`,
+      icon: CircleCheck,
+    },
+    {
+      label: "Kandang terpakai",
+      value: occupiedKennels.length,
+      hint: `${activeStays.length} hewan sedang dirawat`,
+      icon: BedDouble,
+    },
+    {
+      label: "Isolasi",
+      value: isolationKennels.length,
+      hint: `${isolationKennels.filter((kennel) => occupiedIds.has(kennel.id)).length} terpakai`,
+      icon: ShieldAlert,
+    },
+    {
+      label: "Kandang rusak",
+      value: brokenKennels.length,
+      hint: "Nonaktif atau perlu perbaikan",
+      icon: Wrench,
+    },
+  ];
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <PageHeader
         title="Rawat inap & penitipan"
-        description="Hewan yang sedang dirawat atau dititipkan."
+        description="Kandang, hewan yang sedang dirawat, dan catatan harian."
       >
-        <FormSheet label="Tambah hunian" title="Hunian dan catatan harian">      
-        <BoardingForms
-          pets={pets}
-          stays={stays}
-          kennels={kennels}
-          visits={visits}
-          today={today}
-        />
-      </FormSheet>
+        <FormSheet label="Rawat inap baru" title="Rawat inap baru">
+          <CreateStayForm
+            pets={pets}
+            kennels={availableKennels}
+            visits={visits}
+            today={today}
+          />
+        </FormSheet>
+        {canManageKennels && (
+          <FormSheet
+            label="Kelola kandang"
+            title="Kelola kandang"
+            variant="outline"
+            icon={<Pencil className="size-4" />}
+          >
+            <KennelManager kennels={kennels} />
+          </FormSheet>
+        )}
       </PageHeader>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Hunian aktif</CardTitle>
-          <CardDescription>
-            {activeStays.length} hewan sedang dirawat atau dititipkan.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {activeStays.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Belum ada hunian aktif.
-            </p>
-          ) : (
-            <ul className="space-y-4 text-sm">
-              {activeStays.map((stay) => {
-                const stayLogs = logs
-                  .filter((log) => log.stay_id === stay.id)
-                  .slice(0, 3);
-                return (
-                  <li
-                    key={stay.id}
-                    data-stay-id={stay.id}
-                    data-active-kennel={stay.kennel_code ?? ""}
-                    className="space-y-3 border-b pb-4 last:border-b-0 last:pb-0"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="font-medium">
-                          {stay.pet_name} · kandang {stay.kennel_code ?? "-"}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {stats.map((stat) => {
+          const Icon = stat.icon;
+          return (
+            <Card key={stat.label}>
+              <CardContent className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
+                    {stat.label}
+                  </p>
+                  <p className="tabular font-heading mt-2 text-2xl font-semibold">
+                    {stat.value}
+                  </p>
+                  <p className="text-muted-foreground mt-1 text-xs">{stat.hint}</p>
+                </div>
+                <span className="bg-accent text-accent-foreground grid size-9 place-items-center rounded-lg">
+                  <Icon className="size-4" />
+                </span>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <Card>
+          <CardHeader>
+            <CardTitle>Hewan dirawat</CardTitle>
+            <CardDescription>
+              {activeStays.length} hewan sedang dirawat atau dititipkan.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="px-0">
+            {activeStays.length === 0 ? (
+              <p className="text-muted-foreground px-6 py-10 text-center text-sm">
+                Belum ada hewan yang dirawat.
+              </p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="pl-6">Nama hewan</TableHead>
+                    <TableHead>Jenis</TableHead>
+                    <TableHead>Kandang</TableHead>
+                    <TableHead className="hidden sm:table-cell">Mulai</TableHead>
+                    <TableHead className="pr-6 text-right">Aksi</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {activeStays.map((stay) => (
+                    <TableRow
+                      key={stay.id}
+                      data-stay-id={stay.id}
+                      data-active-kennel={stay.kennel_code ?? ""}
+                    >
+                      <TableCell className="pl-6">
+                        <p className="font-medium">{stay.pet_name}</p>
+                        <p className="text-muted-foreground text-xs">
+                          {stay.kind === "inap" ? "Rawat inap" : "Penitipan"} ·{" "}
+                          {formatRupiah(stay.daily_rate)}/hari
                         </p>
-                        <p className="text-muted-foreground">
-                          {stay.kind === "inap" ? "Rawat inap" : "Penitipan"}{" "}
-                          sejak {formatDate(stay.admitted_at)}
-                          {stay.daily_rate > 0 &&
-                            ` · ${formatRupiah(stay.daily_rate)}/hari`}
-                        </p>
-                        {stay.notes && (
-                          <p className="text-muted-foreground">{stay.notes}</p>
+                      </TableCell>
+                      <TableCell className="capitalize">{stay.pet_species}</TableCell>
+                      <TableCell>
+                        {stay.kennel_code ? (
+                          <Badge variant="outline">{stay.kennel_code}</Badge>
+                        ) : (
+                          "-"
                         )}
-                      </div>
-                      <DischargeButton stayId={stay.id} today={today} />
-                    </div>
-                    {stayLogs.length > 0 && (
-                      <ul className="space-y-1 border-l-2 pl-3 text-muted-foreground">
-                        {stayLogs.map((log) => (
-                          <li key={log.id}>
-                            <span className="font-medium text-foreground">
-                              {logKindLabel[log.kind] ?? log.kind}
-                            </span>{" "}
-                            · {log.body} · {formatDateTime(log.recorded_at)}
-                            {log.recorded_by_name
-                              ? ` · ${log.recorded_by_name}`
-                              : ""}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+                      </TableCell>
+                      <TableCell className="tabular hidden sm:table-cell">
+                        {formatDate(stay.admitted_at)}
+                      </TableCell>
+                      <TableCell className="pr-6">
+                        <StayActions
+                          stay={stay}
+                          logs={logs.filter((log) => log.stay_id === stay.id)}
+                          today={today}
+                          canNote={canNote}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
 
+        <Card>
+          <CardHeader>
+            <CardTitle>Kandang tersedia</CardTitle>
+            <CardDescription>
+              {availableKennels.length} kandang siap dipakai.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {availableKennels.length === 0 ? (
+              <p className="text-muted-foreground py-8 text-center text-sm">
+                Semua kandang sedang terisi atau rusak.
+              </p>
+            ) : (
+              <ul className="divide-y">
+                {availableKennels.map((kennel) => (
+                  <li
+                    key={kennel.id}
+                    className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div>
+                      <p className="flex items-center gap-2 font-medium">
+                        {kennel.code}
+                        <Badge variant="outline">
+                          {kennelKindLabel[kennel.kind] ?? kennel.kind}
+                        </Badge>
+                      </p>
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        {kennel.size_label ?? "Ukuran belum diisi"} · kapasitas{" "}
+                        {kennel.capacity}
+                      </p>
+                    </div>
+                    <p className="tabular text-sm font-medium">
+                      {formatRupiah(kennel.daily_rate)}
+                      <span className="text-muted-foreground text-xs font-normal">
+                        /hari
+                      </span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Riwayat hunian</CardTitle>
+          <CardTitle>Riwayat rawat inap</CardTitle>
           <CardDescription>
             Hunian yang sudah pulang atau dibatalkan.
           </CardDescription>
@@ -159,7 +270,7 @@ export default async function BoardingPage() {
         <CardContent>
           {pastStays.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Belum ada riwayat hunian.
+              Belum ada riwayat rawat inap.
             </p>
           ) : (
             <MoreItems
@@ -173,8 +284,7 @@ export default async function BoardingPage() {
                     {stay.pet_name} · kandang {stay.kennel_code ?? "-"}
                   </span>
                   <span className="text-muted-foreground">
-                    {formatDate(stay.admitted_at)} -{" "}
-                    {formatDate(stay.discharged_at)} ·{" "}
+                    {formatDate(stay.admitted_at)} - {formatDate(stay.discharged_at)} ·{" "}
                     {statusLabel[stay.status] ?? stay.status}
                   </span>
                 </li>

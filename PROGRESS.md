@@ -21,9 +21,10 @@ Memori antar sesi. Update di akhir setiap fase, sebelum sesi ditutup.
 ### Database live
 
 - Project ref: `qbohhnodbckqmftepkqw` (`https://qbohhnodbckqmftepkqw.supabase.co`)
-- 19 migrasi terpasang (0001 … 0019); entri MCP terakhir bernama
-  `0019_kasir` untuk file `0019_kasir.sql`.
-- Seed: `staff=5`, `services=9`, `drugs=5`, `owners=2`, `pets=3`, `auth.users=6`.
+- 39 migrasi terpasang (0001 … 0039); entri MCP terakhir `medical_record_read`
+  untuk file `0039_medical_record_read.sql`.
+- Data live setelah pembersihan 28 Nov 2026: `staff=4`, `owners=1`, `pets=2`,
+  `drugs=5`, `services=9`, `kennels=5`; transaksi, stok, dan audit = 0.
 - `NEXT_PUBLIC_SUPABASE_URL` + anon key ada di `.env.local` (gitignored).
 
 Hasil verifikasi (21 Nov 2026):
@@ -815,3 +816,59 @@ Catatan/risiko:
 - Arsip pemilik dilakukan dua update berurutan (hewan lalu pemilik), belum
   dalam satu transaksi; kegagalan langkah kedua menyisakan pemilik aktif tanpa
   hewan dan bisa diulang.
+
+## M4.7 - Audit log, rawat inap bento, pembersihan data live (28 Nov 2026)
+
+Branch `feat/audit-log-rawat-inap-bento` (dari `ui/aren-reconcile`).
+
+- [x] **Audit log** `/admin/audit-log`: tabel 20 baris/halaman, pagination angka
+  dengan elipsis (`src/components/pagination.tsx`), detail sheet berisi before/after,
+  pelaku, entitas, IP, dan user agent. Label aksi/entitas di
+  `src/lib/domain/audit.ts`. Hanya owner/admin; peran lain melihat kartu
+  "Akses terbatas" walau membuka URL langsung.
+- [x] **Rekam medis** dapat dibaca owner/admin (menu + policy SELECT di migrasi
+  `0039_medical_record_read.sql`). Menulis SOAP, diagnosis, tindakan, dan
+  menyetujui dosis tetap dokter (`vet`); dispense tetap dokter/paramedis.
+- [x] **Rawat inap** jadi dashboard bento: 4 kartu (tersedia, terpakai, isolasi,
+  rusak), tabel hewan dirawat dengan aksi per baris, daftar kandang tersedia
+  (ukuran + tarif harian), dan kartu riwayat di bawah. Catatan harian pindah ke
+  sheet dari tombol **Catatan**.
+- [x] **Kelola kandang** (owner/admin): tambah/ubah kode, tipe, ukuran, tarif,
+  kapasitas, dan status. "Rusak" = `kennels.active = false`. Migrasi
+  `0038_rawat_inap_kandang.sql` menambah `size_label` + `daily_rate`.
+- [x] Audit aksi kandang: `kennel.create`, `kennel.update`.
+
+### Pembersihan data live
+
+Data uji transaksional dihapus, master data dipertahankan:
+
+| Dipertahankan | Dihapus |
+|---|---|
+| Akun `klien@klinik.test` + pemilik Budi Santoso + hewan Milo & Luna (profil, alergi, berat) | Akun `owner@klinik.test` |
+| 4 staf (admin, dokter, resepsi, paramedis), layanan, obat, program vaksin, kandang, jadwal | Kunjungan, rekam medis, resep, invoice, pembayaran, rawat inap, grooming, booking, vaksinasi, batch/stok, outbox/webhook, seluruh audit log |
+
+- Semua tabel transaksional di-`TRUNCATE ... RESTART IDENTITY CASCADE` (melewati
+  trigger append-only). Stok kembali 0, `invoice_number_seq` mulai dari 1.
+- Seluruh baris transaksi/audit lama dibersihkan (truncate); tersisa 1 pemilik,
+  2 hewan, 4 staf, 5 kandang. Tarif kandang diisi awal: isolasi Rp250.000, inap
+  Rp150.000, penitipan Rp100.000 per hari.
+
+Verifikasi sesi 28 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 294 test / 23 file; 40/40 SQL valid |
+| `npm run build` | sukses; `/admin/audit-log` dan `/admin/rawat-inap` dinamis (ƒ) |
+| E2E | rawat inap, portal, audit log (admin + non-manajemen), vaksinasi tab kartu: lulus |
+| Migrasi 0038/0039 | diterapkan ke Supabase live |
+| Login klien setelah cleanup | berhasil; beranda Budi, Milo, Luna tampil; tagihan kosong |
+| Login owner lama | gagal (akun sudah dihapus) |
+| `audit_logs` | 0 baris; halaman menampilkan empty state |
+
+Catatan/risiko:
+
+- Audit hanya mencatat aksi yang sudah diinstrumentasi; login/logout belum.
+- Tarif kandang di atas adalah nilai awal, bukan harga resmi klinik.
+- Owner role tetap dikenali untuk baca rekam medis, tetapi akun owner sudah
+  tidak ada; bila perlu, buat akun owner baru lewat Supabase Auth + baris `staff`.
+

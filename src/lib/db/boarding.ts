@@ -3,14 +3,25 @@ import {
   BoardingError,
   type BoardingNoteInput,
   type BoardingStayInput,
+  type KennelInput,
+  type KennelUpdateInput,
 } from "@/lib/domain/boarding";
 
-export type Kennel = { id: string; code: string; kind: string };
+export type Kennel = {
+  id: string;
+  code: string;
+  kind: string;
+  capacity: number;
+  size_label: string | null;
+  daily_rate: number;
+  active: boolean;
+};
 
 export type BoardingStay = {
   id: string;
   pet_id: string;
   pet_name: string;
+  pet_species: string;
   kennel_id: string | null;
   kennel_code: string | null;
   visit_id: string | null;
@@ -37,21 +48,44 @@ function one<T>(value: T | T[] | null | undefined): T | null {
   return value ?? null;
 }
 
-export async function listKennels(): Promise<Kennel[]> {
-  const { data, error } = await (await getSupabaseServerClient())
+export async function listKennels(includeInactive = false): Promise<Kennel[]> {
+  let query = (await getSupabaseServerClient())
     .from("kennels")
-    .select("id, code, kind")
-    .eq("active", true)
+    .select("id, code, kind, capacity, size_label, daily_rate, active")
     .order("code");
+  if (!includeInactive) query = query.eq("active", true);
+  const { data, error } = await query;
   if (error) throw new Error(`Gagal memuat kandang: ${error.message}`);
   return (data ?? []) as Kennel[];
+}
+
+export async function insertKennel(input: KennelInput) {
+  const { data, error } = await (await getSupabaseServerClient())
+    .from("kennels")
+    .insert(input)
+    .select("id, code, kind, capacity, size_label, daily_rate, active")
+    .single();
+  if (error) throw error;
+  return data as Kennel;
+}
+
+export async function updateKennel(input: KennelUpdateInput) {
+  const { id, ...values } = input;
+  const { data, error } = await (await getSupabaseServerClient())
+    .from("kennels")
+    .update(values)
+    .eq("id", id)
+    .select("id, code, kind, capacity, size_label, daily_rate, active")
+    .maybeSingle();
+  if (error) throw error;
+  return data as Kennel | null;
 }
 
 export async function listBoardingStays(limit = 50): Promise<BoardingStay[]> {
   const { data, error } = await (await getSupabaseServerClient())
     .from("boarding_stays")
     .select(
-      "id, pet_id, kennel_id, kind, visit_id, admitted_at, discharged_at, daily_rate, status, notes, pets(name), kennels(code)",
+      "id, pet_id, kennel_id, kind, visit_id, admitted_at, discharged_at, daily_rate, status, notes, pets(name, species), kennels(code)",
     )
     .order("admitted_at", { ascending: false })
     .limit(limit);
@@ -63,6 +97,7 @@ export async function listBoardingStays(limit = 50): Promise<BoardingStay[]> {
       id: row.id as string,
       pet_id: row.pet_id as string,
       pet_name: pet?.name ?? "-",
+      pet_species: pet?.species ?? "-",
       kennel_id: (row.kennel_id as string | null) ?? null,
       kennel_code: kennel?.code ?? null,
       visit_id: (row.visit_id as string | null) ?? null,

@@ -46,6 +46,36 @@ const wibDateField = z
 
 export const boardingKinds = ["inap", "penitipan"] as const;
 export const boardingLogKinds = ["note", "feeding", "medication", "vitals"] as const;
+export const kennelKinds = ["inap", "penitipan", "isolasi"] as const;
+
+export const kennelSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .min(1, "Kode kandang wajib diisi.")
+    .max(20, "Kode kandang maksimal 20 karakter."),
+  kind: z.enum(kennelKinds),
+  size_label: z
+    .string()
+    .trim()
+    .max(40, "Ukuran maksimal 40 karakter.")
+    .transform((value) => value || null),
+  daily_rate: z.coerce
+    .number()
+    .int("Tarif harus rupiah bulat.")
+    .nonnegative("Tarif tidak boleh negatif.")
+    .refine(Number.isSafeInteger, "Tarif terlalu besar."),
+  capacity: z.coerce
+    .number()
+    .int("Kapasitas harus bilangan bulat.")
+    .min(1, "Kapasitas minimal 1.")
+    .max(50, "Kapasitas maksimal 50."),
+  active: z.boolean(),
+});
+
+export const kennelUpdateSchema = kennelSchema.extend({
+  id: z.uuid("Kandang tidak valid."),
+});
 
 export const boardingStaySchema = z.object({
   pet_id: z.uuid("Pilih hewan."),
@@ -79,3 +109,5 @@ export const dischargeStaySchema = z.object({
 export type BoardingStayInput = z.output<typeof boardingStaySchema>;
 export type BoardingNoteInput = z.output<typeof boardingNoteSchema>;
 export type DischargeStayInput = z.output<typeof dischargeStaySchema>;
+export type KennelInput = z.output<typeof kennelSchema>;
+export type KennelUpdateInput = z.output<typeof kennelUpdateSchema>;

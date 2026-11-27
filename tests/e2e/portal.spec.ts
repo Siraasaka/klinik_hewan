@@ -30,9 +30,14 @@ test("portal klien: beranda, riwayat, kartu vaksin, tagihan", async ({ page }) =
 
   await page.goto("/portal/tagihan");
   await expect(page.getByRole("heading", { name: "Tagihan", exact: true })).toBeVisible();
-  await expect(page.locator("main").getByText(/Rp\s?[\d.]+/).first()).toBeVisible();
-  await expect(page.getByText(/INV-\d{8}-\d{4}/).first()).toBeVisible();
-  await expect(page.getByText(/Terbit|Sebagian|Lunas|Dibatalkan/).first()).toBeVisible();
+  const invoiceNumber = page.getByText(/INV-\d{8}-\d{4}/).first();
+  if (await invoiceNumber.count()) {
+    await expect(page.locator("main").getByText(/Rp\s?[\d.]+/).first()).toBeVisible();
+    await expect(invoiceNumber).toBeVisible();
+    await expect(page.getByText(/Terbit|Sebagian|Lunas|Dibatalkan/).first()).toBeVisible();
+  } else {
+    await expect(page.getByText(/Belum ada tagihan/i).first()).toBeVisible();
+  }
 
   // Hewan milik pemilik lain tidak boleh terbuka lewat URL langsung (RLS).
   await page.goto("/portal/vaksin/bbbbbbbb-3333-4333-8333-333333333333");
