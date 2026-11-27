@@ -562,7 +562,7 @@ Verifikasi slice QRIS:
 
 - [x] Audit + perbaikan UI landing, booking, login, portal klien, dan semua halaman admin
   (27 Nov 2026). Hanya tampilan, tanpa migrasi atau perubahan logika server.
-  Rincian: `docs/UI-AUDIT-AREN.md`.
+  Rincian: `UI-AUDIT-AREN.md`.
 - [!] Alamat klinik di `src/lib/clinic-info.ts` masih contoh; ganti sebelum rilis.
 - [ ] Pengaturan klinik (alamat, Maps, WA, sosmed) dari admin: butuh tabel baru.
 - [ ] Beranda admin masih data contoh di kode; sambungkan ke data asli.
