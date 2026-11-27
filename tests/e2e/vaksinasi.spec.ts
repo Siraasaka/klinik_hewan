@@ -14,8 +14,13 @@ test("vaksinasi dan kartu vaksin dapat dibuka staf", async ({ page }) => {
 
   const cardLink = page.locator('a[href^="/admin/vaksinasi/"][href$="/kartu"]').first();
   if (await cardLink.count()) {
-    await cardLink.click();
-    await expect(page.getByRole("heading", { name: "Kartu Vaksinasi", level: 1 })).toBeVisible();
-    await expect(page.getByText("Riwayat vaksinasi", { exact: true })).toBeVisible();
+    // Kartu dibuka di tab baru agar bisa langsung dicetak.
+    const [card] = await Promise.all([
+      page.context().waitForEvent("page"),
+      cardLink.click(),
+    ]);
+    await expect(card.getByRole("heading", { name: "Kartu Vaksinasi", level: 1 })).toBeVisible();
+    await expect(card.getByText("Riwayat vaksinasi", { exact: true })).toBeVisible();
+    await card.close();
   }
 });

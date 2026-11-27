@@ -4,6 +4,7 @@ import {
   boardingStaySchema,
   dischargeStaySchema,
   isValidWibDate,
+  kennelSchema,
   wibDateToIso,
 } from "./boarding";
 
@@ -89,5 +90,38 @@ describe("wibDateToIso", () => {
     expect(isValidWibDate("")).toBe(false);
     expect(() => wibDateToIso("2026-11-26")).not.toThrow();
     expect(() => wibDateToIso("2026-02-31")).toThrow("Tanggal tidak valid.");
+  });
+});
+
+describe("kennel schema", () => {
+  const kennel = {
+    code: " K01 ",
+    kind: "isolasi",
+    size_label: "2 x 2 m",
+    daily_rate: "150000",
+    capacity: "1",
+    active: true,
+  };
+
+  it("menormalkan kode, ukuran kosong, dan tarif", () => {
+    const parsed = kennelSchema.parse(kennel);
+    expect(parsed).toMatchObject({
+      code: "K01",
+      kind: "isolasi",
+      size_label: "2 x 2 m",
+      daily_rate: 150000,
+      capacity: 1,
+      active: true,
+    });
+    expect(kennelSchema.parse({ ...kennel, size_label: "  " }).size_label).toBeNull();
+  });
+
+  it("menolak jenis, tarif, dan kapasitas yang tidak valid", () => {
+    expect(kennelSchema.safeParse({ ...kennel, kind: "gudang" }).success).toBe(false);
+    expect(kennelSchema.safeParse({ ...kennel, code: "" }).success).toBe(false);
+    expect(kennelSchema.safeParse({ ...kennel, daily_rate: "-1" }).success).toBe(false);
+    expect(kennelSchema.safeParse({ ...kennel, daily_rate: "1.5" }).success).toBe(false);
+    expect(kennelSchema.safeParse({ ...kennel, capacity: "0" }).success).toBe(false);
+    expect(kennelSchema.safeParse({ ...kennel, size_label: "x".repeat(41) }).success).toBe(false);
   });
 });

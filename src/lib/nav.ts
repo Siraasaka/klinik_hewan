@@ -24,7 +24,8 @@ export type NavIcon =
   | "reminder"
   | "report"
   | "staff"
-  | "settings";
+  | "settings"
+  | "audit";
 
 export type NavChild = {
   href: string;
@@ -85,7 +86,7 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         href: "/admin/medis",
         label: "Rekam medis",
         icon: "medical",
-        roles: ["vet", "paramedic"],
+        roles: ["owner", "admin", "vet", "paramedic"],
       },
       {
         href: "/admin/farmasi",
@@ -145,6 +146,12 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         href: "/admin/pengaturan",
         label: "Pengaturan",
         icon: "settings",
+        roles: MANAGEMENT,
+      },
+      {
+        href: "/admin/audit-log",
+        label: "Audit log",
+        icon: "audit",
         roles: MANAGEMENT,
       },
     ],

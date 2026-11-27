@@ -41,6 +41,8 @@ import {
 export const instant = false;
 
 /** Peran yang boleh membuka rekam medis — sejalan dengan policy RLS baca. */
+const READ_ROLES: readonly StaffRole[] = ["owner", "admin", "vet", "paramedic"];
+/** Peran yang boleh menulis catatan klinis (bukan sekadar membaca). */
 const CLINICAL_ROLES: readonly StaffRole[] = ["vet", "paramedic"];
 
 async function loadRecordDetails(records: MedicalRecordRow[]): Promise<{
@@ -67,7 +69,8 @@ function NoAccessNotice() {
           <ShieldAlert className="mx-auto size-10 text-warning" aria-hidden="true" />
           <p className="font-medium">Akses terbatas</p>
           <p className="text-muted-foreground text-sm">
-            Rekam medis hanya dapat dibuka oleh dokter dan paramedis.
+            Rekam medis hanya dapat dibuka oleh owner, admin, dokter, dan
+            paramedis.
           </p>
         </CardContent>
       </Card>
@@ -218,7 +221,7 @@ export default async function MedisPage({
   const staff = await requireStaff();
   const { visit_id, date } = await searchParams;
 
-  if (!CLINICAL_ROLES.includes(staff.role)) {
+  if (!READ_ROLES.includes(staff.role)) {
     return <NoAccessNotice />;
   }
 
@@ -300,8 +303,8 @@ export default async function MedisPage({
         />
       )}
 
-      {/* Resep — dokter menulis, paramedis hanya membaca. */}
-      {canWriteClinical && (
+      {/* Resep — dokter menulis; peran lain hanya membaca. */}
+      {(prescriptionsWithItems.length > 0 || canWrite) && (
         <>
           {prescriptionsWithItems.length > 0 ? (
             <Card>

@@ -16,6 +16,7 @@ import {
   Pill,
   Receipt,
   Scissors,
+  ScrollText,
   Settings,
   Stethoscope,
   Syringe,
@@ -47,6 +48,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   report: ChartColumn,
   staff: UserCog,
   settings: Settings,
+  audit: ScrollText,
 };
 
 function initialsOf(name: string) {

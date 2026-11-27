@@ -3,13 +3,32 @@
 import { revalidatePath } from "next/cache";
 import { fail, fieldErrors, guardStaff, isDuplicate, text, type FormState } from "@/lib/action";
 import { writeAudit } from "@/lib/auth/audit";
-import { dischargeStay, insertBoarding, insertBoardingNote } from "@/lib/db/boarding";
-import { boardingNoteSchema, boardingStaySchema, dischargeStaySchema, BoardingError } from "@/lib/domain/boarding";
+import { dischargeStay, insertBoarding, insertBoardingNote, insertKennel, updateKennel } from "@/lib/db/boarding";
+import {
+  boardingNoteSchema,
+  boardingStaySchema,
+  dischargeStaySchema,
+  kennelSchema,
+  kennelUpdateSchema,
+  BoardingError,
+} from "@/lib/domain/boarding";
 
 const path = "/admin/rawat-inap";
 
 const clinicalRoles = ["owner", "admin", "vet", "paramedic"] as const;
 const operationalRoles = ["owner", "admin", "receptionist", "vet", "paramedic"] as const;
+const kennelRoles = ["owner", "admin"] as const;
+
+function kennelFields(formData: FormData) {
+  return {
+    code: text(formData, "code"),
+    kind: text(formData, "kind"),
+    size_label: text(formData, "size_label"),
+    daily_rate: text(formData, "daily_rate"),
+    capacity: text(formData, "capacity"),
+    active: text(formData, "active") === "true",
+  };
+}
 
 export async function createStay(_prev: FormState, formData: FormData): Promise<FormState> {
   const g = await guardStaff([...operationalRoles], path);
@@ -92,8 +111,7 @@ export async function createDailyNote(_prev: FormState, formData: FormData): Pro
   return { ok: true, message: "Catatan harian tersimpan." };
 }
 
-export async function dischargeStayAction(_prev: FormState, formData: FormData): Promise<FormState> {
-  const g = await guardStaff([...operationalRoles], path);
+export async function dischargeStayAction(_prev: FormState, formData: FormData): Promise<FormState> {  const g = await guardStaff([...operationalRoles], path);
   if ("error" in g) return g.error;
 
   const parsed = dischargeStaySchema.safeParse({
@@ -127,4 +145,74 @@ export async function dischargeStayAction(_prev: FormState, formData: FormData):
 
   revalidatePath(path);
   return { ok: true, message: "Hunian ditandai pulang." };
+}
+
+export async function createKennelAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const g = await guardStaff([...kennelRoles], path);
+  if ("error" in g) return g.error;
+
+  const parsed = kennelSchema.safeParse(kennelFields(formData));
+  if (!parsed.success) {
+    return fail(path, {
+      ok: false,
+      message: "Periksa data kandang.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  try {
+    const result = await insertKennel(parsed.data);
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "kennel.create",
+      entityType: "kennels",
+      entityId: result.id,
+      after: result,
+    });
+  } catch (error) {
+    console.error("[kennel.create]", error);
+    if (isDuplicate(error)) return fail(path, { ok: false, message: "Kode kandang sudah dipakai." });
+    return fail(path, { ok: false, message: "Gagal menambah kandang. Coba lagi." });
+  }
+
+  revalidatePath(path);
+  return { ok: true, message: "Kandang berhasil ditambahkan." };
+}
+
+export async function updateKennelAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const g = await guardStaff([...kennelRoles], path);
+  if ("error" in g) return g.error;
+
+  const parsed = kennelUpdateSchema.safeParse({
+    id: text(formData, "id"),
+    ...kennelFields(formData),
+  });
+  if (!parsed.success) {
+    return fail(path, {
+      ok: false,
+      message: "Periksa data kandang.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  try {
+    const result = await updateKennel(parsed.data);
+    if (!result) return fail(path, { ok: false, message: "Kandang tidak ditemukan." });
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "kennel.update",
+      entityType: "kennels",
+      entityId: result.id,
+      after: result,
+    });
+  } catch (error) {
+    console.error("[kennel.update]", error);
+    if (isDuplicate(error)) return fail(path, { ok: false, message: "Kode kandang sudah dipakai." });
+    return fail(path, { ok: false, message: "Gagal mengubah kandang. Coba lagi." });
+  }
+
+  revalidatePath(path);
+  return { ok: true, message: "Kandang berhasil diubah." };
 }
