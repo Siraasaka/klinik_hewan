@@ -576,6 +576,54 @@ Verifikasi 27 Nov 2026:
 | Tampilan 960px + HP 390px | tanpa scroll samping di semua halaman yang diubah |
 | `npm run test:e2e` | belum dijalankan ulang; `farmasi.spec.ts` disesuaikan (judul `level: 1`) |
 
+## UI/UX — revisi tampilan (branch `ui/revisi-aren`)
+
+Lanjutan audit `ui/audit-aren`, basis `feat/m2-operasional` @ `c03f59b`.
+Hanya UI; tanpa migrasi atau perubahan database. Commit `36b3ecc`, catatan
+`UI-REVISI-AREN.md` + `AUDIT-UI-AREN.md` (commit `25cb958`).
+
+- [x] Landing: kartu layanan, foto hero sementara `public/hero-klinik.jpg`
+  (ganti dengan foto klinik asli), smooth scroll, FAQ dengan indikator mengetik.
+- [x] Halaman masuk: maskot kucing + kartu ringkas, tombol kembali ke beranda.
+- [x] Sidebar admin lebih lebar (272 px), judul kategori, ikon Pegawai.
+- [x] Tombol tambah membuka sheet kanan lewat `src/components/form-sheet.tsx`
+  (Antrean, Pasien, detail pemilik, Jadwal, Farmasi, Vaksinasi, Rawat inap,
+  Grooming, item Kasir). Form SOAP/diagnosis/resep tetap di halaman.
+- [x] Pengaturan UI: tab profil, layanan + tarif, template WA. Data contoh di
+  `src/app/admin/pengaturan/dummy.ts`.
+- [x] Pegawai UI: daftar, tambah/ubah, reset password, nonaktifkan. Data contoh
+  di `src/app/admin/pegawai/dummy.ts`.
+- [!] Data Pengaturan/Pegawai masih contoh; backend belum disambungkan. Password
+  sementara di UI dibuat di browser, wajib dipindah ke server saat produksi.
+- [!] Temuan `AUDIT-UI-AREN.md` yang belum ditutup: sheet tidak menutup setelah
+  simpan (#1/#2), menu bawah portal menutupi tombol (#3), tabel Jadwal terpotong
+  di HP (#4), sidebar rendah (#5), `Date.now()` portal (#6), dan temuan sedang/
+  rendah lainnya.
+- [!] **Jangan merge `ui/revisi-aren` mentah-mentah.** Branch ini masih memakai
+  rute pemilik lama (`/admin/pasien/[id]`) dan menghapus submenu Pemilik/Hewan
+  dari Langkah 1. `src/lib/nav.ts` juga bentrok. Perlu rebase/rekonsiliasi
+  dengan PR #3/#4 sebelum di-merge.
+
+Verifikasi branch: `npm run check` hijau; manual 960 px & 390 px. E2E belum
+dijalankan ulang untuk branch ini.
+
+## UI Pasien — Langkah 1 & 2 (27 Nov 2026)
+
+- [x] **Langkah 1** — branch `ui/pasien-nav-pemilik-hewan`, PR #3, merge `d06659a`.
+  Submenu Pemilik/Hewan, sidebar collapsible, Pegawai `soon`, Pengaturan dibuka,
+  rute pemilik pindah ke `/admin/pasien/pemilik/[id]`, daftar sementara.
+  Verifikasi: `npm run check` hijau (285 test), E2E 7/7, smoke manual.
+- [~] **Langkah 2** — branch `ui/pasien-detail-hewan`, PR #4 (open), commit `1827818`.
+  Halaman `/admin/pasien/hewan/[id]`: identitas, pemilik, alergi/kondisi aktif,
+  riwayat kunjungan + SOAP/diagnosis/tindakan, tautan kartu vaksin.
+  `listMedicalHistoryByPet` ditambahkan di `src/lib/db/medical-records.ts`.
+  Tombol Ubah memakai sheet kanan `PetForm`; setelah simpan kembali ke detail
+  hewan lewat hidden input `redirectTo` yang divalidasi. Daftar pasien dan daftar
+  hewan sekarang membuka detail hewan, bukan detail pemilik.
+  Verifikasi: `npm run check` hijau (285 test, 37/37 SQL valid), E2E 7/7,
+  smoke detail/sheet/simpan/fallback admin-owner.
+- [ ] **Langkah 3** — rawat inap bento (berikutnya).
+
 ## M4 — Insight, Hardening, Go-Live
 
 - [x] **M4.1 Audit keamanan dan RLS (27 Nov 2026)**
@@ -719,6 +767,8 @@ Masih terbuka dari branch itu:
 
 - Alamat & jawaban FAQ di `src/lib/clinic-info.ts` / `src/app/page.tsx` masih
   contoh; harus diganti data klinik sebenarnya.
-- Foto landing belum ada (slot "Foto menyusul").
+- Foto landing: `ui/revisi-aren` memakai foto sementara Unsplash di
+  `public/hero-klinik.jpg`; ganti dengan foto klinik asli.
 - Booking dari portal belum menautkan akun klien.
-- Halaman "segera": Pengingat, Pengaturan.
+- Halaman "segera": Pengingat. Pengaturan & Pegawai sudah ada UI di
+  `ui/revisi-aren` (data contoh, belum di-merge).
