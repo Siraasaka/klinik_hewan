@@ -1,7 +1,7 @@
 "use server";
 
-import { fieldErrors, isDuplicate } from "@/lib/action";
-import { insertBookingRequest } from "@/lib/db/bookings";
+import { fieldErrors } from "@/lib/action";
+import { createBookingRequest } from "@/lib/db/bookings";
 import {
   listPublicBookedSlots,
   listPublicSchedule,
@@ -11,7 +11,6 @@ import {
   assertBookableDate,
   assertSlotAvailable,
   blockPastSlots,
-  bookingReference,
   bookingRequestSchema,
   generateSlots,
   isSlotPast,
@@ -19,6 +18,8 @@ import {
   slotIso,
 } from "@/lib/domain/scheduling";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { bookingRateLimitDigests } from "@/lib/db/booking-rate-limit";
+import { headers } from "next/headers";
 
 export type BookingFormState = {
   ok: boolean;
@@ -26,13 +27,6 @@ export type BookingFormState = {
   reference?: string;
   errors?: Record<string, string[]>;
 };
-
-function isReferenceCollision(error: unknown): boolean {
-  if (typeof error !== "object" || error === null || !("message" in error)) return false;
-  return String((error as { message?: unknown }).message).includes(
-    "booking_requests_reference_key",
-  );
-}
 
 async function slotsForDate(date: string, doctorId: string) {
   const [schedule, timeOff, booked] = await Promise.all([
@@ -90,6 +84,25 @@ export async function createBookingAction(
   }
 
   const input = parsed.data;
+
+  const requestHeaders = await headers();
+  const clientIp =
+    requestHeaders.get("x-real-ip") ??
+    requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    (process.env.NODE_ENV === "production" ? undefined : "127.0.0.1");
+  if (!clientIp) {
+    console.error("[booking] header IP proxy tidak tersedia");
+    return { ok: false, message: "Booking sedang tidak tersedia. Silakan coba lagi nanti." };
+  }
+
+  let digests: { ip: string; phone: string };
+  try {
+    digests = bookingRateLimitDigests(clientIp, input.phone);
+  } catch (error) {
+    console.error("[booking.rate-limit]", error);
+    return { ok: false, message: "Booking sedang tidak tersedia. Silakan coba lagi nanti." };
+  }
+
   let start: string;
 
   try {
@@ -114,51 +127,45 @@ export async function createBookingAction(
     return { ok: false, message: "Gagal memeriksa ketersediaan. Coba lagi." };
   }
 
-  const payload = {
-    doctor_id: input.doctor_id,
-    service_id: input.service_id,
-    scheduled_at: start,
-    scheduled_end_at: end,
-    pet_name: input.pet_name,
-    species: input.species,
-    owner_name: input.owner_name,
-    phone: input.phone,
-    complaint: input.complaint,
-  };
+  try {
+    const reference = await createBookingRequest(
+      {
+        doctor_id: input.doctor_id,
+        service_id: input.service_id,
+        scheduled_at: start,
+        scheduled_end_at: end,
+        pet_name: input.pet_name,
+        species: input.species,
+        owner_name: input.owner_name,
+        phone: input.phone,
+        complaint: input.complaint,
+      },
+      digests,
+    );
 
-  let reference = "";
-  let saved = false;
-
-  for (let attempt = 0; attempt < 2 && !saved; attempt += 1) {
-    reference = bookingReference(input.date);
-    try {
-      await insertBookingRequest({ ...payload, reference });
-      saved = true;
-    } catch (error) {
-      if (isDuplicate(error) && isReferenceCollision(error)) continue;
-      if (isDuplicate(error)) {
-        return {
-          ok: false,
-          message: "Slot tersebut baru saja diambil orang lain. Silakan pilih jam lain.",
-        };
-      }
-      console.error("[booking.create]", error);
-      return {
-        ok: false,
-        message: "Gagal mengirim permintaan booking. Coba lagi atau hubungi klinik.",
-      };
+    return {
+      ok: true,
+      reference,
+      message:
+        "Permintaan booking diterima. Simpan nomor rujukan ini — resepsionis akan " +
+        "mengonfirmasi lewat WhatsApp.",
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "";
+    if (
+      message.includes("Terlalu banyak") ||
+      message.includes("sudah diambil") ||
+      message.includes("tidak ada pada jadwal") ||
+      message.includes("tidak praktik") ||
+      message.includes("jendela booking") ||
+      message.includes("terlalu dekat")
+    ) {
+      return { ok: false, message };
     }
+    console.error("[booking.create]", error);
+    return {
+      ok: false,
+      message: "Gagal mengirim permintaan booking. Coba lagi atau hubungi klinik.",
+    };
   }
-
-  if (!saved) {
-    return { ok: false, message: "Gagal membuat nomor booking. Silakan coba lagi." };
-  }
-
-  return {
-    ok: true,
-    reference,
-    message:
-      "Permintaan booking diterima. Simpan nomor rujukan ini — resepsionis akan " +
-      "mengonfirmasi lewat WhatsApp.",
-  };
 }

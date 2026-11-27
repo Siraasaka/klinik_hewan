@@ -510,7 +510,7 @@ Verifikasi 27 Nov 2026:
 | `npm run typecheck` | hijau |
 | `npm run lint` | hijau |
 | `npm run test` | hijau, 278 test / 18 file |
-| `npm run validate:sql` | hijau, 31/31 file valid |
+| `npm run validate:sql` | hijau, 32/32 file valid |
 | Migrasi live 0028 | berhasil diterapkan |
 | Migrasi live 0030 | berhasil diterapkan; otomasi memakai tanggal Asia/Jakarta |
 | RPC ACL | endpoint aplikasi `SECURITY INVOKER`; worker/otomasi hanya service-role |
@@ -560,9 +560,69 @@ Verifikasi slice QRIS:
 
 ## M4 — Insight, Hardening, Go-Live
 
-- [ ] Laporan + panel owner
-- [ ] Hardening: audit RLS, rate limit, backup, monitoring
+- [x] **M4.1 Audit keamanan dan RLS (27 Nov 2026)**
+  - Audit route guard, Server Actions sensitif, adapter DB portal, RLS/grant,
+    RPC security-definer, audit log, dan migration 0008/0010/0025/0028/0029/0030.
+  - Live check: seluruh 36 tabel public memiliki RLS aktif; tidak ditemukan
+    jalur IDOR lintas owner, akses klien ke area staf, atau akses role terbatas
+    yang melewati guard/RLS. RPC stok, dispense, invoice, pembayaran, dan worker
+    memvalidasi role atau dibatasi ke `service_role`.
+  - Security Advisor: 5 view security-definer (kontrak booking publik + direktori
+    staf ringkas, diterima sadar), `pg_trgm` di schema `public`, dan leaked-password
+    protection belum aktif. Tidak ada health finding.
+  - Performance Advisor: warning initplan RLS, policy permissive ganda, dan FK
+    tanpa indeks. Ditunda karena optimasi bukan gap akses dan perlu benchmark.
+  - Tidak ada migration atau perubahan kode pada slice ini. Leaked-password
+    protection perlu diaktifkan di Dashboard Supabase; pemindahan `pg_trgm` dan
+    perubahan view publik perlu uji kontrak booking anonim terlebih dahulu.
+  - Verifikasi: typecheck, lint, 278 test, dan validate:sql (31/31) hijau.
+- [x] **M4.2 Laporan pendapatan + panel owner**
+  - `/admin/laporan` membaca hanya `payments.status = confirmed` berdasarkan `paid_at` pada rentang tanggal WIB; rincian dan total nominal rupiah tampil untuk owner/admin.
+  - Tidak ada perubahan schema/migrasi. Akses dijaga guard halaman, RLS sesi, dan audit `report.revenue.view`; role lain mendapat notice tanpa query laporan.
+  - Test role terlarang serta validasi nominal/tanggal ditambahkan di `revenue-report.test.ts`.
+  - Verifikasi: typecheck hijau, lint 0 error (2 warning lama di QRIS portal), 281 test Vitest hijau, validate:sql 31/31, dan E2E `laporan.spec.ts` owner tampil + resepsionis ditolak (1 passed).
+  - Ekstensi laporan: grafik harian untuk mode bulanan, agregasi bulanan berbasis `paid_at` WIB, filter layanan/dokter, ekspor CSV, dan cetak browser ke PDF. Tidak ada dependency atau migrasi baru.
+  - Penyempurnaan: grafik interaktif memakai `recharts`, endpoint PDF server-side memakai `pdf-lib` di `/api/admin/laporan/pendapatan.pdf`; akses PDF owner/admin dan chart 30 titik data diverifikasi lewat Playwright.
+- [~] Hardening: audit RLS, rate limit, backup, monitoring (audit kode/live selesai sebagian; gate manual masih terbuka)
 - [ ] UAT, training, SOP, go-live
+
+### M4.3 — Hardening dan kesiapan go-live (27 Nov 2026, belum selesai)
+
+- Diperbaiki: `getSession()` sekarang hanya menganggap staf dengan `active = true` sebagai staf; berlaku bersama untuk halaman dan Server Action.
+- Diverifikasi: endpoint PDF laporan memvalidasi sesi + role owner/admin di server; semua Server Action sensitif memakai `guardStaff`; tidak ditemukan penggunaan `user_metadata` untuk otorisasi.
+- Live advisor: health kosong; security tersisa 5 view `SECURITY DEFINER`, `pg_trgm` di `public`, dan leaked-password protection; performance berisi temuan optimasi yang membutuhkan benchmark.
+- Worker/otomasi memiliki retry, dead-letter, log kegagalan, claim lock, dan idempotensi tanggal WIB.
+- Fixture E2E `tests/e2e/visit-to-receipt.spec.ts` sekarang memakai nama pemilik,
+  nomor WhatsApp, dan nama hewan unik per run; tidak lagi memakai Budi/Milo seed,
+  sehingga booking/kunjungan/invoice run lama tidak mempengaruhi selector.
+- Keputusan limiter booking publik dicatat di `docs/GO-LIVE-M4.3.md`: Postgres
+  Supabase shared/persistent via RPC atomik, digest HMAC IP + sinyal nomor,
+  fail-closed, bukan map in-memory. Migrasi `0031_booking_rate_limit.sql` sudah
+  diterapkan live; RLS, anon RPC, dan penolakan setelah batas diuji.
+- UAT browser yang dapat dijalankan dengan environment saat ini lulus: owner
+  laporan, resepsionis booking/check-in/kasir, dokter triase/SOAP/resep/dispense,
+  klien portal/IDOR, serta akses farmasi/grooming/rawat inap/vaksinasi. Pembayaran
+  transfer `confirmed` → invoice `paid` → kunjungan `paid` dan struk 58/80/A5
+  lulus lewat E2E. Pending/failed/refunded dan paramedis end-to-end belum tercakup.
+- [!] Belum gate go-live: leaked-password protection, SMTP/Confirm email, backup/restore drill, rate limit booking publik, monitoring worker/cron, UAT penuh, SOP, dan rollback produksi perlu tindakan manual. Detail: `docs/GO-LIVE-M4.3.md`.
+
+Verifikasi sesi 27 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run typecheck` | hijau |
+| `npm run lint` | 0 error; 2 warning lama `no-img-element` di QRIS portal |
+| `npm run test` | hijau, 283 test / 20 file |
+| `npm run validate:sql` | hijau, 31/31 file valid |
+| `npm run test:e2e` | hijau, 7/7 Chromium |
+
+Verifikasi lanjutan limiter:
+
+| Cek | Hasil |
+|---|---|
+| `0031_booking_rate_limit` | diterapkan ke Supabase live |
+| RLS bucket | aktif; anon SELECT ditolak |
+| RPC anon | boleh execute; panggilan ke-4 pada jendela sama ditolak |
 
 ## M5 — Opsional: AI
 
@@ -570,3 +630,48 @@ Verifikasi slice QRIS:
 - [ ] Draft balasan chat (tidak auto-send)
 - [ ] Prediksi stok
 
+
+## M4.4 - Perbaikan hasil audit (27 Nov 2026)
+
+Audit menyeluruh menemukan 20 masalah. Yang sudah diperbaiki:
+
+- [x] **Booking atomik** — `public.confirm_booking()` membuat owner/pet/visit dan
+  menautkan booking dalam satu transaksi. `confirmBookingWithVisit` dihapus.
+- [x] **Anon tidak lagi menulis booking langsung** — INSERT dicabut, satu pintu
+  lewat `public.create_booking()` (validasi jadwal, jam libur, jendela 60 hari,
+  limiter). Nomor rujukan dibuat di SQL.
+- [x] **Limiter tidak bisa dilewati** — jendela waktu dihitung di database, bukan
+  dari parameter pemanggil; RPC limiter tidak lagi bisa dipanggil anon.
+- [x] **Idempotensi pembayaran** — kunci dibuat sekali per render halaman dan
+  dikirim lewat hidden input.
+- [x] **Tabel uang tertutup** — `payments` hanya bisa ditulis lewat RPC; grant
+  INSERT/UPDATE/DELETE dicabut, policy `payments_write` dihapus; trigger
+  `payments_guard_total` menolak nominal melebihi sisa tagihan.
+- [x] **Dispense butuh approval dokter** — trigger `prescriptions_guard_dispense`.
+- [x] **Worker WA** — timeout 15 dtk ke OpenWA, 30 dtk ke Supabase, backoff punya
+  fallback sehingga pesan tidak menggantung saat `max_attempts > 5`.
+- [x] **Penagihan tidak tiap hari** — hanya hari ke-1, 7, 14, 30.
+- [x] **Booking pending kedaluwarsa** — dibatalkan otomatis oleh automation harian.
+- [x] **Void invoice** (owner/admin, hanya bila belum ada pembayaran) + audit.
+- [x] **Baris Rp 0 ditandai** "Belum bertarif" di rincian invoice.
+- [x] **Retry nomor antrean** hanya untuk konflik `visits_queue_unique`.
+- [x] **TRUNCATE/REFERENCES/TRIGGER** dicabut dari anon & authenticated.
+- [x] **`auth_rls_initplan`** diperbaiki pada staff, owner_users, medical_records,
+  audit_logs; 7 index FK/limiter ditambahkan.
+- [x] **Kode mati** — `_create_invoice_from_visit_legacy`, `bookingReference`,
+  `body.json`, `body2.json` dihapus.
+
+Migrasi 0032-0036 diterapkan ke Supabase live dan diuji:
+`create_booking` menolak slot lewat/jam di luar jadwal, jalur sukses membuat baris
+( lalu dihapus ), `confirm_booking` membuat owner+pet+visit dalam satu transaksi
+(rollback diuji), `record_invoice_payment` tetap jalan dengan trigger baru.
+
+Sengaja **tidak** diubah (alasan):
+
+- Harga tindakan: tabel `treatments` belum punya tarif; menambah tabel harga
+  adalah fitur, bukan perbaikan. Untuk sementara baris Rp 0 ditandai di UI.
+- Unique nomor telepon pemilik: satu nomor sah dipakai beberapa pemilik (keluarga).
+- Pindah `pg_trgm` ke schema `extensions`: tiga index trigram bergantung padanya.
+- Refund setelah pembayaran: butuh keputusan bisnis; void hanya untuk belum dibayar.
+
+Verifikasi: `npm run check` hijau (285 test / 21 file, 37/37 SQL valid).

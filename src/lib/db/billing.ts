@@ -1,5 +1,6 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { dayRange } from "@/lib/domain/scheduling";
+import { assertRevenueAmount, assertRevenueReportDate, sumRevenue } from "@/lib/domain/revenue-report";
 
 /**
  * Satu-satunya lapisan akses database untuk kasir.
@@ -70,6 +71,33 @@ export type RecordedPayment = {
   paid_amount: number;
   total: number;
   visit_marked_paid: boolean;
+};
+
+export type RevenuePaymentRow = {
+  payment_id: string;
+  invoice_id: string;
+  invoice_number: string;
+  amount: number;
+  method: string;
+  paid_at: string;
+  service_id: string | null;
+  doctor_id: string | null;
+};
+
+export type RevenueReport = {
+  from: string;
+  to: string;
+  payments: RevenuePaymentRow[];
+  total: number;
+  byPeriod: Array<{ period: string; total: number }>;
+};
+
+export type RevenueReportOptions = {
+  from: string;
+  to: string;
+  serviceId?: string;
+  doctorId?: string;
+  groupBy?: "day" | "month";
 };
 
 const INVOICE_COLUMNS =
@@ -168,6 +196,73 @@ export async function listPayments(invoiceId: string): Promise<PaymentRow[]> {
   return (data ?? []) as unknown as PaymentRow[];
 }
 
+/** Pendapatan hanya dari pembayaran confirmed yang masuk pada rentang WIB. */
+export async function getRevenueReport(options: RevenueReportOptions): Promise<RevenueReport> {
+  assertRevenueReportDate(options.from);
+  assertRevenueReportDate(options.to);
+  if (options.from > options.to) throw new Error("Rentang tanggal laporan tidak valid.");
+  const supabase = await getSupabaseServerClient();
+  const { from } = dayRange(options.from);
+  const { to } = dayRange(options.to);
+  const { data: payments, error } = await supabase
+    .from("payments")
+    .select("id, invoice_id, amount, method, paid_at")
+    .eq("status", "confirmed")
+    .gte("paid_at", from)
+    .lt("paid_at", to)
+    .order("paid_at", { ascending: false });
+
+  if (error) throw new Error(`Gagal memuat laporan pendapatan: ${error.message}`);
+  const rows = (payments ?? []) as Array<{
+    id: string;
+    invoice_id: string;
+    amount: number;
+    method: string;
+    paid_at: string | null;
+  }>;
+  const invoiceIds = [...new Set(rows.map((row) => row.invoice_id))];
+  if (invoiceIds.length === 0) return { from: options.from, to: options.to, payments: [], total: 0, byPeriod: [] };
+
+  const { data: invoices, error: invoiceError } = await supabase
+    .from("invoices")
+    .select("id, number, visit_id, visits(service_id, doctor_id)")
+    .in("id", invoiceIds);
+  if (invoiceError) throw new Error(`Gagal memuat invoice laporan: ${invoiceError.message}`);
+  const invoiceRows = (invoices ?? []) as unknown as Array<{ id: string; number: string; visits: Array<{ service_id: string | null; doctor_id: string | null }> }>;
+  const invoiceMap = new Map(invoiceRows.map((invoice) => [invoice.id, { ...invoice, visit: invoice.visits[0] ?? null }]));
+  const result = rows.map((row) => {
+    if (!row.paid_at) throw new Error("Tanggal pembayaran tidak valid.");
+    const invoice = invoiceMap.get(row.invoice_id);
+    return {
+      payment_id: row.id,
+      invoice_id: row.invoice_id,
+      invoice_number: invoice?.number ?? "Invoice tidak ditemukan",
+      service_id: invoice?.visit?.service_id ?? null,
+      doctor_id: invoice?.visit?.doctor_id ?? null,
+      amount: assertRevenueAmount(row.amount),
+      method: row.method,
+      paid_at: row.paid_at,
+    };
+  }).filter((row) => (!options.serviceId || row.service_id === options.serviceId) && (!options.doctorId || row.doctor_id === options.doctorId));
+  const byPeriod = new Map<string, number>();
+  for (const row of result) {
+    const date = new Date(row.paid_at).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+    const period = options.groupBy === "month" ? date.slice(0, 7) : date;
+    byPeriod.set(period, (byPeriod.get(period) ?? 0) + row.amount);
+  }
+  return { from: options.from, to: options.to, payments: result, total: sumRevenue(result.map((row) => row.amount)), byPeriod: [...byPeriod].sort(([a], [b]) => a.localeCompare(b)).map(([period, total]) => ({ period, total })) };
+}
+
+export async function listRevenueFilters(): Promise<{ services: Array<{ id: string; name: string }>; doctors: Array<{ id: string; full_name: string }> }> {
+  const supabase = await getSupabaseServerClient();
+  const [{ data: services, error: serviceError }, { data: doctors, error: doctorError }] = await Promise.all([
+    supabase.from("services").select("id, name").eq("active", true).order("name"),
+    supabase.from("staff").select("id, full_name").eq("active", true).eq("role", "vet").order("full_name"),
+  ]);
+  if (serviceError || doctorError) throw new Error("Gagal memuat filter laporan.");
+  return { services: (services ?? []) as Array<{ id: string; name: string }>, doctors: (doctors ?? []) as Array<{ id: string; full_name: string }> };
+}
+
 /** Buat invoice dari kunjungan lewat RPC atomik. */
 export async function createInvoiceFromVisit(visitId: string): Promise<CreatedInvoice> {
   const supabase = await getSupabaseServerClient();
@@ -233,6 +328,20 @@ export async function recordInvoicePayment(input: {
 
   if (error) throw new Error(error.message);
   return data as RecordedPayment;
+}
+
+/** Batalkan invoice yang belum menerima pembayaran. */
+export async function voidInvoice(id: string): Promise<boolean> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("invoices")
+    .update({ status: "void" })
+    .eq("id", id)
+    .eq("paid_amount", 0)
+    .neq("status", "void")
+    .select("id");
+  if (error) throw error;
+  return (data ?? []).length > 0;
 }
 
 export type ClinicSettingsRow = {

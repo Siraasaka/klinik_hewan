@@ -18,6 +18,10 @@ export type SessionContext = {
   ownerId: string | null;
 };
 
+export function isActiveStaff(staff: Pick<StaffProfile, "active"> | null): staff is StaffProfile {
+  return staff?.active === true;
+}
+
 /**
  * Sesi saat ini. `null` berarti belum login ATAU Supabase belum dikonfigurasi —
  * pemanggil membedakannya lewat `isSupabaseConfigured()`.
@@ -36,6 +40,7 @@ export async function getSession(): Promise<SessionContext | null> {
     .from("staff")
     .select("id, full_name, role, title, active")
     .eq("id", user.id)
+    .eq("active", true)
     .maybeSingle();
 
   const { data: ownerUser } = await supabase
@@ -47,7 +52,7 @@ export async function getSession(): Promise<SessionContext | null> {
   return {
     userId: user.id,
     email: user.email ?? null,
-    staff: (staff as StaffProfile | null) ?? null,
+    staff: isActiveStaff(staff as StaffProfile | null) ? staff : null,
     ownerId: (ownerUser as { owner_id: string } | null)?.owner_id ?? null,
   };
 }

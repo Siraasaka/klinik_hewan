@@ -7,15 +7,15 @@ import { expect, test, type Browser, type Page } from "playwright/test";
  *   booking publik → konfirmasi staf → check-in → triase → periksa
  *   → SOAP → resep → approve dosis → dispense → invoice → bayar → struk 58/80/A5.
  *
- * Catatan data: memakai pemilik/hewan seed (Budi Santoso / Milo) supaya tidak
- * membuat direktori pasien palsu. Rekam medis, resep, dan ledger stok bersifat
- * append-only, jadi jejak E2E tetap tersimpan sebagai riwayat.
+ * Fixture memakai identitas unik tiap run. Ini mencegah booking/kunjungan stale
+ * dari run sebelumnya mengubah hasil test; data klinis tetap append-only.
  */
 
 const PASSWORD = "Klinik123!";
-const OWNER_NAME = "Budi Santoso";
-const OWNER_PHONE = "081234567890"; // dinormalisasi server → 6281234567890
-const PET_NAME = "Milo";
+const RUN_ID = String(Date.now()).slice(-8);
+const OWNER_NAME = `E2E Owner ${RUN_ID}`;
+const OWNER_PHONE = `62812${RUN_ID}`;
+const PET_NAME = `E2E Pet ${RUN_ID}`;
 
 /** Tanggal praktik berikutnya (Senin–Sabtu), dihitung dalam zona WIB. */
 function nextPracticeDate(): string {
@@ -63,7 +63,7 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await guest.locator("#booking-owner").fill(OWNER_NAME);
   await guest.locator("#booking-phone").fill(OWNER_PHONE);
   await guest.locator("#booking-service").selectOption({ label: "Periksa umum" });
-  await guest.locator("#booking-complaint").fill("E2E: kontrol rutin, nafsu makan menurun.");
+  await guest.locator("#booking-complaint").fill(`E2E ${RUN_ID}: kontrol rutin.`);
   await guest.getByRole("button", { name: "Kirim permintaan booking" }).click();
 
   await expect(guest.getByText("Permintaan diterima")).toBeVisible();
@@ -163,10 +163,10 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await medisRow.getByRole("link", { name: /Catat|Buka/ }).click();
   await vet.waitForURL(/visit_id=/);
 
-  await vet.getByLabel(/Subjektif/).fill("E2E: pemilik melaporkan nafsu makan menurun 2 hari.");
-  await vet.getByLabel(/Objektif/).fill("E2E: mukosa pink, CRT 1,5 detik, turgor baik.");
-  await vet.getByLabel(/Asesmen/).fill("E2E: dehidrasi ringan, suspek gastritis.");
-  await vet.getByLabel(/Rencana/).fill("E2E: cairan oral, antibiotik, kontrol 3 hari.");
+  await vet.getByLabel(/Subjektif/).fill(`E2E ${RUN_ID}: nafsu makan menurun.`);
+  await vet.getByLabel(/Objektif/).fill("E2E: mukosa pink, CRT 1,5 detik.");
+  await vet.getByLabel(/Asesmen/).fill("E2E: dehidrasi ringan.");
+  await vet.getByLabel(/Rencana/).fill("E2E: cairan oral, kontrol 3 hari.");
   await vet.getByRole("button", { name: "Simpan SOAP" }).click();
   await expect(vet.getByText("Rekam medis disimpan.")).toBeVisible({ timeout: 30_000 });
 

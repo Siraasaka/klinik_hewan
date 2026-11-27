@@ -23,7 +23,7 @@ import { formatRupiah } from "@/lib/domain/money";
 import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { AddInvoiceItemForm, InvoiceItemEditor, PaymentForm } from "../forms";
+import { AddInvoiceItemForm, InvoiceItemEditor, PaymentForm, VoidInvoiceButton } from "../forms";
 
 export const instant = false;
 
@@ -200,7 +200,15 @@ export default async function InvoiceDetailPage({
                           <p className="text-muted-foreground text-xs">{item.ref_type}</p>
                         )}
                       </td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums">{formatRupiah(item.unit_price)}</td>
+                      <td className="py-2.5 pr-4 text-right tabular-nums">
+                        {item.unit_price === 0 ? (
+                          <span className="text-warning" title="Belum bertarif — isi harga sebelum menerima pembayaran">
+                            Belum bertarif
+                          </span>
+                        ) : (
+                          formatRupiah(item.unit_price)
+                        )}
+                      </td>
                       <td className="py-2.5 pr-4 text-right tabular-nums">{item.quantity}</td>
                       <td className="py-2.5 pr-4 text-right font-medium tabular-nums">
                         {formatRupiah(item.line_total)}
@@ -307,7 +315,20 @@ export default async function InvoiceDetailPage({
               <p className="text-muted-foreground mb-3 text-xs">
                 Sisa tagihan {formatRupiah(remaining)}. Pembayaran tidak boleh melebihi sisa.
               </p>
-              <PaymentForm invoiceId={invoice.id} remaining={remaining} />
+              <PaymentForm
+                invoiceId={invoice.id}
+                remaining={remaining}
+                paymentKey={crypto.randomUUID()}
+              />
+            </div>
+          )}
+
+          {invoice.paid_amount === 0 && invoice.status !== "void" && (staff.role === "owner" || staff.role === "admin") && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
+              <p className="text-muted-foreground text-xs">
+                Invoice dibuat keliru? Batalkan selama belum ada pembayaran.
+              </p>
+              <VoidInvoiceButton invoiceId={invoice.id} />
             </div>
           )}
 
