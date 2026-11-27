@@ -8,9 +8,9 @@
 -- akun baru langsung punya data pemilik. Akun staf (dibuat manual/dashboard)
 -- tidak punya account_type='client', jadi tidak ikut dibuatkan owners.
 --
--- Catatan keamanan: nomor WhatsApp belum diverifikasi OTP (M3). Karena itu
+-- Catatan keamanan: login memakai email + password; WhatsApp hanya untuk notifikasi.
 -- trigger hanya menautkan ke data lama bila belum punya email atau emailnya
--- sama dengan email pendaftaran. Kepemilikan penuh menunggu verifikasi OTP.
+-- sama dengan email pendaftaran.
 
 create or replace function app.handle_new_client()
 returns trigger

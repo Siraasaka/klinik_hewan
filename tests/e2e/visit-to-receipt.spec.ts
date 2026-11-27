@@ -7,15 +7,15 @@ import { expect, test, type Browser, type Page } from "playwright/test";
  *   booking publik → konfirmasi staf → check-in → triase → periksa
  *   → SOAP → resep → approve dosis → dispense → invoice → bayar → struk 58/80/A5.
  *
- * Catatan data: memakai pemilik/hewan seed (Budi Santoso / Milo) supaya tidak
- * membuat direktori pasien palsu. Rekam medis, resep, dan ledger stok bersifat
- * append-only, jadi jejak E2E tetap tersimpan sebagai riwayat.
+ * Fixture memakai identitas unik tiap run. Ini mencegah booking/kunjungan stale
+ * dari run sebelumnya mengubah hasil test; data klinis tetap append-only.
  */
 
 const PASSWORD = "Klinik123!";
-const OWNER_NAME = "Budi Santoso";
-const OWNER_PHONE = "081234567890"; // dinormalisasi server → 6281234567890
-const PET_NAME = "Milo";
+const RUN_ID = String(Date.now()).slice(-8);
+const OWNER_NAME = `E2E Owner ${RUN_ID}`;
+const OWNER_PHONE = `62812${RUN_ID}`;
+const PET_NAME = `E2E Pet ${RUN_ID}`;
 
 /** Tanggal praktik berikutnya (Senin–Sabtu), dihitung dalam zona WIB. */
 function nextPracticeDate(): string {
@@ -47,7 +47,7 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   const practiceDate = nextPracticeDate();
 
   await guest.goto(`/booking?tanggal=${practiceDate}`);
-  await expect(guest.getByRole("heading", { name: "Booking dokter hewan" })).toBeVisible();
+  await expect(guest.getByRole("heading", { name: "Booking jadwal" })).toBeVisible();
 
   // Slot pertama yang masih kosong.
   const slotLinks = guest.locator('a[href*="/booking?tanggal="][href*="jam="]');
@@ -63,7 +63,7 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await guest.locator("#booking-owner").fill(OWNER_NAME);
   await guest.locator("#booking-phone").fill(OWNER_PHONE);
   await guest.locator("#booking-service").selectOption({ label: "Periksa umum" });
-  await guest.locator("#booking-complaint").fill("E2E: kontrol rutin, nafsu makan menurun.");
+  await guest.locator("#booking-complaint").fill(`E2E ${RUN_ID}: kontrol rutin.`);
   await guest.getByRole("button", { name: "Kirim permintaan booking" }).click();
 
   await expect(guest.getByText("Permintaan diterima")).toBeVisible();
@@ -85,6 +85,10 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
 
   // ── 3. Check-in booking → nomor antrean ───────────────────────────────────
   await receptionist.goto("/admin/antrean");
+  await receptionist.getByRole("button", { name: "Tambah pasien" }).click();
+  await expect(
+    receptionist.getByRole("heading", { name: "Tambah pasien ke antrean", level: 2 }),
+  ).toBeVisible();
   await receptionist.locator("summary", { hasText: "Dari booking terkonfirmasi" }).click();
   const bookingSelect = receptionist.locator('select[name="visit_id"]');
   await expect(bookingSelect).toBeVisible();
@@ -109,11 +113,15 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
 
   // Nomor antrean baru = nomor tertinggi setelah check-in. Pesan sukses tidak
   // bisa diandalkan karena form booking langsung unmount saat revalidasi.
-  const queueCells = receptionist.locator("table tbody tr td:first-child");
-  const numbersBefore = (await queueCells.allTextContents())
-    .map((text) => Number(text.trim()))
-    .filter((value) => Number.isInteger(value));
-  const maxBefore = Math.max(0, ...numbersBefore);
+  // Sejak UI antrean memakai kartu (bukan tabel), nomor dibaca dari atribut.
+  const queueItems = receptionist.locator("li[data-queue-number]");
+  const readQueueNumbers = async () =>
+    (
+      await queueItems.evaluateAll((els) =>
+        els.map((el) => Number(el.getAttribute("data-queue-number"))),
+      )
+    ).filter((value) => Number.isInteger(value));
+  const maxBefore = Math.max(0, ...(await readQueueNumbers()));
 
   await checkInForm.getByRole("button", { name: "Check-in" }).click();
 
@@ -121,9 +129,7 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await expect
     .poll(
       async () => {
-        const numbers = (await queueCells.allTextContents())
-          .map((text) => Number(text.trim()))
-          .filter((value) => Number.isInteger(value));
+        const numbers = await readQueueNumbers();
         const max = Math.max(0, ...numbers);
         if (max > maxBefore) queueLabel = String(max).padStart(2, "0");
         return max;
@@ -136,11 +142,34 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
 
   // ── 4. Dokter: triase → periksa → SOAP → resep → dispense ─────────────────
   const vet = await login(browser, "dokter@klinik.test");
+
+  // Pastikan stok Amoxicillin cukup; run berulang menghabiskan batch seed.
+  await vet.goto("/admin/farmasi");
+  await vet.getByRole("button", { name: "Terima stok" }).click();
+  const receiveSheet = vet.getByRole("dialog");
+  const amoxicillin = await receiveSheet
+    .locator("#receive-drug option", { hasText: "Amoxicillin" })
+    .getAttribute("value");
+  if (!amoxicillin) throw new Error("Amoxicillin tidak ada di master obat.");
+  await receiveSheet.locator("#receive-drug").selectOption(amoxicillin);
+  await receiveSheet.locator("#receive-batch").fill(`E2E-RX-${RUN_ID}`);
+  await receiveSheet.locator("#receive-expiry").fill("2030-12-31");
+  await receiveSheet.locator("#receive-quantity").fill("10");
+  await receiveSheet.locator("#receive-cost").fill("0");
+  await receiveSheet.locator("#receive-supplier").fill("Uji E2E");
+  await receiveSheet.getByRole("button", { name: "Terima stok" }).click();
+  await expect(vet.getByText(/Stok diterima/)).toBeVisible({ timeout: 30_000 });
+  await vet.keyboard.press("Escape");
+  await expect(receiveSheet).toBeHidden();
+
   await vet.goto("/admin/antrean");
 
-  const vetRow = vet.locator("tr", { hasText: queueLabel }).filter({ hasText: PET_NAME });
+  const vetRow = vet
+    .locator("li[data-queue-number]")
+    .filter({ hasText: queueLabel })
+    .filter({ hasText: PET_NAME });
   await expect(vetRow).toBeVisible();
-  await vetRow.getByText("Tanda vital / triase").click();
+  await vetRow.getByText(/tanda vital/i).click();
 
   await vetRow.getByLabel(/Suhu/).fill("38.5");
   await vetRow.getByLabel(/Denyut/).fill("120");
@@ -163,10 +192,10 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await medisRow.getByRole("link", { name: /Catat|Buka/ }).click();
   await vet.waitForURL(/visit_id=/);
 
-  await vet.getByLabel(/Subjektif/).fill("E2E: pemilik melaporkan nafsu makan menurun 2 hari.");
-  await vet.getByLabel(/Objektif/).fill("E2E: mukosa pink, CRT 1,5 detik, turgor baik.");
-  await vet.getByLabel(/Asesmen/).fill("E2E: dehidrasi ringan, suspek gastritis.");
-  await vet.getByLabel(/Rencana/).fill("E2E: cairan oral, antibiotik, kontrol 3 hari.");
+  await vet.getByLabel(/Subjektif/).fill(`E2E ${RUN_ID}: nafsu makan menurun.`);
+  await vet.getByLabel(/Objektif/).fill("E2E: mukosa pink, CRT 1,5 detik.");
+  await vet.getByLabel(/Asesmen/).fill("E2E: dehidrasi ringan.");
+  await vet.getByLabel(/Rencana/).fill("E2E: cairan oral, kontrol 3 hari.");
   await vet.getByRole("button", { name: "Simpan SOAP" }).click();
   await expect(vet.getByText("Rekam medis disimpan.")).toBeVisible({ timeout: 30_000 });
 
@@ -202,7 +231,10 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
 
   // Selesai periksa → menunggu bayar
   await vet.goto("/admin/antrean");
-  const closingRow = vet.locator("tr", { hasText: queueLabel }).filter({ hasText: PET_NAME });
+  const closingRow = vet
+    .locator("li[data-queue-number]")
+    .filter({ hasText: queueLabel })
+    .filter({ hasText: PET_NAME });
   await closingRow.getByRole("button", { name: "Selesai periksa" }).click();
   await expect(closingRow.getByText("Menunggu bayar", { exact: true })).toBeVisible({
     timeout: 30_000,

@@ -68,6 +68,8 @@ export type Charge = {
   amount: number;
   /** Instruksi transfer / teks QRIS. */
   instructions?: string;
+  /** URL gambar QRIS statis, bila provider menyediakannya. */
+  qrImageUrl?: string;
   redirectUrl?: string;
   expiresAt?: string;
 };

@@ -30,7 +30,6 @@ export type BookingRequestRow = {
 };
 
 export type NewBookingRequest = {
-  reference: string;
   doctor_id: string;
   service_id: string | null;
   scheduled_at: string;
@@ -47,16 +46,30 @@ const COLUMNS =
   "species, owner_name, phone, complaint, status, visit_id, decision_note, decided_at, created_at";
 
 /**
- * Anon hanya boleh menambah baris berstatus pending (policy RLS). Tanpa
- * `.select()` karena anon memang tidak punya izin membaca kembali.
+ * Satu-satunya jalur insert booking publik. Anon tidak punya INSERT langsung
+ * pada tabel; RPC ini memvalidasi jadwal, jam libur, jendela 60 hari, dan
+ * limiter di dalam satu transaksi.
  */
-export async function insertBookingRequest(input: NewBookingRequest): Promise<void> {
+export async function createBookingRequest(
+  input: NewBookingRequest,
+  digests: { ip: string; phone: string },
+): Promise<string> {
   const supabase = getSupabasePublicClient();
-  const { error } = await supabase
-    .from("booking_requests")
-    .insert({ ...input, status: "pending" });
+  const { data, error } = await supabase.rpc("create_booking", {
+    p_doctor_id: input.doctor_id,
+    p_service_id: input.service_id,
+    p_scheduled_at: input.scheduled_at,
+    p_pet_name: input.pet_name,
+    p_species: input.species,
+    p_owner_name: input.owner_name,
+    p_phone: input.phone,
+    p_complaint: input.complaint,
+    p_ip_digest: digests.ip,
+    p_phone_digest: digests.phone,
+  });
 
   if (error) throw error;
+  return (data as { reference: string }).reference;
 }
 
 export async function listBookingRequests(limit = 100): Promise<BookingRequestRow[]> {
@@ -101,80 +114,24 @@ export async function decideBookingRequest(
   return data as unknown as BookingRequestRow;
 }
 
-/** Satu permintaan booking (untuk konfirmasi yang membuat kunjungan). */
-export async function getBookingRequest(id: string): Promise<BookingRequestRow | null> {
-  const supabase = await getSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("booking_requests")
-    .select(COLUMNS)
-    .eq("id", id)
-    .maybeSingle();
-
-  if (error) throw new Error(`Gagal memuat permintaan booking: ${error.message}`);
-  return (data as BookingRequestRow | null) ?? null;
-}
-
 /**
- * Tandai booking sebagai dikonfirmasi DAN buat kunjungan terkait dalam satu
- * langkah. Kunjungan dibuat dulu (status 'confirmed', source 'public') lalu
- * booking diupdate dengan visit_id. Urutan ini penting: indeks unik
- * visits_doctor_slot_unique dan booking_requests_slot_unique sama-sama
- * melindungi (doctor_id, scheduled_at). Bila diupdate dulu, baris booking
- * masih menghuni slot dan insert visits akan gagal 23505.
+ * Konfirmasi booking + pembuatan kunjungan dalam SATU transaksi database.
+ *
+ * Dulu urutannya insert owner → pet → visit → update booking dari aplikasi.
+ * Bila langkah terakhir gagal (dua resepsionis menekan bersamaan), visit yatim
+ * tertinggal dan mengunci slot dokter selamanya.
  */
-export async function confirmBookingWithVisit(
+export async function confirmBooking(
   bookingId: string,
-  staffId: string,
   note: string | null,
-  visit: {
-    pet_id: string;
-    owner_id: string;
-    service_id: string | null;
-    notes: string | null;
-  },
-): Promise<{ booking: BookingRequestRow; visitId: string }> {
+): Promise<{ visitId: string; ownerId: string; petId: string }> {
   const supabase = await getSupabaseServerClient();
-
-  const booking = await getBookingRequest(bookingId);
-  if (!booking) throw new Error("Permintaan booking tidak ditemukan.");
-  if (booking.status !== "pending") throw new Error("Permintaan sudah diputuskan.");
-
-  const { data: visitRow, error: visitError } = await supabase
-    .from("visits")
-    .insert({
-      pet_id: visit.pet_id,
-      owner_id: visit.owner_id,
-      doctor_id: booking.doctor_id,
-      service_id: visit.service_id,
-      status: "confirmed",
-      source: "public",
-      scheduled_at: booking.scheduled_at,
-      scheduled_end_at: booking.scheduled_end_at,
-      priority: false,
-      chief_complaint: booking.complaint,
-      notes: visit.notes,
-      created_by: staffId,
-    })
-    .select("id")
-    .single();
-
-  if (visitError) throw visitError;
-  const visitId = (visitRow as { id: string }).id;
-
-  const { data, error } = await supabase
-    .from("booking_requests")
-    .update({
-      status: "confirmed",
-      visit_id: visitId,
-      decided_by: staffId,
-      decided_at: new Date().toISOString(),
-      decision_note: note,
-    })
-    .eq("id", bookingId)
-    .eq("status", "pending")
-    .select(COLUMNS)
-    .single();
+  const { data, error } = await supabase.rpc("confirm_booking", {
+    p_booking_id: bookingId,
+    p_note: note,
+  });
 
   if (error) throw error;
-  return { booking: data as unknown as BookingRequestRow, visitId };
+  const result = data as { visit_id: string; owner_id: string; pet_id: string };
+  return { visitId: result.visit_id, ownerId: result.owner_id, petId: result.pet_id };
 }

@@ -21,9 +21,10 @@ Memori antar sesi. Update di akhir setiap fase, sebelum sesi ditutup.
 ### Database live
 
 - Project ref: `qbohhnodbckqmftepkqw` (`https://qbohhnodbckqmftepkqw.supabase.co`)
-- 19 migrasi terpasang (0001 … 0019); entri MCP terakhir bernama
-  `0019_kasir` untuk file `0019_kasir.sql`.
-- Seed: `staff=5`, `services=9`, `drugs=5`, `owners=2`, `pets=3`, `auth.users=6`.
+- 39 migrasi terpasang (0001 … 0039); entri MCP terakhir `medical_record_read`
+  untuk file `0039_medical_record_read.sql`.
+- Data live setelah pembersihan 28 Nov 2026: `staff=4`, `owners=1`, `pets=2`,
+  `drugs=5`, `services=9`, `kennels=5`; transaksi, stok, dan audit = 0.
 - `NEXT_PUBLIC_SUPABASE_URL` + anon key ada di `.env.local` (gitignored).
 
 Hasil verifikasi (21 Nov 2026):
@@ -221,8 +222,8 @@ klien → `/portal` (termasuk `?next=/admin`), staf → `/admin`.
   definer. Hanya metadata `account_type='client'` dengan nomor `^628…` yang
   diproses; `owners` dibuat dengan `on conflict (phone) do nothing`, lalu
   `owner_users` ditautkan hanya bila pemilik belum tertaut dan email lama kosong
-  atau sama. Tanpa tabel baru → tidak perlu RLS/GRANT tambahan. Verifikasi OTP
-  nomor WA tetap pekerjaan M3.
+  atau sama. Tanpa tabel baru → tidak perlu RLS/GRANT tambahan. Login klien tetap
+  memakai email + password; WhatsApp hanya untuk notifikasi.
 - Migrasi `0015_client_signup_audit.sql` memperluas trigger yang sama: setiap
   signup klien valid menulis `audit_logs` (`client.signup`,
   `actor_role='client'`), termasuk percobaan yang tidak menautkan pemilik
@@ -472,29 +473,402 @@ QRIS dinamis/webhook (M3), laporan pendapatan (M4).
     resepsionis mendapat 0 baris serta tidak dapat insert stok.
 
 - [ ] Inventori lanjutan: laporan nilai stok dan rekonsiliasi supplier
-- [~] Vaksinasi (pencatatan, riwayat, jatuh tempo)
+- [x] Vaksinasi (pencatatan, riwayat, jatuh tempo)
   - `/admin/vaksinasi` memakai tabel existing `vaccine_programs`/`vaccinations`, audit `vaccination.create`, dan trigger booster database.
-  - Kartu vaksin PDF, koreksi append-only, dan pengingat masih ditunda.
-- [ ] Kartu vaksin PDF
-- [ ] Rawat inap & penitipan + catatan harian
-- [ ] Grooming
-- [ ] Worker open-wa live + consumer `notification_outbox`
-- [ ] Otomasi H-1/H+1/H+3/booster/stok/piutang
+  - Kartu vaksin A4 siap cetak melalui browser (`/admin/vaksinasi/[petId]/kartu`); koreksi append-only dan pengingat masih ditunda.
+- [x] Kartu vaksin (format A4 print-to-PDF melalui browser)
+- [x] Rawat inap & penitipan + catatan harian — `/admin/rawat-inap` memakai `boarding_stays` + `boarding_logs` (schema live `0006_ops.sql`, disinkronkan `0024_rawat_inap_live_hardening.sql`, dikunci `0026_rawat_inap_hardening.sql`): catat hunian, catatan harian per jenis (makan/obat/tanda vital), dan pulangkan. Unique kandang aktif, riwayat tanpa DELETE/TRUNCATE, log append-only, dan resepsionis tidak bisa menulis catatan klinis. Domain `src/lib/domain/boarding.ts` + 8 test; E2E jalur tulis (buat hunian → catatan → pulang) di `tests/e2e/rawat-inap.spec.ts`.
+- [x] Hardening Supabase advisor (27 Nov 2026): `0025_security_advisor_hardening.sql` diterapkan live; `webhook_events` kini service-role-only dan fungsi app yang dilaporkan memiliki `search_path` eksplisit. E2E Chromium `/admin/rawat-inap` lulus (login dokter, heading/form/riwayat tampil). Advisor tersisa: 4 view publik security-definer (dipertahankan karena kontrak booking anonim), 5 RPC security-definer executable authenticated (perlu audit per-role sebelum revoke), pg_trgm di public, dan leaked-password protection (pengaturan dashboard).
+- [x] Grooming — `/admin/grooming` memakai `grooming_bookings`: jadwal hewan/layanan,
+  tarif layanan aktif, status `booked → in_progress → done` atau batal/tidak datang,
+  audit `grooming.create` dan `grooming.status`, serta guard server sesuai RLS.
+  Domain `src/lib/domain/grooming.ts` + 8 test dan E2E jalur tulis di
+  `tests/e2e/grooming.spec.ts` lulus. Migrasi live `0027_grooming_staff_directory`.
+- [x] Worker open-wa live + consumer `notification_outbox`
+  - Migrasi `0028_operasional_billing_worker.sql` memindahkan implementation RPC
+    privileged ke schema `app`; endpoint `public` menjadi `SECURITY INVOKER`.
+    Claim/complete/fail outbox hanya executable `service_role`; helper transaksi
+    internal di schema `app` tetap diberi execute minimal untuk dipanggil wrapper
+    invoker, tetapi tidak diekspos sebagai RPC public.
+  - `scripts/notification-worker.mjs` mengklaim batch, memanggil adapter worker
+    OpenWA, mencatat log, retry backoff, dan dead-letter. Tidak ada pengiriman
+    WhatsApp inline dari Server Action.
+- [x] Otomasi H-1/H+1/H+3/booster/stok/piutang
+  - `public.enqueue_daily_notifications(date)` idempotent via `idempotency_key`;
+    `scripts/automation-daily.mjs` menjadi entrypoint cron/service-role.
+  - H-1 janji, follow-up H+1/H+3, booster H-1, stok minimum, dan piutang lama
+    semuanya masuk `notification_outbox`.
+- [x] Boarding → Kasir
+  - Rawat inap/penitipan dapat ditautkan ke `visit_id`; invoice menghitung tarif
+    harian sebagai jumlah hari (minimum 1) dan menyimpan item `boarding_stay`.
+  - Migrasi live `0028_operasional_billing_worker`, ACL cleanup `0029_rpc_acl_cleanup`,
+    dan koreksi tanggal otomasi WIB `0030_automation_wib_dates` terpasang.
+
+Verifikasi 27 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run typecheck` | hijau |
+| `npm run lint` | hijau |
+| `npm run test` | hijau, 278 test / 18 file |
+| `npm run validate:sql` | hijau, 32/32 file valid |
+| Migrasi live 0028 | berhasil diterapkan |
+| Migrasi live 0030 | berhasil diterapkan; otomasi memakai tanggal Asia/Jakarta |
+| RPC ACL | endpoint aplikasi `SECURITY INVOKER`; worker/otomasi hanya service-role |
+| Enqueue harian rollback | berhasil, tidak meninggalkan data uji |
+| Advisor security | 5 view public security-definer, pg_trgm public, leaked-password protection tersisa; advisor RPC authenticated sudah hilang |
 
 ## M3 — Portal Klien & Pembayaran
 
-- [ ] Login OTP WhatsApp
-- [ ] Beranda hewan, booking publik, riwayat, kartu vaksin
-- [ ] Tagihan, QRIS, DP/cicilan, rekonsiliasi
+- [x] Login email + password (WhatsApp hanya notifikasi; OTP WhatsApp tidak dipakai)
+- [x] Beranda hewan, riwayat kunjungan, dan kartu vaksin read-only
+- [x] Tagihan read-only: `/portal/tagihan` membaca `v_invoice_summary` (RLS per pemilik)
+- [x] Audit + E2E portal klien (27 Nov 2026)
+  - `tests/e2e/portal.spec.ts`: login `klien@klinik.test` → beranda, riwayat,
+    kartu vaksin, tagihan; hewan milik pemilik lain ditolak lewat URL langsung
+    (RLS → 404); klien yang membuka `/admin` dipulangkan ke `/portal`.
+  - Bug ditemukan & diperbaiki: `getVaccinationCard` memilih `owners(name)`
+    padahal kolomnya `full_name` → kartu vaksin 500 untuk klien maupun staf.
+    Perbaikan yang sama menutup `/admin/vaksinasi/[petId]/kartu`.
+  - Beranda memilih kunjungan berikutnya terdekat (bukan yang terjadwal paling
+    akhir); label "Vaksin berikutnya" tidak lagi menyiratkan jatuh tempo.
+  - Tagihan memakai label status Indonesia + `formatRupiah`.
+- [x] QRIS statis di portal + verifikasi kasir (27 Nov 2026): detail
+  `/portal/tagihan/[invoiceId]` menampilkan item, total/terbayar/sisa, QRIS statis
+  opsional, nominal persis, dan instruksi verifikasi kasir. Tanpa QRIS terkonfigurasi
+  portal mengarahkan bayar di kasir. Status hanya berubah lewat `record_invoice_payment`.
+  Gateway dinamis/webhook ditunda.
+- [ ] DP/cicilan dan rekonsiliasi otomatis (setelah QRIS statis terbukti)
+
+Verifikasi 27 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau, 278 test / 18 file, 31/31 file SQL valid |
+| `npm run test:e2e` | 6/6 lulus (farmasi, grooming, portal, rawat inap, vaksinasi, booking → struk) |
+| Portal klien | beranda, riwayat, kartu vaksin (kosong), tagihan terbuka tampil |
+| IDOR kartu vaksin | hewan pemilik lain → 404, bukan data |
+| Guard peran | klien membuka `/admin` → `/portal` |
+| Migrasi | tidak ada migrasi baru di slice ini |
+
+Verifikasi slice QRIS:
+
+| Cek | Hasil |
+|---|---|
+| `npm run typecheck` | hijau |
+| `npm run test -- --run` | hijau, 278 test / 18 file |
+| QRIS tanpa `QRIS_IMAGE_URL` | fallback bayar di kasir, tidak 500 |
+
+## UI/UX — audit & perbaikan tampilan (branch `ui/audit-aren`)
+
+- [x] Audit + perbaikan UI landing, booking, login, portal klien, dan semua halaman admin
+  (27 Nov 2026). Hanya tampilan, tanpa migrasi atau perubahan logika server.
+  Rincian: `UI-AUDIT-AREN.md`.
+- [!] Alamat klinik di `src/lib/clinic-info.ts` masih contoh; ganti sebelum rilis.
+- [ ] Pengaturan klinik (alamat, Maps, WA, sosmed) dari admin: butuh tabel baru.
+- [ ] Beranda admin masih data contoh di kode; sambungkan ke data asli.
+- [ ] Booking portal tersambung ke akun klien (sekarang hanya isi otomatis di form).
+
+Verifikasi 27 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau, 278 test / 18 file, 31/31 file SQL valid, 0 error lint |
+| Tampilan 960px + HP 390px | tanpa scroll samping di semua halaman yang diubah |
+| `npm run test:e2e` | belum dijalankan ulang; `farmasi.spec.ts` disesuaikan (judul `level: 1`) |
+
+## UI/UX — revisi tampilan (branch `ui/revisi-aren`)
+
+Lanjutan audit `ui/audit-aren`, basis `feat/m2-operasional` @ `c03f59b`.
+Hanya UI; tanpa migrasi atau perubahan database. Commit `36b3ecc`, catatan
+`UI-REVISI-AREN.md` + `AUDIT-UI-AREN.md` (commit `25cb958`).
+
+- [x] Landing: kartu layanan, foto hero sementara `public/hero-klinik.jpg`
+  (ganti dengan foto klinik asli), smooth scroll, FAQ dengan indikator mengetik.
+- [x] Halaman masuk: maskot kucing + kartu ringkas, tombol kembali ke beranda.
+- [x] Sidebar admin lebih lebar (272 px), judul kategori, ikon Pegawai.
+- [x] Tombol tambah membuka sheet kanan lewat `src/components/form-sheet.tsx`
+  (Antrean, Pasien, detail pemilik, Jadwal, Farmasi, Vaksinasi, Rawat inap,
+  Grooming, item Kasir). Form SOAP/diagnosis/resep tetap di halaman.
+- [x] Pengaturan UI: tab profil, layanan + tarif, template WA. Data contoh di
+  `src/app/admin/pengaturan/dummy.ts`.
+- [x] Pegawai UI: daftar, tambah/ubah, reset password, nonaktifkan. Data contoh
+  di `src/app/admin/pegawai/dummy.ts`.
+- [!] Data Pengaturan/Pegawai masih contoh; backend belum disambungkan. Password
+  sementara di UI dibuat di browser, wajib dipindah ke server saat produksi.
+- [!] Temuan `AUDIT-UI-AREN.md` yang belum ditutup: sheet tidak menutup setelah
+  simpan (#1/#2), menu bawah portal menutupi tombol (#3), tabel Jadwal terpotong
+  di HP (#4), sidebar rendah (#5), `Date.now()` portal (#6), dan temuan sedang/
+  rendah lainnya.
+- [!] **Jangan merge `ui/revisi-aren` mentah-mentah.** Branch ini masih memakai
+  rute pemilik lama (`/admin/pasien/[id]`) dan menghapus submenu Pemilik/Hewan
+  dari Langkah 1. `src/lib/nav.ts` juga bentrok. Perlu rebase/rekonsiliasi
+  dengan PR #3/#4 sebelum di-merge.
+
+Verifikasi branch: `npm run check` hijau; manual 960 px & 390 px. E2E belum
+dijalankan ulang untuk branch ini.
+
+## UI Pasien — Langkah 1 & 2 (27 Nov 2026)
+
+- [x] **Langkah 1** — branch `ui/pasien-nav-pemilik-hewan`, PR #3, merge `d06659a`.
+  Submenu Pemilik/Hewan, sidebar collapsible, Pegawai `soon`, Pengaturan dibuka,
+  rute pemilik pindah ke `/admin/pasien/pemilik/[id]`, daftar sementara.
+  Verifikasi: `npm run check` hijau (285 test), E2E 7/7, smoke manual.
+- [~] **Langkah 2** — branch `ui/pasien-detail-hewan`, PR #4 (open), commit `1827818`.
+  Halaman `/admin/pasien/hewan/[id]`: identitas, pemilik, alergi/kondisi aktif,
+  riwayat kunjungan + SOAP/diagnosis/tindakan, tautan kartu vaksin.
+  `listMedicalHistoryByPet` ditambahkan di `src/lib/db/medical-records.ts`.
+  Tombol Ubah memakai sheet kanan `PetForm`; setelah simpan kembali ke detail
+  hewan lewat hidden input `redirectTo` yang divalidasi. Daftar pasien dan daftar
+  hewan sekarang membuka detail hewan, bukan detail pemilik.
+  Verifikasi: `npm run check` hijau (285 test, 37/37 SQL valid), E2E 7/7,
+  smoke detail/sheet/simpan/fallback admin-owner.
+- [ ] **Langkah 3** — rawat inap bento (berikutnya).
 
 ## M4 — Insight, Hardening, Go-Live
 
-- [ ] Laporan + panel owner
-- [ ] Hardening: audit RLS, rate limit, backup, monitoring
+- [x] **M4.1 Audit keamanan dan RLS (27 Nov 2026)**
+  - Audit route guard, Server Actions sensitif, adapter DB portal, RLS/grant,
+    RPC security-definer, audit log, dan migration 0008/0010/0025/0028/0029/0030.
+  - Live check: seluruh 36 tabel public memiliki RLS aktif; tidak ditemukan
+    jalur IDOR lintas owner, akses klien ke area staf, atau akses role terbatas
+    yang melewati guard/RLS. RPC stok, dispense, invoice, pembayaran, dan worker
+    memvalidasi role atau dibatasi ke `service_role`.
+  - Security Advisor: 5 view security-definer (kontrak booking publik + direktori
+    staf ringkas, diterima sadar), `pg_trgm` di schema `public`, dan leaked-password
+    protection belum aktif. Tidak ada health finding.
+  - Performance Advisor: warning initplan RLS, policy permissive ganda, dan FK
+    tanpa indeks. Ditunda karena optimasi bukan gap akses dan perlu benchmark.
+  - Tidak ada migration atau perubahan kode pada slice ini. Leaked-password
+    protection perlu diaktifkan di Dashboard Supabase; pemindahan `pg_trgm` dan
+    perubahan view publik perlu uji kontrak booking anonim terlebih dahulu.
+  - Verifikasi: typecheck, lint, 278 test, dan validate:sql (31/31) hijau.
+- [x] **M4.2 Laporan pendapatan + panel owner**
+  - `/admin/laporan` membaca hanya `payments.status = confirmed` berdasarkan `paid_at` pada rentang tanggal WIB; rincian dan total nominal rupiah tampil untuk owner/admin.
+  - Tidak ada perubahan schema/migrasi. Akses dijaga guard halaman, RLS sesi, dan audit `report.revenue.view`; role lain mendapat notice tanpa query laporan.
+  - Test role terlarang serta validasi nominal/tanggal ditambahkan di `revenue-report.test.ts`.
+  - Verifikasi: typecheck hijau, lint 0 error (2 warning lama di QRIS portal), 281 test Vitest hijau, validate:sql 31/31, dan E2E `laporan.spec.ts` owner tampil + resepsionis ditolak (1 passed).
+  - Ekstensi laporan: grafik harian untuk mode bulanan, agregasi bulanan berbasis `paid_at` WIB, filter layanan/dokter, ekspor CSV, dan cetak browser ke PDF. Tidak ada dependency atau migrasi baru.
+  - Penyempurnaan: grafik interaktif memakai `recharts`, endpoint PDF server-side memakai `pdf-lib` di `/api/admin/laporan/pendapatan.pdf`; akses PDF owner/admin dan chart 30 titik data diverifikasi lewat Playwright.
+- [~] Hardening: audit RLS, rate limit, backup, monitoring (audit kode/live selesai sebagian; gate manual masih terbuka)
 - [ ] UAT, training, SOP, go-live
+
+### M4.3 — Hardening dan kesiapan go-live (27 Nov 2026, belum selesai)
+
+- Diperbaiki: `getSession()` sekarang hanya menganggap staf dengan `active = true` sebagai staf; berlaku bersama untuk halaman dan Server Action.
+- Diverifikasi: endpoint PDF laporan memvalidasi sesi + role owner/admin di server; semua Server Action sensitif memakai `guardStaff`; tidak ditemukan penggunaan `user_metadata` untuk otorisasi.
+- Live advisor: health kosong; security tersisa 5 view `SECURITY DEFINER`, `pg_trgm` di `public`, dan leaked-password protection; performance berisi temuan optimasi yang membutuhkan benchmark.
+- Worker/otomasi memiliki retry, dead-letter, log kegagalan, claim lock, dan idempotensi tanggal WIB.
+- Fixture E2E `tests/e2e/visit-to-receipt.spec.ts` sekarang memakai nama pemilik,
+  nomor WhatsApp, dan nama hewan unik per run; tidak lagi memakai Budi/Milo seed,
+  sehingga booking/kunjungan/invoice run lama tidak mempengaruhi selector.
+- Keputusan limiter booking publik dicatat di `docs/GO-LIVE-M4.3.md`: Postgres
+  Supabase shared/persistent via RPC atomik, digest HMAC IP + sinyal nomor,
+  fail-closed, bukan map in-memory. Migrasi `0031_booking_rate_limit.sql` sudah
+  diterapkan live; RLS, anon RPC, dan penolakan setelah batas diuji.
+- UAT browser yang dapat dijalankan dengan environment saat ini lulus: owner
+  laporan, resepsionis booking/check-in/kasir, dokter triase/SOAP/resep/dispense,
+  klien portal/IDOR, serta akses farmasi/grooming/rawat inap/vaksinasi. Pembayaran
+  transfer `confirmed` → invoice `paid` → kunjungan `paid` dan struk 58/80/A5
+  lulus lewat E2E. Pending/failed/refunded dan paramedis end-to-end belum tercakup.
+- [!] Belum gate go-live: leaked-password protection, SMTP/Confirm email, backup/restore drill, rate limit booking publik, monitoring worker/cron, UAT penuh, SOP, dan rollback produksi perlu tindakan manual. Detail: `docs/GO-LIVE-M4.3.md`.
+
+Verifikasi sesi 27 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run typecheck` | hijau |
+| `npm run lint` | 0 error; 2 warning lama `no-img-element` di QRIS portal |
+| `npm run test` | hijau, 283 test / 20 file |
+| `npm run validate:sql` | hijau, 31/31 file valid |
+| `npm run test:e2e` | hijau, 7/7 Chromium |
+
+Verifikasi lanjutan limiter:
+
+| Cek | Hasil |
+|---|---|
+| `0031_booking_rate_limit` | diterapkan ke Supabase live |
+| RLS bucket | aktif; anon SELECT ditolak |
+| RPC anon | boleh execute; panggilan ke-4 pada jendela sama ditolak |
 
 ## M5 — Opsional: AI
 
 - [ ] Ringkasan SOAP (draft, wajib approve)
 - [ ] Draft balasan chat (tidak auto-send)
 - [ ] Prediksi stok
+
+
+## M4.4 - Perbaikan hasil audit (27 Nov 2026)
+
+Audit menyeluruh menemukan 20 masalah. Yang sudah diperbaiki:
+
+- [x] **Booking atomik** — `public.confirm_booking()` membuat owner/pet/visit dan
+  menautkan booking dalam satu transaksi. `confirmBookingWithVisit` dihapus.
+- [x] **Anon tidak lagi menulis booking langsung** — INSERT dicabut, satu pintu
+  lewat `public.create_booking()` (validasi jadwal, jam libur, jendela 60 hari,
+  limiter). Nomor rujukan dibuat di SQL.
+- [x] **Limiter tidak bisa dilewati** — jendela waktu dihitung di database, bukan
+  dari parameter pemanggil; RPC limiter tidak lagi bisa dipanggil anon.
+- [x] **Idempotensi pembayaran** — kunci dibuat sekali per render halaman dan
+  dikirim lewat hidden input.
+- [x] **Tabel uang tertutup** — `payments` hanya bisa ditulis lewat RPC; grant
+  INSERT/UPDATE/DELETE dicabut, policy `payments_write` dihapus; trigger
+  `payments_guard_total` menolak nominal melebihi sisa tagihan.
+- [x] **Dispense butuh approval dokter** — trigger `prescriptions_guard_dispense`.
+- [x] **Worker WA** — timeout 15 dtk ke OpenWA, 30 dtk ke Supabase, backoff punya
+  fallback sehingga pesan tidak menggantung saat `max_attempts > 5`.
+- [x] **Penagihan tidak tiap hari** — hanya hari ke-1, 7, 14, 30.
+- [x] **Booking pending kedaluwarsa** — dibatalkan otomatis oleh automation harian.
+- [x] **Void invoice** (owner/admin, hanya bila belum ada pembayaran) + audit.
+- [x] **Baris Rp 0 ditandai** "Belum bertarif" di rincian invoice.
+- [x] **Retry nomor antrean** hanya untuk konflik `visits_queue_unique`.
+- [x] **TRUNCATE/REFERENCES/TRIGGER** dicabut dari anon & authenticated.
+- [x] **`auth_rls_initplan`** diperbaiki pada staff, owner_users, medical_records,
+  audit_logs; 7 index FK/limiter ditambahkan.
+- [x] **Kode mati** — `_create_invoice_from_visit_legacy`, `bookingReference`,
+  `body.json`, `body2.json` dihapus.
+
+Migrasi 0032-0036 diterapkan ke Supabase live dan diuji:
+`create_booking` menolak slot lewat/jam di luar jadwal, jalur sukses membuat baris
+( lalu dihapus ), `confirm_booking` membuat owner+pet+visit dalam satu transaksi
+(rollback diuji), `record_invoice_payment` tetap jalan dengan trigger baru.
+
+Sengaja **tidak** diubah (alasan):
+
+- Harga tindakan: tabel `treatments` belum punya tarif; menambah tabel harga
+  adalah fitur, bukan perbaikan. Untuk sementara baris Rp 0 ditandai di UI.
+- Unique nomor telepon pemilik: satu nomor sah dipakai beberapa pemilik (keluarga).
+- Pindah `pg_trgm` ke schema `extensions`: tiga index trigram bergantung padanya.
+- Refund setelah pembayaran: butuh keputusan bisnis; void hanya untuk belum dibayar.
+
+Verifikasi: `npm run check` hijau (285 test / 21 file, 37/37 SQL valid).
+
+## M4.5 - Merge UI `ui/audit-aren` + beranda data asli (27 Nov 2026)
+
+Branch `ui/audit-aren` (3 commit, 53 file, hanya tampilan) di-merge ke
+`feat/m2-operasional`. Tidak ada migrasi atau logika server di branch itu.
+
+Sesudah merge, yang dibereskan:
+
+- [x] **Beranda admin tidak lagi data contoh.** Angka diambil dari database:
+  antrean aktif (`v_visit_queue`), selesai hari ini, pendapatan hari ini
+  (`getRevenueReport` — hanya pembayaran confirmed), booking menunggu, vaksin
+  jatuh tempo <= 7 hari, batch kedaluwarsa < 60 hari, dan total tagihan belum
+  lunas. Badge "Data contoh" dan tanggal hardcoded dihapus.
+- [x] **E2E antrean** disesuaikan: UI antrean memakai kartu, jadi nomor dibaca
+  dari `data-queue-number` pada `<li>` (bukan `td` tabel).
+- [x] **`npm run typecheck` menjalankan `next typegen` lebih dulu.** Tanpa itu,
+  clone bersih gagal di `LayoutProps` (tipe global Next 16 baru ada setelah
+  generate).
+- [x] **Build Vercel `/admin` gagal** karena `new Date()` di `todayWib()` saat
+  prerender. Ditambahkan `await connection()` di awal halaman (pola sama dengan
+  halaman admin lain); `/admin` kini dynamic.
+
+Masih terbuka dari branch itu:
+
+- Alamat & jawaban FAQ di `src/lib/clinic-info.ts` / `src/app/page.tsx` masih
+  contoh; harus diganti data klinik sebenarnya.
+- Foto landing: `ui/revisi-aren` memakai foto sementara Unsplash di
+  `public/hero-klinik.jpg`; ganti dengan foto klinik asli.
+- Booking dari portal belum menautkan akun klien.
+- Halaman "segera": Pengingat. Pengaturan & Pegawai sudah di-merge di M4.6
+  (UI data contoh, belum tersambung database).
+
+## M4.6 - Rekonsiliasi UI `ui/revisi-aren` + CRUD pasien (28 Nov 2026)
+
+Branch `ui/aren-reconcile` dibuat dari `feat/m2-operasional` @ `95b173a`.
+UI Aren diadaptasi manual, bukan merge mentah: branch lamanya menghapus halaman
+Langkah 2 (`/admin/pasien/hewan/[id]` dan riwayat medis per hewan).
+
+- [x] Port `form-sheet`, halaman Pengaturan & Pegawai, landing/login/layout,
+  `globals.css`, foto hero, serta pemakaian form sheet di antrean, farmasi,
+  grooming, jadwal, kasir, rawat inap, dan vaksinasi.
+- [x] Menu **Pasien** sekarang hanya toggle: tanpa href, isinya submenu
+  **Pemilik** dan **Hewan**. `/admin/pasien` dialihkan ke
+  `/admin/pasien/pemilik` agar tautan lama tidak rusak.
+- [x] Submenu Pemilik punya CRUD: daftar + pencarian, tambah, ubah, arsip.
+  Daftar memakai `listOwners` sehingga pemilik tanpa hewan tetap muncul.
+- [x] Submenu Hewan punya CRUD: daftar + pencarian, tambah (pilih pemilik),
+  ubah, arsip. Data lengkap dari `listPetsForAdmin`.
+- [x] Soft delete: migrasi `0037_owner_archive.sql` menambah
+  `owners.archived_at`, indeks parsial, dan memperbarui
+  `v_patient_directory` agar hanya menampilkan pemilik/hewan aktif.
+  Mengarsipkan pemilik otomatis mengarsipkan semua hewannya.
+  Audit: `owner.update`, `owner.archive`, `pet.archive`.
+- [x] Pengaturan & Pegawai masih memakai data contoh dengan penanda
+  `TODO(backend)`; pembuatan password pegawai masih di browser.
+- [x] E2E disesuaikan dengan form sheet. `visit-to-receipt` menambah 10 unit
+  Amoxicillin per run supaya dispense tidak bergantung pada sisa stok seed.
+
+Verifikasi sesi 28 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 285 test / 21 file; 38/38 SQL valid |
+| `npm run test:e2e` | hijau; 8/8 Chromium (termasuk `pasien-crud.spec.ts`) |
+| `0037_owner_archive` | diterapkan ke Supabase live |
+| Smoke UI | toggle Pasien, redirect `/admin/pasien`, daftar Pemilik/Hewan, Pengaturan, Pegawai |
+
+Catatan/risiko:
+
+- Soft delete belum mencabut akses login portal pemilik yang diarsipkan.
+- Pengaturan & Pegawai belum tersambung ke database.
+- Arsip pemilik dilakukan dua update berurutan (hewan lalu pemilik), belum
+  dalam satu transaksi; kegagalan langkah kedua menyisakan pemilik aktif tanpa
+  hewan dan bisa diulang.
+
+## M4.7 - Audit log, rawat inap bento, pembersihan data live (28 Nov 2026)
+
+Branch `feat/audit-log-rawat-inap-bento` (dari `ui/aren-reconcile`).
+
+- [x] **Audit log** `/admin/audit-log`: tabel 20 baris/halaman, pagination angka
+  dengan elipsis (`src/components/pagination.tsx`), detail sheet berisi before/after,
+  pelaku, entitas, IP, dan user agent. Label aksi/entitas di
+  `src/lib/domain/audit.ts`. Hanya owner/admin; peran lain melihat kartu
+  "Akses terbatas" walau membuka URL langsung.
+- [x] **Rekam medis** dapat dibaca owner/admin (menu + policy SELECT di migrasi
+  `0039_medical_record_read.sql`). Menulis SOAP, diagnosis, tindakan, dan
+  menyetujui dosis tetap dokter (`vet`); dispense tetap dokter/paramedis.
+- [x] **Rawat inap** jadi dashboard bento: 4 kartu (tersedia, terpakai, isolasi,
+  rusak), tabel hewan dirawat dengan aksi per baris, daftar kandang tersedia
+  (ukuran + tarif harian), dan kartu riwayat di bawah. Catatan harian pindah ke
+  sheet dari tombol **Catatan**.
+- [x] **Kelola kandang** (owner/admin): tambah/ubah kode, tipe, ukuran, tarif,
+  kapasitas, dan status. "Rusak" = `kennels.active = false`. Migrasi
+  `0038_rawat_inap_kandang.sql` menambah `size_label` + `daily_rate`.
+- [x] Audit aksi kandang: `kennel.create`, `kennel.update`.
+
+### Pembersihan data live
+
+Data uji transaksional dihapus, master data dipertahankan:
+
+| Dipertahankan | Dihapus |
+|---|---|
+| Akun `klien@klinik.test` + pemilik Budi Santoso + hewan Milo & Luna (profil, alergi, berat) | Akun `owner@klinik.test` |
+| 4 staf (admin, dokter, resepsi, paramedis), layanan, obat, program vaksin, kandang, jadwal | Kunjungan, rekam medis, resep, invoice, pembayaran, rawat inap, grooming, booking, vaksinasi, batch/stok, outbox/webhook, seluruh audit log |
+
+- Semua tabel transaksional di-`TRUNCATE ... RESTART IDENTITY CASCADE` (melewati
+  trigger append-only). Stok kembali 0, `invoice_number_seq` mulai dari 1.
+- Seluruh baris transaksi/audit lama dibersihkan (truncate); tersisa 1 pemilik,
+  2 hewan, 4 staf, 5 kandang. Tarif kandang diisi awal: isolasi Rp250.000, inap
+  Rp150.000, penitipan Rp100.000 per hari.
+
+Verifikasi sesi 28 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 294 test / 23 file; 40/40 SQL valid |
+| `npm run build` | sukses; `/admin/audit-log` dan `/admin/rawat-inap` dinamis (ƒ) |
+| E2E | rawat inap, portal, audit log (admin + non-manajemen), vaksinasi tab kartu: lulus |
+| Migrasi 0038/0039 | diterapkan ke Supabase live |
+| Login klien setelah cleanup | berhasil; beranda Budi, Milo, Luna tampil; tagihan kosong |
+| Login owner lama | gagal (akun sudah dihapus) |
+| `audit_logs` | 0 baris; halaman menampilkan empty state |
+
+Catatan/risiko:
+
+- Audit hanya mencatat aksi yang sudah diinstrumentasi; login/logout belum.
+- Tarif kandang di atas adalah nilai awal, bukan harga resmi klinik.
+- Owner role tetap dikenali untuk baca rekam medis, tetapi akun owner sudah
+  tidak ada; bila perlu, buat akun owner baru lewat Supabase Auth + baris `staff`.
+

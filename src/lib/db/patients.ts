@@ -82,6 +82,13 @@ export type OwnerWithPets = {
   pets: PetWithWarnings[];
 };
 
+export type OwnerListRow = OwnerDetail & { pet_count: number };
+
+export type PetAdminRow = PetRecord & {
+  owner_name: string;
+  owner_phone: string;
+};
+
 const DIRECTORY_COLUMNS =
   "pet_id, owner_id, pet_name, species, breed, sex, birth_date, weight_kg, " +
   "archived_at, owner_name, owner_phone, allergy_count, condition_count, has_severe_allergy";
@@ -124,10 +131,103 @@ export async function getOwnerDetail(ownerId: string): Promise<OwnerDetail | nul
     .from("owners")
     .select("id, full_name, phone, email, address, notes, created_at")
     .eq("id", ownerId)
+    .is("archived_at", null)
     .maybeSingle();
 
   if (error) throw new Error(`Gagal memuat pemilik: ${error.message}`);
   return (data as OwnerDetail | null) ?? null;
+}
+
+/** Daftar pemilik aktif, termasuk yang belum punya hewan. */
+export async function listOwners(query: string): Promise<OwnerListRow[]> {
+  const supabase = await getSupabaseServerClient();
+  const q = sanitizeSearch(query);
+
+  let request = supabase
+    .from("owners")
+    .select("id, full_name, phone, email, address, notes, created_at")
+    .is("archived_at", null)
+    .order("full_name")
+    .limit(200);
+
+  if (q) {
+    const filters = [`full_name.ilike.%${q}%`];
+    const digits = normalizePhone(q);
+    if (digits.length >= 4) filters.push(`phone.ilike.%${digits}%`);
+    request = request.or(filters.join(","));
+  }
+
+  const { data, error } = await request;
+  if (error) throw new Error(`Gagal memuat pemilik: ${error.message}`);
+
+  const owners = (data ?? []) as unknown as OwnerDetail[];
+  if (owners.length === 0) return [];
+
+  const { data: pets, error: petError } = await supabase
+    .from("pets")
+    .select("owner_id")
+    .in(
+      "owner_id",
+      owners.map((owner) => owner.id),
+    )
+    .is("archived_at", null);
+
+  if (petError) throw new Error(`Gagal menghitung hewan: ${petError.message}`);
+
+  const counts = new Map<string, number>();
+  for (const pet of (pets ?? []) as Array<{ owner_id: string }>) {
+    counts.set(pet.owner_id, (counts.get(pet.owner_id) ?? 0) + 1);
+  }
+
+  return owners.map((owner) => ({
+    ...owner,
+    pet_count: counts.get(owner.id) ?? 0,
+  }));
+}
+
+/** Daftar hewan aktif dengan data pemilik, dipakai halaman CRUD hewan. */
+export async function listPetsForAdmin(query: string): Promise<PetAdminRow[]> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("pets")
+    .select(
+      "id, owner_id, name, species, breed, sex, birth_date, weight_kg, color, " +
+        "microchip, notes, archived_at, owners!inner(full_name, phone)",
+    )
+    .is("archived_at", null)
+    .order("name")
+    .limit(200);
+
+  if (error) throw new Error(`Gagal memuat hewan: ${error.message}`);
+
+  const rows = (data ?? []) as unknown as Array<
+    PetRecord & {
+      owners:
+        | { full_name: string; phone: string }
+        | { full_name: string; phone: string }[]
+        | null;
+    }
+  >;
+
+  const needle = query.trim().toLowerCase();
+  const digits = normalizePhone(query);
+
+  return rows
+    .map(({ owners, ...pet }) => {
+      const owner = Array.isArray(owners) ? owners[0] : owners;
+      return {
+        ...pet,
+        owner_name: owner?.full_name ?? "",
+        owner_phone: owner?.phone ?? "",
+      };
+    })
+    .filter(
+      (pet) =>
+        !needle ||
+        pet.name.toLowerCase().includes(needle) ||
+        pet.owner_name.toLowerCase().includes(needle) ||
+        (digits.length >= 4 && pet.owner_phone.includes(digits)),
+    );
 }
 
 export async function getOwnerWithPets(ownerId: string): Promise<OwnerWithPets | null> {
@@ -225,6 +325,41 @@ export async function insertPet(ownerId: string, input: PetInput): Promise<strin
 export async function updatePet(petId: string, input: PetInput): Promise<void> {
   const supabase = await getSupabaseServerClient();
   const { error } = await supabase.from("pets").update(input).eq("id", petId);
+  if (error) throw error;
+}
+
+export async function updateOwner(ownerId: string, input: OwnerInput): Promise<void> {
+  const supabase = await getSupabaseServerClient();
+  const { error } = await supabase.from("owners").update(input).eq("id", ownerId);
+  if (error) throw error;
+}
+
+/** Arsipkan pemilik beserta semua hewannya (soft delete). */
+export async function archiveOwner(ownerId: string): Promise<void> {
+  const supabase = await getSupabaseServerClient();
+  const archivedAt = new Date().toISOString();
+
+  const { error: petsError } = await supabase
+    .from("pets")
+    .update({ archived_at: archivedAt })
+    .eq("owner_id", ownerId)
+    .is("archived_at", null);
+  if (petsError) throw petsError;
+
+  const { error } = await supabase
+    .from("owners")
+    .update({ archived_at: archivedAt })
+    .eq("id", ownerId);
+  if (error) throw error;
+}
+
+/** Arsipkan satu hewan (soft delete); riwayat medis tetap tersimpan. */
+export async function archivePet(petId: string): Promise<void> {
+  const supabase = await getSupabaseServerClient();
+  const { error } = await supabase
+    .from("pets")
+    .update({ archived_at: new Date().toISOString() })
+    .eq("id", petId);
   if (error) throw error;
 }
 

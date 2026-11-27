@@ -17,9 +17,6 @@ export class StaticQrisPaymentProvider implements PaymentProvider {
   readonly id = "qris-static" as const;
 
   constructor(private readonly qrImageUrl: string) {
-    if (!qrImageUrl) {
-      throw new Error("StaticQrisPaymentProvider butuh QRIS_IMAGE_URL");
-    }
   }
 
   async createCharge(input: ChargeInput): Promise<Charge> {
@@ -28,6 +25,7 @@ export class StaticQrisPaymentProvider implements PaymentProvider {
       status: "pending",
       amount: input.amount,
       instructions: `Scan QRIS di ${this.qrImageUrl} lalu masukkan nominal sesuai tagihan.`,
+      ...(this.qrImageUrl ? { qrImageUrl: this.qrImageUrl } : {}),
     };
   }
 
