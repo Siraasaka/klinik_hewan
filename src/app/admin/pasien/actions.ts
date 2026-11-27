@@ -5,12 +5,15 @@ import { redirect } from "next/navigation";
 import { fail, fieldErrors, type FormState, guardStaff, isDuplicate, text } from "@/lib/action";
 import { writeAudit } from "@/lib/auth/audit";
 import {
+  archiveOwner,
+  archivePet,
   insertAllergy,
   insertCondition,
   insertOwner,
   insertPet,
   getOwnerDetail,
   getPetById,
+  updateOwner,
   updatePet,
 } from "@/lib/db/patients";
 import {
@@ -34,7 +37,8 @@ export async function createOwnerAction(
   _prev: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  const g = await guardStaff(OWNER_WRITERS, "/admin/pasien");
+  const listPath = "/admin/pasien/pemilik";
+  const g = await guardStaff(OWNER_WRITERS, listPath);
   if ("error" in g) return g.error;
 
   const parsed = ownerSchema.safeParse({
@@ -46,7 +50,7 @@ export async function createOwnerAction(
   });
 
   if (!parsed.success) {
-    return fail("/admin/pasien", {
+    return fail(listPath, {
       ok: false,
       message: "Periksa kembali data pemilik.",
       errors: fieldErrors(parsed.error),
@@ -58,14 +62,14 @@ export async function createOwnerAction(
     ownerId = await insertOwner(parsed.data);
   } catch (error) {
     if (isDuplicate(error)) {
-      return fail("/admin/pasien", {
+      return fail(listPath, {
         ok: false,
         message: "Nomor telepon sudah terdaftar.",
         errors: { phone: ["Nomor ini sudah dipakai pemilik lain."] },
       });
     }
     console.error("[owner.create]", error);
-    return fail("/admin/pasien", { ok: false, message: "Gagal menyimpan pemilik. Coba lagi." });
+    return fail(listPath, { ok: false, message: "Gagal menyimpan pemilik. Coba lagi." });
   }
 
   await writeAudit({
@@ -77,8 +81,74 @@ export async function createOwnerAction(
     after: parsed.data,
   });
 
-  revalidatePath("/admin/pasien");
-  redirect(`/admin/pasien/${ownerId}`);
+  revalidatePath(listPath);
+  const backTo = text(formData, "redirectTo");
+  redirect(backTo === listPath ? listPath : `/admin/pasien/pemilik/${ownerId}`);
+}
+
+export async function updateOwnerAction(
+  ownerId: string,
+  _prev: PatientFormState,
+  formData: FormData,
+): Promise<PatientFormState> {
+  const ownerPath = `/admin/pasien/pemilik/${ownerId}`;
+  const listPath = "/admin/pasien/pemilik";
+  const backTo = text(formData, "redirectTo");
+  const path = backTo === listPath ? listPath : ownerPath;
+
+  const g = await guardStaff(OWNER_WRITERS, path);
+  if ("error" in g) return g.error;
+
+  if (!idSchema.safeParse(ownerId).success) {
+    return fail(path, { ok: false, message: "Pemilik tidak valid." });
+  }
+
+  const owner = await getOwnerDetail(ownerId);
+  if (!owner) return fail(path, { ok: false, message: "Pemilik tidak ditemukan." });
+
+  const parsed = ownerSchema.safeParse({
+    full_name: text(formData, "full_name"),
+    phone: text(formData, "phone"),
+    email: text(formData, "email"),
+    address: text(formData, "address"),
+    notes: text(formData, "notes"),
+  });
+
+  if (!parsed.success) {
+    return fail(path, {
+      ok: false,
+      message: "Periksa kembali data pemilik.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  try {
+    await updateOwner(ownerId, parsed.data);
+  } catch (error) {
+    if (isDuplicate(error)) {
+      return fail(path, {
+        ok: false,
+        message: "Nomor telepon sudah terdaftar.",
+        errors: { phone: ["Nomor ini sudah dipakai pemilik lain."] },
+      });
+    }
+    console.error("[owner.update]", error);
+    return fail(path, { ok: false, message: "Gagal memperbarui pemilik. Coba lagi." });
+  }
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "owner.update",
+    entityType: "owners",
+    entityId: ownerId,
+    before: owner,
+    after: parsed.data,
+  });
+
+  revalidatePath(listPath);
+  revalidatePath(ownerPath);
+  redirect(path);
 }
 
 export async function createPetAction(
@@ -86,7 +156,7 @@ export async function createPetAction(
   _prev: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  const path = `/admin/pasien/${ownerId}`;
+  const path = `/admin/pasien/pemilik/${ownerId}`;
   const g = await guardStaff(ALL_STAFF, path);
   if ("error" in g) return g.error;
 
@@ -134,9 +204,12 @@ export async function createPetAction(
     after: { owner_id: ownerId, ...parsed.data },
   });
 
+  const listPath = "/admin/pasien/hewan";
+  const backTo = text(formData, "redirectTo");
   revalidatePath("/admin/pasien");
   revalidatePath(path);
-  redirect(path);
+  revalidatePath(listPath);
+  redirect(backTo === listPath ? listPath : path);
 }
 
 export async function updatePetAction(
@@ -145,7 +218,15 @@ export async function updatePetAction(
   _prev: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  const path = `/admin/pasien/${ownerId}`;
+  const ownerPath = `/admin/pasien/pemilik/${ownerId}`;
+  const petPath = `/admin/pasien/hewan/${petId}`;
+  // Hanya tujuan yang dikenal; jangan biarkan form menentukan URL bebas.
+  const backTo = text(formData, "redirectTo");
+  const path = [petPath, ownerPath, "/admin/pasien/hewan", "/admin/pasien/pemilik"].includes(
+    backTo,
+  )
+    ? backTo
+    : ownerPath;
   const g = await guardStaff(ALL_STAFF, path);
   if ("error" in g) return g.error;
 
@@ -211,7 +292,7 @@ export async function addAllergyAction(
   _prev: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  const path = `/admin/pasien/${ownerId}`;
+  const path = `/admin/pasien/pemilik/${ownerId}`;
   const g = await guardStaff(CLINICAL_WRITERS, path);
   if ("error" in g) return g.error;
 
@@ -264,7 +345,7 @@ export async function addConditionAction(
   _prev: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  const path = `/admin/pasien/${ownerId}`;
+  const path = `/admin/pasien/pemilik/${ownerId}`;
   const g = await guardStaff(CLINICAL_WRITERS, path);
   if ("error" in g) return g.error;
 
@@ -305,6 +386,55 @@ export async function addConditionAction(
     entityType: "pet_conditions",
     entityId: petId,
     after: parsed.data,
+  });
+
+  revalidatePath(path);
+  redirect(path);
+}
+
+export async function archiveOwnerAction(ownerId: string): Promise<void> {
+  const path = "/admin/pasien/pemilik";
+  const g = await guardStaff(OWNER_WRITERS, path);
+  if ("error" in g) return;
+  if (!idSchema.safeParse(ownerId).success) return;
+
+  const owner = await getOwnerDetail(ownerId);
+  if (!owner) return;
+
+  await archiveOwner(ownerId);
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "owner.archive",
+    entityType: "owners",
+    entityId: ownerId,
+    before: owner,
+  });
+
+  revalidatePath(path);
+  revalidatePath("/admin/pasien/hewan");
+  redirect(path);
+}
+
+export async function archivePetAction(petId: string): Promise<void> {
+  const path = "/admin/pasien/hewan";
+  const g = await guardStaff(ALL_STAFF, path);
+  if ("error" in g) return;
+  if (!idSchema.safeParse(petId).success) return;
+
+  const pet = await getPetById(petId);
+  if (!pet) return;
+
+  await archivePet(petId);
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "pet.archive",
+    entityType: "pets",
+    entityId: petId,
+    before: pet,
   });
 
   revalidatePath(path);

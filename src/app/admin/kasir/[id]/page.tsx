@@ -1,3 +1,4 @@
+import { FormSheet } from "@/components/form-sheet";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -23,7 +24,7 @@ import { formatRupiah } from "@/lib/domain/money";
 import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { AddInvoiceItemForm, InvoiceItemEditor, PaymentForm } from "../forms";
+import { AddInvoiceItemForm, InvoiceItemEditor, PaymentForm, VoidInvoiceButton } from "../forms";
 
 export const instant = false;
 
@@ -70,7 +71,7 @@ export default async function InvoiceDetailPage({
   if (!CASHIER_ROLES.includes(staff.role)) {
     return (
       <div className="mx-auto w-full max-w-3xl space-y-6">
-        <h2 className="font-heading text-2xl font-semibold">Kasir</h2>
+        <h1 className="font-heading text-2xl font-semibold">Kasir</h1>
         <Card className="border-warning/40 bg-warning/5">
           <CardContent className="space-y-2 py-10 text-center">
             <ShieldAlert className="mx-auto size-10 text-warning" aria-hidden="true" />
@@ -200,7 +201,15 @@ export default async function InvoiceDetailPage({
                           <p className="text-muted-foreground text-xs">{item.ref_type}</p>
                         )}
                       </td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums">{formatRupiah(item.unit_price)}</td>
+                      <td className="py-2.5 pr-4 text-right tabular-nums">
+                        {item.unit_price === 0 ? (
+                          <span className="text-warning" title="Belum bertarif — isi harga sebelum menerima pembayaran">
+                            Belum bertarif
+                          </span>
+                        ) : (
+                          formatRupiah(item.unit_price)
+                        )}
+                      </td>
                       <td className="py-2.5 pr-4 text-right tabular-nums">{item.quantity}</td>
                       <td className="py-2.5 pr-4 text-right font-medium tabular-nums">
                         {formatRupiah(item.line_total)}
@@ -245,10 +254,9 @@ export default async function InvoiceDetailPage({
           </div>
 
           {editable && (
-            <div className="rounded-lg border p-4">
-              <p className="mb-3 text-sm font-medium">Tambah item manual</p>
+            <FormSheet label="Tambah item" title="Tambah item manual" variant="outline" size="sm">
               <AddInvoiceItemForm invoiceId={invoice.id} />
-            </div>
+            </FormSheet>
           )}
         </CardContent>
       </Card>
@@ -259,9 +267,10 @@ export default async function InvoiceDetailPage({
             <Wallet className="size-4" />
             Pembayaran ({payments.length})
           </CardTitle>
-          <CardDescription>
-            Status invoice hanya berubah lewat pembayaran yang tercatat.
-          </CardDescription>
+           <CardDescription>
+             Status invoice hanya berubah lewat pembayaran yang tercatat.
+            </CardDescription>
+            <p className="text-muted-foreground text-xs">Untuk QRIS statis, cocokkan nominal + waktu + nama pengirim dengan mutasi rekening sebelum mencatat pembayaran.</p>
         </CardHeader>
         <CardContent className="space-y-4">
           {payments.length === 0 ? (
@@ -306,7 +315,20 @@ export default async function InvoiceDetailPage({
               <p className="text-muted-foreground mb-3 text-xs">
                 Sisa tagihan {formatRupiah(remaining)}. Pembayaran tidak boleh melebihi sisa.
               </p>
-              <PaymentForm invoiceId={invoice.id} remaining={remaining} />
+              <PaymentForm
+                invoiceId={invoice.id}
+                remaining={remaining}
+                paymentKey={crypto.randomUUID()}
+              />
+            </div>
+          )}
+
+          {invoice.paid_amount === 0 && invoice.status !== "void" && (staff.role === "owner" || staff.role === "admin") && (
+            <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
+              <p className="text-muted-foreground text-xs">
+                Invoice dibuat keliru? Batalkan selama belum ada pembayaran.
+              </p>
+              <VoidInvoiceButton invoiceId={invoice.id} />
             </div>
           )}
 

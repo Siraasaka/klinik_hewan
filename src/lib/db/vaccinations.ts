@@ -4,6 +4,7 @@ export type VaccineProgram = { id: string; code: string; name: string; species: 
 export type VaccineDue = { pet_id: string; program_id: string; program_name: string; administered_on: string; next_due_on: string; days_until_due: number };
 export type VaccinationRow = { id: string; pet_id: string; program_id: string; program_name: string; administered_on: string; next_due_on: string | null; certificate_number: string | null; notes: string | null; administered_by_name: string | null };
 export type PetOption = { id: string; name: string; species: string; owner_name: string };
+export type VaccinationCard = { pet: { id: string; name: string; species: string; owner_name: string }; vaccinations: VaccinationRow[] };
 
 export async function listVaccinePrograms() {
   const { data, error } = await (await getSupabaseServerClient()).from("vaccine_programs").select("id, code, name, species, booster_interval_days").eq("active", true).order("name");
@@ -32,6 +33,18 @@ export async function listVaccinations(petId?: string) {
   const { data, error } = await query;
   if (error) throw new Error(`Gagal memuat riwayat vaksin: ${error.message}`);
   return (data ?? []).map((row) => { const program = Array.isArray(row.vaccine_programs) ? row.vaccine_programs[0] : row.vaccine_programs; const staff = Array.isArray(row.staff) ? row.staff[0] : row.staff; return { ...row, program_name: program?.name ?? "-", administered_by_name: staff?.full_name ?? null } as VaccinationRow; });
+}
+
+export async function getVaccinationCard(petId: string): Promise<VaccinationCard | null> {
+  const supabase = await getSupabaseServerClient();
+  const [{ data: pet, error: petError }, vaccinations] = await Promise.all([
+    supabase.from("pets").select("id, name, species, owners(full_name)").eq("id", petId).maybeSingle(),
+    listVaccinations(petId),
+  ]);
+  if (petError) throw new Error(`Gagal memuat hewan: ${petError.message}`);
+  if (!pet) return null;
+  const owner = Array.isArray(pet.owners) ? pet.owners[0] : pet.owners;
+  return { pet: { id: pet.id as string, name: pet.name as string, species: pet.species as string, owner_name: owner?.full_name ?? "-" }, vaccinations };
 }
 
 export async function insertVaccination(input: Record<string, unknown>, administeredBy: string) {

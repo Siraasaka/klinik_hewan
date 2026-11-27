@@ -23,16 +23,28 @@ export type NavIcon =
   | "cashier"
   | "reminder"
   | "report"
-  | "settings";
+  | "staff"
+  | "settings"
+  | "audit";
+
+export type NavChild = {
+  href: string;
+  label: string;
+};
 
 export type NavItem = {
-  href: string;
+  /** Kosong berarti item hanya toggle submenu, bukan tautan. */
+  href?: string;
   label: string;
   icon: NavIcon;
   roles: readonly StaffRole[];
   /** Belum diimplementasikan — ditandai di UI, tidak bisa diklik. */
   soon?: boolean;
+  /** Submenu satu level. Tanpa href, item induk hanya membuka submenu. */
+  children?: readonly NavChild[];
 };
+
+export type NavLink = { href: string; label: string };
 
 export type NavGroup = {
   title: string;
@@ -56,7 +68,15 @@ export const ADMIN_NAV: readonly NavGroup[] = [
       { href: "/admin", label: "Beranda", icon: "dashboard", roles: ALL_STAFF },
       { href: "/admin/jadwal", label: "Jadwal", icon: "calendar", roles: ALL_STAFF },
       { href: "/admin/antrean", label: "Antrean", icon: "queue", roles: ALL_STAFF },
-      { href: "/admin/pasien", label: "Pasien", icon: "patients", roles: ALL_STAFF },
+      {
+        label: "Pasien",
+        icon: "patients",
+        roles: ALL_STAFF,
+        children: [
+          { href: "/admin/pasien/pemilik", label: "Pemilik" },
+          { href: "/admin/pasien/hewan", label: "Hewan" },
+        ],
+      },
     ],
   },
   {
@@ -66,7 +86,7 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         href: "/admin/medis",
         label: "Rekam medis",
         icon: "medical",
-        roles: ["vet", "paramedic"],
+        roles: ["owner", "admin", "vet", "paramedic"],
       },
       {
         href: "/admin/farmasi",
@@ -79,15 +99,13 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         label: "Vaksinasi",
         icon: "vaccine",
         roles: ["vet", "paramedic", "receptionist", "owner", "admin"],
-        soon: true,
       },
-      { href: "/admin/rawat-inap", label: "Rawat inap", icon: "boarding", roles: ALL_STAFF, soon: true },
+      { href: "/admin/rawat-inap", label: "Rawat inap", icon: "boarding", roles: ALL_STAFF },
       {
         href: "/admin/grooming",
         label: "Grooming",
         icon: "grooming",
         roles: ["receptionist", "paramedic", "owner", "admin"],
-        soon: true,
       },
     ],
   },
@@ -105,7 +123,6 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         label: "Laporan",
         icon: "report",
         roles: MANAGEMENT,
-        soon: true,
       },
     ],
   },
@@ -120,11 +137,22 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         soon: true,
       },
       {
+        href: "/admin/pegawai",
+        label: "Pegawai",
+        icon: "staff",
+        roles: MANAGEMENT,
+      },
+      {
         href: "/admin/pengaturan",
         label: "Pengaturan",
         icon: "settings",
         roles: MANAGEMENT,
-        soon: true,
+      },
+      {
+        href: "/admin/audit-log",
+        label: "Audit log",
+        icon: "audit",
+        roles: MANAGEMENT,
       },
     ],
   },
@@ -146,12 +174,22 @@ export function visibleNav(
 export function findNavItem(
   href: string,
   nav: readonly NavGroup[] = ADMIN_NAV,
-): NavItem | undefined {
+): NavLink | undefined {
+  let match: NavLink | undefined;
   for (const group of nav) {
-    const item = group.items.find((entry) => entry.href === href);
-    if (item) return item;
+    for (const item of group.items) {
+      for (const entry of [item, ...(item.children ?? [])]) {
+        const entryHref = entry.href;
+        if (!entryHref) continue;
+        if (href === entryHref || href.startsWith(`${entryHref}/`)) {
+          if (!match || entryHref.length > match.href.length) {
+            match = { href: entryHref, label: entry.label };
+          }
+        }
+      }
+    }
   }
-  return undefined;
+  return match;
 }
 
 export type IconMap = Record<NavIcon, LucideIcon>;

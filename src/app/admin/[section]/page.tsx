@@ -43,16 +43,6 @@ const SECTIONS: Record<string, SectionSpec> = {
     ],
     milestone: "M2",
   },
-  grooming: {
-    title: "Grooming",
-    description: "Booking groomer dan hasil kerja.",
-    items: [
-      "Jadwal per groomer",
-      "Catatan kondisi kulit dan foto sebelum/sesudah",
-      "Invoice otomatis setelah selesai",
-    ],
-    milestone: "M2",
-  },
   pengingat: {
     title: "Pengingat",
     description: "Antrean pesan WhatsApp dan template.",
@@ -110,7 +100,7 @@ export default async function AdminSectionPage({
             Beranda
           </Link>
         </Button>
-        <h2 className="font-heading text-2xl font-semibold">{spec.title}</h2>
+        <h1 className="font-heading text-2xl font-semibold">{spec.title}</h1>
         <p className="text-muted-foreground mt-1">{spec.description}</p>
       </div>
 

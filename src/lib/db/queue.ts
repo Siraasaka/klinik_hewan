@@ -1,5 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { isDuplicate } from "@/lib/action";
+import { isDuplicate, isQueueCollision } from "@/lib/action";
 import { todayWib } from "@/lib/domain/scheduling";
 import type { QueueRow } from "@/lib/domain/queue";
 
@@ -100,7 +100,7 @@ export async function createWalkInVisit(input: Omit<NewVisit, "queue_number" | "
       if (error) throw error;
       return (data as { id: string }).id;
     } catch (error) {
-      if (isDuplicate(error)) continue;
+      if (isDuplicate(error) && isQueueCollision(error)) continue;
       throw error;
     }
   }
@@ -141,7 +141,7 @@ export async function assignQueueNumber(visitId: string, queueDate: string): Pro
       .eq("id", visitId);
 
     if (!error) return next;
-    if (isDuplicate(error)) continue;
+    if (isDuplicate(error) && isQueueCollision(error)) continue;
     throw error;
   }
 

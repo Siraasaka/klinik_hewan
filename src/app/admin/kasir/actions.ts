@@ -13,6 +13,7 @@ import {
   listInvoiceItems,
   recordInvoicePayment,
   updateInvoiceItem,
+  voidInvoice,
 } from "@/lib/db/billing";
 import { idSchema } from "@/lib/domain/patient";
 import {
@@ -122,6 +123,11 @@ export async function recordPaymentAction(
   const invoice = await getInvoiceSummary(invoiceId);
   if (!invoice) return fail(PATH, { ok: false, message: "Invoice tidak ditemukan." });
 
+  // Kunci dibuat sekali per render halaman, bukan per submit: klik ganda pada
+  // pembayaran sebagian tidak boleh menghasilkan dua baris payments.
+  const idempotencyKey =
+    text(formData, "idempotency_key").trim() || `pay-${invoiceId}-${crypto.randomUUID()}`;
+
   let remaining: number;
   try {
     remaining = assertInvoicePayable({
@@ -141,7 +147,7 @@ export async function recordPaymentAction(
       amount: parsed.data.amount,
       method: parsed.data.method,
       notes: parsed.data.notes ?? null,
-      idempotency_key: `pay-${invoiceId}-${crypto.randomUUID()}`,
+      idempotency_key: idempotencyKey,
     });
 
     await writeAudit({
@@ -367,5 +373,49 @@ export async function removeInvoiceItemAction(
       ok: false,
       message: billingMessage(error, "Gagal menghapus item invoice. Coba lagi."),
     });
+  }
+}
+
+/** Batalkan invoice yang belum menerima pembayaran (owner/admin). */
+export async function voidInvoiceAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(["owner", "admin"], PATH);
+  if ("error" in g) return g.error;
+
+  const invoiceId = text(formData, "invoice_id");
+  if (!idSchema.safeParse(invoiceId).success) {
+    return fail(PATH, { ok: false, message: "Invoice tidak valid." });
+  }
+
+  const invoice = await getInvoiceSummary(invoiceId);
+  if (!invoice) return fail(PATH, { ok: false, message: "Invoice tidak ditemukan." });
+  if (invoice.paid_amount > 0) {
+    return fail(PATH, {
+      ok: false,
+      message: "Invoice sudah menerima pembayaran dan tidak bisa dibatalkan.",
+    });
+  }
+
+  try {
+    const changed = await voidInvoice(invoiceId);
+    if (!changed) return fail(PATH, { ok: false, message: "Invoice sudah dibatalkan." });
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "invoice.void",
+      entityType: "invoices",
+      entityId: invoiceId,
+      before: { status: invoice.status, total: invoice.total },
+      after: { status: "void" },
+    });
+
+    revalidateInvoice(invoiceId);
+    return { ok: true, message: "Invoice dibatalkan." };
+  } catch (error) {
+    console.error("[invoice.void]", error);
+    return fail(PATH, { ok: false, message: "Gagal membatalkan invoice. Coba lagi." });
   }
 }

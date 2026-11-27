@@ -245,22 +245,10 @@ export function blockPastSlots(
   );
 }
 
-const REFERENCE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-
 /**
- * Nomor rujukan booking yang ditampilkan ke pengunjung dan petugas.
- * Sengaja dibuat di aplikasi (bukan di database) agar bisa dikembalikan tanpa
- * membaca ulang baris — anon tidak punya izin SELECT pada booking_requests.
+ * Nomor rujukan booking dibuat di RPC `create_booking` (0033) supaya unik
+ * terhadap baris yang benar-benar tersimpan. Tidak ada generator di aplikasi.
  */
-export function bookingReference(date: string, random: () => number = Math.random): string {
-  parseDate(date);
-  let code = "";
-  for (let i = 0; i < 6; i += 1) {
-    const index = Math.floor(random() * REFERENCE_ALPHABET.length) % REFERENCE_ALPHABET.length;
-    code += REFERENCE_ALPHABET[index];
-  }
-  return `BK-${date.replace(/-/g, "")}-${code}`;
-}
 
 // ── Skema input ──────────────────────────────────────────────────────────────
 // Semua dipakai di server; UI hanya menampilkan pesan galatnya.

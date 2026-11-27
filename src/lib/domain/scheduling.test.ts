@@ -4,7 +4,6 @@ import {
   assertBookableDate,
   assertSlotAvailable,
   blockPastSlots,
-  bookingReference,
   bookingRequestSchema,
   dayRange,
   findSlot,
@@ -217,17 +216,6 @@ describe("validasi slot terpilih", () => {
       "sudah terisi",
     );
     expect(findSlot(slots, VET, "2026-11-23T11:00:00+07:00")?.available).toBe(false);
-  });
-});
-
-describe("nomor rujukan booking", () => {
-  it("membentuk kode yang stabil dari sumber acak yang sama", () => {
-    expect(bookingReference(MONDAY, () => 0)).toBe("BK-20261123-AAAAAA");
-    expect(bookingReference(MONDAY, () => 0.999999)).toMatch(/^BK-20261123-[A-Z2-9]{6}$/);
-  });
-
-  it("menolak tanggal tidak valid", () => {
-    expect(() => bookingReference("2026-11-99", () => 0)).toThrow(SchedulingError);
   });
 });
 

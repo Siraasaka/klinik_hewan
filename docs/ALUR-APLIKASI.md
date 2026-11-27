@@ -310,8 +310,8 @@ Kasus dan hasil:
 | Konfirmasi email mati | Langsung redirect `/portal` |
 | Domain `.test` | Ditolak GoTrue untuk signup baru; seed lama tetap bisa login |
 
-Catatan: verifikasi OTP nomor WA belum ada (M3). Karena itu trigger tidak mengklaim
-pemilik lama yang sudah punya email lain.
+Catatan: login klien memakai email + password dan WhatsApp hanya untuk notifikasi.
+Trigger tidak mengklaim pemilik lama yang sudah punya email lain.
 
 ### 4.4 Logout
 
@@ -863,7 +863,8 @@ Patch waktu:
 | `/portal` | Sapaan “Budi Santoso”, kunjungan berikutnya, 3 hewan contoh, vaksin jatuh tempo, tagihan terbuka | 🟡 data contoh |
 | `/portal/booking` | Penjelasan fitur | 🧭 placeholder M3 |
 | `/portal/riwayat` | Timeline, kartu vaksin, resep | 🧭 placeholder M3 |
-| `/portal/tagihan` | Rincian, QRIS/transfer, struk | 🧭 placeholder M3 |
+| `/portal/tagihan` | Daftar tagihan milik klien; tautan ke detail | ✅ |
+| `/portal/tagihan/[invoiceId]` | Item, total/terbayar/sisa, QRIS statis bila dikonfigurasi | ✅ |
 | `/portal/akun` | Ubah WA, tambah/arsip hewan, tombol Keluar | 🟡 hanya logout yang berfungsi |
 | Section tidak dikenal | 404 | ✅ |
 
@@ -1102,11 +1103,15 @@ QRIS dinamis, refund, dan webhook masih 📦 (M3).**
 | Provider | Perilaku |
 |---|---|
 | `manual` (default) | `createCharge` mengembalikan instruksi tunai/transfer; `getCharge`/`verifyWebhook` tidak didukung |
-| `qris-static` | Satu gambar QRIS; nominal diketik klien; tidak ada webhook |
+| `qris-static` | Satu gambar QRIS opsional; nominal diketik klien; tidak ada webhook. Jika URL belum diisi, portal mengarahkan bayar di kasir |
 | `midtrans`, `xendit` | Belum diimplementasikan; registry melempar error |
 | `fonnte`, `waba` (notifikasi) | Belum diimplementasikan |
 
 Sumber kebenaran status pembayaran adalah tabel `payments`, bukan provider.
+
+Untuk QRIS statis, klien memindai QR klinik dan mengetik nominal persis sisa tagihan.
+Kasir mencocokkan nominal, waktu, nama pengirim, dan nama merchant pada mutasi rekening,
+lalu mencatat metode `qris` melalui Kasir. Klien tidak dapat menandai invoice lunas.
 
 ### 14.5 Webhook
 
