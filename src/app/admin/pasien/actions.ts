@@ -145,7 +145,10 @@ export async function updatePetAction(
   _prev: PatientFormState,
   formData: FormData,
 ): Promise<PatientFormState> {
-  const path = `/admin/pasien/pemilik/${ownerId}`;
+  const ownerPath = `/admin/pasien/pemilik/${ownerId}`;
+  const petPath = `/admin/pasien/hewan/${petId}`;
+  // Hanya izinkan kembali ke detail hewan yang sama; selain itu ke detail pemilik.
+  const path = text(formData, "redirectTo") === petPath ? petPath : ownerPath;
   const g = await guardStaff(ALL_STAFF, path);
   if ("error" in g) return g.error;
 
