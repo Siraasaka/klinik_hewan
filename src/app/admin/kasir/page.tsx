@@ -23,7 +23,7 @@ const BILLABLE_STATUSES: readonly string[] = ["in_exam", "treatment", "awaiting_
 function NoAccessNotice() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
-      <h2 className="font-heading text-2xl font-semibold">Kasir</h2>
+      <h1 className="font-heading text-2xl font-semibold">Kasir</h1>
       <Card className="border-warning/40 bg-warning/5">
         <CardContent className="space-y-2 py-10 text-center">
           <ShieldAlert className="mx-auto size-10 text-warning" aria-hidden="true" />
@@ -193,10 +193,10 @@ export default async function KasirPage({
     .reduce((sum, invoice) => sum + remainingAmount(invoice), 0);
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6">
+    <div className="mx-auto w-full max-w-6xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="font-heading text-2xl font-semibold">Kasir</h2>
+          <h1 className="font-heading text-2xl font-semibold">Kasir</h1>
           <p className="text-muted-foreground mt-1">
             Invoice dari kunjungan, pembayaran tunai/transfer/QRIS, dan struk 58/80/A5.
           </p>
@@ -293,13 +293,14 @@ export default async function KasirPage({
         </CardContent>
       </Card>
 
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <Wallet className="size-4" />
             Tagihan belum lunas ({outstanding.length})
           </CardTitle>
-          <CardDescription>Semua invoice terbit/sebagian yang masih punya sisa, termasuk hari sebelumnya.</CardDescription>
+          <CardDescription>Masih ada sisa bayar, termasuk dari hari sebelumnya.</CardDescription>
         </CardHeader>
         <CardContent>
           <InvoiceTable invoices={outstanding} empty="Semua invoice sudah lunas atau dibatalkan." />

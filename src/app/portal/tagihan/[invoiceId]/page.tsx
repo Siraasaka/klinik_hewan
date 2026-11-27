@@ -34,9 +34,9 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
     : null;
   const status = (invoice.status in INVOICE_STATUS_LABEL ? invoice.status : "draft") as InvoiceStatus;
 
-  return <div className="space-y-4">
+  return <div className="mx-auto max-w-3xl space-y-5">
     <Button variant="ghost" size="sm" className="-ml-2" asChild><Link href="/portal/tagihan"><ArrowLeft className="size-4" />Tagihan</Link></Button>
-    <div><h1 className="font-heading text-xl font-semibold">{invoice.number}</h1><p className="text-muted-foreground text-sm">{invoice.pet_name ?? "Kunjungan"} · {INVOICE_STATUS_LABEL[status]}</p></div>
+    <div><h1 className="font-heading text-2xl font-semibold">{invoice.number}</h1><p className="text-muted-foreground text-sm">{invoice.pet_name ?? "Kunjungan"} · {INVOICE_STATUS_LABEL[status]}</p></div>
     <Card><CardHeader><CardTitle className="text-base">Rincian tagihan</CardTitle></CardHeader><CardContent className="space-y-2">
       {items.map((item) => <div key={item.id} className="flex justify-between gap-4 border-b py-2 text-sm"><span>{item.description} × {item.quantity}</span><span className="tabular-nums">{formatRupiah(item.line_total)}</span></div>)}
       <div className="flex justify-between pt-2 font-semibold"><span>Total</span><span className="tabular-nums">{formatRupiah(invoice.total)}</span></div>

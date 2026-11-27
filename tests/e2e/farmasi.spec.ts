@@ -24,7 +24,7 @@ test("farmasi tampil untuk dokter dan tertutup untuk resepsionis", async ({ brow
   const vet = await login(browser, "dokter@klinik.test");
 
   await vet.goto("/admin/farmasi");
-  await expect(vet.getByRole("heading", { name: "Farmasi", level: 2 })).toBeVisible();
+  await expect(vet.getByRole("heading", { name: "Farmasi", level: 1 })).toBeVisible();
   await expect(vet.getByText("Stok per obat")).toBeVisible();
   await expect(vet.getByText("Terima stok", { exact: true }).first()).toBeVisible();
   await expect(vet.getByText("Penyesuaian stok", { exact: true }).first()).toBeVisible();

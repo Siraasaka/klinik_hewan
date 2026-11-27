@@ -1,18 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { ServiceOption } from "@/lib/db/public-booking";
-import { PET_SPECIES, PET_SPECIES_LABEL } from "@/lib/domain/patient";
+import { PET_SPECIES, PET_SPECIES_LABEL, type PetSpecies } from "@/lib/domain/patient";
 import { cn } from "@/lib/utils";
 import { createBookingAction, type BookingFormState } from "./actions";
 
 const INITIAL: BookingFormState = { ok: false };
+
+/** Data akun klien yang sedang login, untuk mengisi form otomatis. */
+export type BookingPrefill = {
+  ownerName: string;
+  phone: string;
+  pets: Array<{ id: string; name: string; species: string }>;
+};
+
+function asSpecies(value: string): PetSpecies {
+  return (PET_SPECIES as readonly string[]).includes(value) ? (value as PetSpecies) : "lainnya";
+}
 
 function FieldError({ error }: { error?: string[] }) {
   if (!error?.length) return null;
@@ -29,14 +40,27 @@ export function BookingForm({
   date,
   time,
   services,
+  prefill,
 }: {
   doctorId: string;
   doctorName: string;
   date: string;
   time: string;
   services: ServiceOption[];
+  prefill?: BookingPrefill;
 }) {
   const [state, action, pending] = useActionState(createBookingAction, INITIAL);
+  const firstPet = prefill?.pets[0];
+  const [petId, setPetId] = useState<string>(firstPet?.id ?? "lain");
+  const [petName, setPetName] = useState(firstPet?.name ?? "");
+  const [species, setSpecies] = useState<PetSpecies>(firstPet ? asSpecies(firstPet.species) : "kucing");
+
+  function pickPet(id: string) {
+    setPetId(id);
+    const pet = prefill?.pets.find((entry) => entry.id === id);
+    setPetName(pet?.name ?? "");
+    if (pet) setSpecies(asSpecies(pet.species));
+  }
 
   if (state.ok && state.reference) {
     return (
@@ -63,49 +87,73 @@ export function BookingForm({
   }
 
   return (
-    <form action={action} className="grid gap-4 sm:grid-cols-2">
+    <form action={action} className="grid gap-4" aria-label={`Booking ${doctorName} jam ${time}`}>
       <input type="hidden" name="doctor_id" value={doctorId} />
       <input type="hidden" name="date" value={date} />
       <input type="hidden" name="time" value={time} />
 
-      <div className="bg-secondary/50 rounded-lg px-3 py-2 sm:col-span-2">
-        <p className="text-sm font-medium">
-          {doctorName} · {time}
-        </p>
-        <p className="text-muted-foreground text-xs">
-          Slot akan dikunci setelah permintaan terkirim.
-        </p>
-      </div>
 
       {state.message && (
         <p
           role="alert"
-          className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border px-3 py-2 text-sm sm:col-span-2"
+          className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border px-3 py-2 text-sm "
         >
           {state.message}
         </p>
       )}
 
-      <div className="space-y-1.5">
+      {prefill && prefill.pets.length > 0 && (
+        <fieldset className="space-y-2">
+          <legend className="text-sm font-medium">Hewan yang dibawa</legend>
+          <div className="flex flex-wrap gap-2">
+            {[...prefill.pets, { id: "lain", name: "Hewan lain", species: "" }].map((pet) => (
+              <label
+                key={pet.id}
+                className={cn(
+                  "flex h-10 cursor-pointer items-center rounded-full border px-4 text-sm transition-colors",
+                  petId === pet.id
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "bg-background hover:border-primary",
+                )}
+              >
+                <input
+                  type="radio"
+                  name="pet_choice"
+                  value={pet.id}
+                  checked={petId === pet.id}
+                  onChange={() => pickPet(pet.id)}
+                  className="sr-only"
+                />
+                {pet.name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+
+      <div className={cn("space-y-1.5", prefill?.pets.length && petId !== "lain" && "sr-only")}>
         <Label htmlFor="booking-pet">Nama hewan</Label>
         <Input
           id="booking-pet"
           name="pet_name"
           required
+          value={petName}
+          onChange={(event) => setPetName(event.target.value)}
           aria-invalid={Boolean(state.errors?.pet_name?.length)}
         />
         <FieldError error={state.errors?.pet_name} />
       </div>
 
-      <div className="space-y-1.5">
+      <div className={cn("space-y-1.5", prefill?.pets.length && petId !== "lain" && "sr-only")}>
         <Label htmlFor="booking-species">Spesies</Label>
         <select
           id="booking-species"
           name="species"
-          defaultValue="kucing"
+          value={species}
+          onChange={(event) => setSpecies(event.target.value as PetSpecies)}
           aria-invalid={Boolean(state.errors?.species?.length)}
           className={cn(
-            "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none",
+            "h-10 w-full rounded-lg border border-input bg-card md:h-9 px-2.5 text-sm outline-none",
             "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
             "aria-invalid:border-destructive dark:bg-input/30",
           )}
@@ -125,6 +173,7 @@ export function BookingForm({
           id="booking-owner"
           name="owner_name"
           required
+          defaultValue={prefill?.ownerName}
           autoComplete="name"
           aria-invalid={Boolean(state.errors?.owner_name?.length)}
         />
@@ -137,6 +186,7 @@ export function BookingForm({
           id="booking-phone"
           name="phone"
           required
+          defaultValue={prefill?.phone}
           inputMode="tel"
           placeholder="0812 3456 7890"
           aria-invalid={Boolean(state.errors?.phone?.length)}
@@ -145,19 +195,19 @@ export function BookingForm({
       </div>
 
       {services.length > 0 && (
-        <div className="space-y-1.5 sm:col-span-2">
+        <div className="space-y-1.5 ">
           <Label htmlFor="booking-service">Layanan (opsional)</Label>
           <select
             id="booking-service"
             name="service_id"
             defaultValue=""
             className={cn(
-              "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none",
+              "h-10 w-full rounded-lg border border-input bg-card md:h-9 px-2.5 text-sm outline-none",
               "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
               "dark:bg-input/30",
             )}
           >
-            <option value="">Belum tahu — tentukan di klinik</option>
+            <option value="">Belum tahu, tentukan di klinik</option>
             {services.map((service) => (
               <option key={service.id} value={service.id}>
                 {service.name}
@@ -168,7 +218,7 @@ export function BookingForm({
         </div>
       )}
 
-      <div className="space-y-1.5 sm:col-span-2">
+      <div className="space-y-1.5 ">
         <Label htmlFor="booking-complaint">Keluhan (opsional)</Label>
         <Textarea
           id="booking-complaint"
@@ -179,15 +229,15 @@ export function BookingForm({
         <FieldError error={state.errors?.complaint} />
       </div>
 
-      <div className="sm:col-span-2">
+      <div className="">
         <Button type="submit" disabled={pending} className="w-full sm:w-auto">
           {pending ? "Mengirim…" : "Kirim permintaan booking"}
         </Button>
         <p className="text-muted-foreground mt-2 text-xs">
           <Badge variant="outline" className="mr-1">
-            Tanpa akun
+            {prefill ? "Dari akunmu" : "Tanpa akun"}
           </Badge>
-          Permintaan dikonfirmasi manual oleh resepsionis lewat WhatsApp.
+          Resepsionis mengonfirmasi lewat WhatsApp.
         </p>
       </div>
     </form>

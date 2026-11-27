@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { connection } from "next/server";
 import { CalendarClock, CalendarOff, ExternalLink, Inbox, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +19,6 @@ import { listDoctors } from "@/lib/db/public-booking";
 import { listScheduleRules, listTimeOff } from "@/lib/db/scheduling";
 import { PET_SPECIES_LABEL, type PetSpecies } from "@/lib/domain/patient";
 import { WEEKDAY_LABEL } from "@/lib/domain/scheduling";
-import { STAFF_ROLE_LABEL } from "@/lib/nav";
 import {
   DecisionForm,
   DeleteTimeOffButton,
@@ -124,7 +124,7 @@ export default async function JadwalPage() {
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-heading text-2xl font-semibold">Jadwal</h2>
+          <h1 className="font-heading text-2xl font-semibold">Jadwal</h1>
           <p className="text-muted-foreground mt-1">
             Template mingguan dokter, jam libur, dan permintaan booking publik.
           </p>
@@ -146,8 +146,7 @@ export default async function JadwalPage() {
               {pending.length > 0 && <Badge>{pending.length}</Badge>}
             </CardTitle>
             <CardDescription>
-              Konfirmasi manual lewat WhatsApp, lalu tautkan ke kunjungan saat pasien
-              datang. Slot tertunda dan terkonfirmasi otomatis hilang dari halaman publik.
+              Hubungi pemilik lewat WhatsApp, lalu pilih Konfirmasi atau Tolak.
             </CardDescription>
           </CardHeader>
           <CardContent className="px-0">
@@ -169,8 +168,7 @@ export default async function JadwalPage() {
             Jadwal praktik mingguan
           </CardTitle>
           <CardDescription>
-            Slot dihitung dari jam buka dikurangi jam libur dan slot yang sudah terisi.
-            Peran {STAFF_ROLE_LABEL.owner} dan {STAFF_ROLE_LABEL.admin} dapat mengubah.
+            Jam ini yang muncul di halaman booking.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -179,50 +177,51 @@ export default async function JadwalPage() {
               Belum ada jadwal. Tambahkan jam praktik dokter di bawah.
             </p>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-6">Dokter</TableHead>
-                  <TableHead>Hari</TableHead>
-                  <TableHead>Jam</TableHead>
-                  <TableHead className="hidden sm:table-cell">Slot</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="pr-6 text-right">Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rules.map((rule) => (
-                  <TableRow key={rule.id}>
-                    <TableCell className="pl-6 font-medium">
-                      {doctorName(names.get(rule.staff_id))}
-                    </TableCell>
-                    <TableCell>{WEEKDAY_LABEL[rule.weekday] ?? "—"}</TableCell>
-                    <TableCell className="tabular-nums">
-                      {rule.start_time}–{rule.end_time}
-                    </TableCell>
-                    <TableCell className="tabular hidden sm:table-cell">
-                      {rule.slot_minutes} menit
-                    </TableCell>
-                    <TableCell>
-                      {rule.active ? (
-                        <Badge variant="secondary">Aktif</Badge>
-                      ) : (
-                        <Badge variant="outline">Nonaktif</Badge>
-                      )}
-                    </TableCell>
-                    <TableCell className="pr-6 text-right">
-                      {canManage && (
-                        <ToggleScheduleButton
-                          id={rule.id}
-                          active={rule.active}
-                          label={rule.active ? "Nonaktifkan" : "Aktifkan"}
-                        />
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <div className="space-y-5">
+              {[...new Set(rules.map((rule) => rule.staff_id))].map((staffId) => {
+                const doctorRules = rules.filter((rule) => rule.staff_id === staffId);
+                const active = doctorRules.filter((rule) => rule.active);
+                return (
+                  <div key={staffId} className="rounded-lg border">
+                    <div className="flex flex-wrap items-baseline justify-between gap-2 border-b px-4 py-3">
+                      <p className="font-medium">{doctorName(names.get(staffId))}</p>
+                      <p className="text-muted-foreground text-sm">
+                        Praktik {active.length} hari seminggu
+                      </p>
+                    </div>
+                    <ul className="divide-y">
+                      {doctorRules.map((rule) => (
+                        <li
+                          key={rule.id}
+                          className={cn(
+                            "flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2.5 text-sm",
+                            !rule.active && "text-muted-foreground",
+                          )}
+                        >
+                          <span className="w-20 font-medium">{WEEKDAY_LABEL[rule.weekday] ?? "-"}</span>
+                          <span className="tabular">
+                            {rule.start_time} - {rule.end_time}
+                          </span>
+                          <span className="text-muted-foreground hidden sm:inline">
+                            slot {rule.slot_minutes} menit
+                          </span>
+                          {!rule.active && <Badge variant="outline">Nonaktif</Badge>}
+                          <span className="ml-auto">
+                            {canManage && (
+                              <ToggleScheduleButton
+                                id={rule.id}
+                                active={rule.active}
+                                label={rule.active ? "Nonaktifkan" : "Aktifkan"}
+                              />
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
           )}
 
           {canManage && (
@@ -274,7 +273,7 @@ export default async function JadwalPage() {
                     <TableCell className="tabular-nums">{formatMoment(row.starts_at)}</TableCell>
                     <TableCell className="tabular-nums">{formatMoment(row.ends_at)}</TableCell>
                     <TableCell className="text-muted-foreground hidden text-xs sm:table-cell">
-                      {row.reason ?? "—"}
+                      {row.reason ?? "-"}
                     </TableCell>
                     <TableCell className="pr-6 text-right">
                       {canManage && <DeleteTimeOffButton id={row.id} />}
@@ -338,7 +337,7 @@ export default async function JadwalPage() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground pr-6 text-right text-xs">
-                      {row.decision_note ?? "—"}
+                      {row.decision_note ?? "-"}
                     </TableCell>
                   </TableRow>
                 ))}

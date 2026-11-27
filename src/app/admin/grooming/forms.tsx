@@ -56,7 +56,7 @@ export function GroomingForm({
             id="pet_id"
             name="pet_id"
             required
-            className="mt-1 h-9 w-full rounded-lg border bg-background px-2 text-sm"
+            className="mt-1 h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm md:h-9"
           >
             <option value="">Pilih hewan</option>
             {pets.map((pet) => (
@@ -71,7 +71,7 @@ export function GroomingForm({
           <select
             id="service_id"
             name="service_id"
-            className="mt-1 h-9 w-full rounded-lg border bg-background px-2 text-sm"
+            className="mt-1 h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm md:h-9"
           >
             <option value="">Pilih layanan</option>
             {services.map((service) => (
@@ -87,7 +87,7 @@ export function GroomingForm({
           <select
             id="groomer_id"
             name="groomer_id"
-            className="mt-1 h-9 w-full rounded-lg border bg-background px-2 text-sm"
+            className="mt-1 h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm md:h-9"
           >
             <option value="">Belum ditentukan</option>
             {groomers.map((groomer) => (

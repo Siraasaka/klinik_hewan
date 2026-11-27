@@ -52,7 +52,7 @@ function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
   return (
     <select
       className={cn(
-        "h-8 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none",
+        "h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm outline-none md:h-9",
         "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
         "aria-invalid:border-destructive dark:bg-input/30",
         className,
@@ -271,23 +271,26 @@ export function TransitionForm({
   if (transitions.length === 0) return null;
 
   return (
-    <form action={action} className="flex flex-wrap items-center justify-end gap-1.5">
+    <form action={action} className="flex w-full flex-wrap items-center gap-2 xl:justify-end">
       <input type="hidden" name="visit_id" value={visitId} />
-      {transitions.map((to) => (
+      {[...transitions]
+        .sort((a, b) => Number(a === "cancelled") - Number(b === "cancelled"))
+        .map((to, index) => (
         <Button
           key={to}
           type="submit"
           name="to"
           value={to}
           size="sm"
-          variant={to === "cancelled" ? "ghost" : to === "in_exam" && priority ? "default" : "outline"}
+          variant={to === "cancelled" ? "ghost" : index === 0 ? "default" : "outline"}
+          className={to === "cancelled" ? "text-muted-foreground hover:text-destructive" : undefined}
           disabled={pending}
         >
           {to === "triaged" ? "Panggil" : to === "in_exam" && priority ? "Periksa darurat" : TRANSITION_LABEL[to]}
         </Button>
       ))}
       {state.message && !state.ok && (
-        <p role="alert" className="text-destructive w-full text-right text-xs">
+        <p role="alert" className="text-destructive w-full text-xs xl:text-right">
           {state.message}
         </p>
       )}
