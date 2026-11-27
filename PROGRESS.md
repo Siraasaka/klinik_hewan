@@ -221,8 +221,8 @@ klien → `/portal` (termasuk `?next=/admin`), staf → `/admin`.
   definer. Hanya metadata `account_type='client'` dengan nomor `^628…` yang
   diproses; `owners` dibuat dengan `on conflict (phone) do nothing`, lalu
   `owner_users` ditautkan hanya bila pemilik belum tertaut dan email lama kosong
-  atau sama. Tanpa tabel baru → tidak perlu RLS/GRANT tambahan. Verifikasi OTP
-  nomor WA tetap pekerjaan M3.
+  atau sama. Tanpa tabel baru → tidak perlu RLS/GRANT tambahan. Login klien tetap
+  memakai email + password; WhatsApp hanya untuk notifikasi.
 - Migrasi `0015_client_signup_audit.sql` memperluas trigger yang sama: setiap
   signup klien valid menulis `audit_logs` (`client.signup`,
   `actor_role='client'`), termasuk percobaan yang tidak menautkan pemilik
@@ -478,15 +478,85 @@ QRIS dinamis/webhook (M3), laporan pendapatan (M4).
 - [x] Kartu vaksin (format A4 print-to-PDF melalui browser)
 - [x] Rawat inap & penitipan + catatan harian — `/admin/rawat-inap` memakai `boarding_stays` + `boarding_logs` (schema live `0006_ops.sql`, disinkronkan `0024_rawat_inap_live_hardening.sql`, dikunci `0026_rawat_inap_hardening.sql`): catat hunian, catatan harian per jenis (makan/obat/tanda vital), dan pulangkan. Unique kandang aktif, riwayat tanpa DELETE/TRUNCATE, log append-only, dan resepsionis tidak bisa menulis catatan klinis. Domain `src/lib/domain/boarding.ts` + 8 test; E2E jalur tulis (buat hunian → catatan → pulang) di `tests/e2e/rawat-inap.spec.ts`.
 - [x] Hardening Supabase advisor (27 Nov 2026): `0025_security_advisor_hardening.sql` diterapkan live; `webhook_events` kini service-role-only dan fungsi app yang dilaporkan memiliki `search_path` eksplisit. E2E Chromium `/admin/rawat-inap` lulus (login dokter, heading/form/riwayat tampil). Advisor tersisa: 4 view publik security-definer (dipertahankan karena kontrak booking anonim), 5 RPC security-definer executable authenticated (perlu audit per-role sebelum revoke), pg_trgm di public, dan leaked-password protection (pengaturan dashboard).
-- [ ] Grooming
-- [ ] Worker open-wa live + consumer `notification_outbox`
-- [ ] Otomasi H-1/H+1/H+3/booster/stok/piutang
+- [x] Grooming — `/admin/grooming` memakai `grooming_bookings`: jadwal hewan/layanan,
+  tarif layanan aktif, status `booked → in_progress → done` atau batal/tidak datang,
+  audit `grooming.create` dan `grooming.status`, serta guard server sesuai RLS.
+  Domain `src/lib/domain/grooming.ts` + 8 test dan E2E jalur tulis di
+  `tests/e2e/grooming.spec.ts` lulus. Migrasi live `0027_grooming_staff_directory`.
+- [x] Worker open-wa live + consumer `notification_outbox`
+  - Migrasi `0028_operasional_billing_worker.sql` memindahkan implementation RPC
+    privileged ke schema `app`; endpoint `public` menjadi `SECURITY INVOKER`.
+    Claim/complete/fail outbox hanya executable `service_role`; helper transaksi
+    internal di schema `app` tetap diberi execute minimal untuk dipanggil wrapper
+    invoker, tetapi tidak diekspos sebagai RPC public.
+  - `scripts/notification-worker.mjs` mengklaim batch, memanggil adapter worker
+    OpenWA, mencatat log, retry backoff, dan dead-letter. Tidak ada pengiriman
+    WhatsApp inline dari Server Action.
+- [x] Otomasi H-1/H+1/H+3/booster/stok/piutang
+  - `public.enqueue_daily_notifications(date)` idempotent via `idempotency_key`;
+    `scripts/automation-daily.mjs` menjadi entrypoint cron/service-role.
+  - H-1 janji, follow-up H+1/H+3, booster H-1, stok minimum, dan piutang lama
+    semuanya masuk `notification_outbox`.
+- [x] Boarding → Kasir
+  - Rawat inap/penitipan dapat ditautkan ke `visit_id`; invoice menghitung tarif
+    harian sebagai jumlah hari (minimum 1) dan menyimpan item `boarding_stay`.
+  - Migrasi live `0028_operasional_billing_worker`, ACL cleanup `0029_rpc_acl_cleanup`,
+    dan koreksi tanggal otomasi WIB `0030_automation_wib_dates` terpasang.
+
+Verifikasi 27 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run typecheck` | hijau |
+| `npm run lint` | hijau |
+| `npm run test` | hijau, 278 test / 18 file |
+| `npm run validate:sql` | hijau, 31/31 file valid |
+| Migrasi live 0028 | berhasil diterapkan |
+| Migrasi live 0030 | berhasil diterapkan; otomasi memakai tanggal Asia/Jakarta |
+| RPC ACL | endpoint aplikasi `SECURITY INVOKER`; worker/otomasi hanya service-role |
+| Enqueue harian rollback | berhasil, tidak meninggalkan data uji |
+| Advisor security | 5 view public security-definer, pg_trgm public, leaked-password protection tersisa; advisor RPC authenticated sudah hilang |
 
 ## M3 — Portal Klien & Pembayaran
 
-- [ ] Login OTP WhatsApp
-- [ ] Beranda hewan, booking publik, riwayat, kartu vaksin
-- [ ] Tagihan, QRIS, DP/cicilan, rekonsiliasi
+- [x] Login email + password (WhatsApp hanya notifikasi; OTP WhatsApp tidak dipakai)
+- [x] Beranda hewan, riwayat kunjungan, dan kartu vaksin read-only
+- [x] Tagihan read-only: `/portal/tagihan` membaca `v_invoice_summary` (RLS per pemilik)
+- [x] Audit + E2E portal klien (27 Nov 2026)
+  - `tests/e2e/portal.spec.ts`: login `klien@klinik.test` → beranda, riwayat,
+    kartu vaksin, tagihan; hewan milik pemilik lain ditolak lewat URL langsung
+    (RLS → 404); klien yang membuka `/admin` dipulangkan ke `/portal`.
+  - Bug ditemukan & diperbaiki: `getVaccinationCard` memilih `owners(name)`
+    padahal kolomnya `full_name` → kartu vaksin 500 untuk klien maupun staf.
+    Perbaikan yang sama menutup `/admin/vaksinasi/[petId]/kartu`.
+  - Beranda memilih kunjungan berikutnya terdekat (bukan yang terjadwal paling
+    akhir); label "Vaksin berikutnya" tidak lagi menyiratkan jatuh tempo.
+  - Tagihan memakai label status Indonesia + `formatRupiah`.
+- [x] QRIS statis di portal + verifikasi kasir (27 Nov 2026): detail
+  `/portal/tagihan/[invoiceId]` menampilkan item, total/terbayar/sisa, QRIS statis
+  opsional, nominal persis, dan instruksi verifikasi kasir. Tanpa QRIS terkonfigurasi
+  portal mengarahkan bayar di kasir. Status hanya berubah lewat `record_invoice_payment`.
+  Gateway dinamis/webhook ditunda.
+- [ ] DP/cicilan dan rekonsiliasi otomatis (setelah QRIS statis terbukti)
+
+Verifikasi 27 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau, 278 test / 18 file, 31/31 file SQL valid |
+| `npm run test:e2e` | 6/6 lulus (farmasi, grooming, portal, rawat inap, vaksinasi, booking → struk) |
+| Portal klien | beranda, riwayat, kartu vaksin (kosong), tagihan terbuka tampil |
+| IDOR kartu vaksin | hewan pemilik lain → 404, bukan data |
+| Guard peran | klien membuka `/admin` → `/portal` |
+| Migrasi | tidak ada migrasi baru di slice ini |
+
+Verifikasi slice QRIS:
+
+| Cek | Hasil |
+|---|---|
+| `npm run typecheck` | hijau |
+| `npm run test -- --run` | hijau, 278 test / 18 file |
+| QRIS tanpa `QRIS_IMAGE_URL` | fallback bayar di kasir, tidak 500 |
 
 ## M4 — Insight, Hardening, Go-Live
 

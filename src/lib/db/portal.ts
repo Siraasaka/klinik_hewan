@@ -1,0 +1,93 @@
+import { getSupabaseServerClient } from "@/lib/supabase/server";
+
+export type PortalVisit = {
+  id: string;
+  pet_id: string;
+  pet_name: string;
+  status: string;
+  scheduled_at: string | null;
+  created_at: string;
+  chief_complaint: string | null;
+  service_name: string | null;
+  doctor_name: string | null;
+};
+
+export type PortalInvoice = {
+  id: string;
+  number: string;
+  status: string;
+  total: number;
+  paid_amount: number;
+  pet_name: string | null;
+  created_at: string;
+};
+
+export type PortalInvoiceItem = {
+  id: string;
+  description: string;
+  unit_price: number;
+  quantity: number;
+  line_total: number;
+};
+
+export async function listPortalVisits(): Promise<PortalVisit[]> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("visits")
+    .select("id, pet_id, status, scheduled_at, created_at, chief_complaint, pets(name), services(name), staff:doctor_id(full_name)")
+    .order("scheduled_at", { ascending: false, nullsFirst: false })
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw new Error(`Gagal memuat riwayat kunjungan: ${error.message}`);
+
+  return (data ?? []).map((row) => {
+    const pet = Array.isArray(row.pets) ? row.pets[0] : row.pets;
+    const service = Array.isArray(row.services) ? row.services[0] : row.services;
+    const doctor = Array.isArray(row.staff) ? row.staff[0] : row.staff;
+    return {
+      id: row.id as string,
+      pet_id: row.pet_id as string,
+      pet_name: pet?.name ?? "Hewan",
+      status: row.status as string,
+      scheduled_at: row.scheduled_at as string | null,
+      created_at: row.created_at as string,
+      chief_complaint: row.chief_complaint as string | null,
+      service_name: service?.name ?? null,
+      doctor_name: doctor?.full_name ?? null,
+    };
+  });
+}
+
+export async function listPortalInvoices(): Promise<PortalInvoice[]> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("v_invoice_summary")
+    .select("id, number, status, total, paid_amount, pet_name, created_at")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw new Error(`Gagal memuat tagihan: ${error.message}`);
+  return (data ?? []) as PortalInvoice[];
+}
+
+export async function getPortalInvoice(id: string): Promise<PortalInvoice | null> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("v_invoice_summary")
+    .select("id, number, status, total, paid_amount, pet_name, created_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw new Error(`Gagal memuat detail tagihan: ${error.message}`);
+  return (data as PortalInvoice | null) ?? null;
+}
+
+export async function listPortalInvoiceItems(id: string): Promise<PortalInvoiceItem[]> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("invoice_items")
+    .select("id, description, unit_price, quantity, line_total")
+    .eq("invoice_id", id)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: true });
+  if (error) throw new Error(`Gagal memuat item tagihan: ${error.message}`);
+  return (data ?? []) as PortalInvoiceItem[];
+}

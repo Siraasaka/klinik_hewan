@@ -13,6 +13,7 @@ export type BoardingStay = {
   pet_name: string;
   kennel_id: string | null;
   kennel_code: string | null;
+  visit_id: string | null;
   kind: "inap" | "penitipan";
   admitted_at: string;
   discharged_at: string | null;
@@ -50,7 +51,7 @@ export async function listBoardingStays(limit = 50): Promise<BoardingStay[]> {
   const { data, error } = await (await getSupabaseServerClient())
     .from("boarding_stays")
     .select(
-      "id, pet_id, kennel_id, kind, admitted_at, discharged_at, daily_rate, status, notes, pets(name), kennels(code)",
+      "id, pet_id, kennel_id, kind, visit_id, admitted_at, discharged_at, daily_rate, status, notes, pets(name), kennels(code)",
     )
     .order("admitted_at", { ascending: false })
     .limit(limit);
@@ -64,6 +65,7 @@ export async function listBoardingStays(limit = 50): Promise<BoardingStay[]> {
       pet_name: pet?.name ?? "-",
       kennel_id: (row.kennel_id as string | null) ?? null,
       kennel_code: kennel?.code ?? null,
+      visit_id: (row.visit_id as string | null) ?? null,
       kind: row.kind as BoardingStay["kind"],
       admitted_at: row.admitted_at as string,
       discharged_at: (row.discharged_at as string | null) ?? null,
@@ -106,10 +108,23 @@ export async function insertBoarding(input: BoardingStayInput, createdBy: string
   if (kennelError) throw kennelError;
   if (!kennel || !kennel.active) throw new BoardingError("Kandang tidak aktif atau tidak ditemukan.");
 
+  if (input.visit_id) {
+    const { data: visit, error: visitError } = await supabase
+      .from("visits")
+      .select("id, pet_id")
+      .eq("id", input.visit_id)
+      .maybeSingle();
+    if (visitError) throw visitError;
+    if (!visit || visit.pet_id !== input.pet_id) {
+      throw new BoardingError("Kunjungan tidak cocok dengan hewan yang dipilih.");
+    }
+  }
+
   const { data, error } = await supabase
     .from("boarding_stays")
     .insert({
       pet_id: input.pet_id,
+      visit_id: input.visit_id || null,
       kennel_id: input.kennel_id,
       kind: input.kind,
       admitted_at: input.admitted_on,
@@ -117,10 +132,10 @@ export async function insertBoarding(input: BoardingStayInput, createdBy: string
       notes: input.notes || null,
       created_by: createdBy,
     })
-    .select("id, pet_id, kennel_id, status, admitted_at")
+   .select("id, pet_id, kennel_id, visit_id, status, admitted_at")
     .single();
   if (error) throw error;
-  return data as { id: string; pet_id: string; kennel_id: string | null; status: string; admitted_at: string };
+   return data as { id: string; pet_id: string; kennel_id: string | null; visit_id: string | null; status: string; admitted_at: string };
 }
 
 export async function insertBoardingNote(input: BoardingNoteInput, recordedBy: string) {

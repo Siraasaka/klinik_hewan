@@ -1,30 +1,34 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  CalendarClock,
-  Cat,
-  Dog,
-  Receipt,
-  Syringe,
-} from "lucide-react";
+import { ArrowRight, CalendarClock, Cat, Dog, Receipt, Syringe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { getSession } from "@/lib/auth/session";
+import { getOwnerWithPets } from "@/lib/db/patients";
+import { listPortalInvoices, listPortalVisits } from "@/lib/db/portal";
+import { listVaccinations } from "@/lib/db/vaccinations";
 import { formatRupiah } from "@/lib/domain/money";
-
-const PETS = [
-  { name: "Milo", species: "Kucing", detail: "4,2 kg · Oren", icon: Cat },
-  { name: "Luna", species: "Kucing", detail: "3,6 kg · Putih", icon: Cat },
-  { name: "Rocky", species: "Anjing", detail: "28,5 kg · Golden", icon: Dog },
-];
+import { redirect } from "next/navigation";
 
 export const instant = false;
 
-export default function PortalHomePage() {
+const dateFormat = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" });
+const dateTimeFormat = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
+
+export default async function PortalHomePage() {
+  const session = await getSession();
+  if (!session?.ownerId) redirect("/masuk");
+  const [owner, visits, invoices] = await Promise.all([getOwnerWithPets(session.ownerId), listPortalVisits(), listPortalInvoices()]);
+  if (!owner) redirect("/masuk");
+  const nextVisit = visits
+    .filter((visit) => ["booked", "confirmed"].includes(visit.status) && visit.scheduled_at)
+    .sort((a, b) => (a.scheduled_at ?? "").localeCompare(b.scheduled_at ?? ""))[0];
+  const openInvoice = invoices.find((invoice) => invoice.status !== "paid" && invoice.status !== "void");
+  const dueVaccines = (await Promise.all(owner.pets.map((pet) => listVaccinations(pet.id)))).flat().filter((item) => item.next_due_on).sort((a, b) => (a.next_due_on ?? "").localeCompare(b.next_due_on ?? ""));
   return (
     <div className="space-y-5">
       <section>
         <p className="text-muted-foreground text-sm">Halo,</p>
-        <h1 className="font-heading text-xl font-semibold">Budi Santoso</h1>
+        <h1 className="font-heading text-xl font-semibold">{owner.owner.full_name}</h1>
       </section>
 
       <Card className="bg-primary text-primary-foreground border-transparent">
@@ -34,8 +38,8 @@ export default function PortalHomePage() {
             Kunjungan berikutnya
           </div>
           <div>
-            <p className="font-heading text-lg font-semibold">Milo · Periksa umum</p>
-            <p className="text-sm opacity-90">Sabtu, 21 Nov · 10.00 · drh. Sari</p>
+            <p className="font-heading text-lg font-semibold">{nextVisit ? `${nextVisit.pet_name} · ${nextVisit.service_name ?? "Kunjungan"}` : "Belum ada kunjungan berikutnya"}</p>
+            <p className="text-sm opacity-90">{nextVisit?.scheduled_at ? dateTimeFormat.format(new Date(nextVisit.scheduled_at)) : "Jadwalkan kunjungan saat hewan membutuhkan perawatan."}</p>
           </div>
           <Button variant="secondary" size="sm" className="text-foreground" asChild>
             <Link href="/portal/booking">
@@ -54,8 +58,8 @@ export default function PortalHomePage() {
           </Link>
         </div>
         <div className="grid gap-2">
-          {PETS.map((pet) => {
-            const Icon = pet.icon;
+          {owner.pets.map((pet) => {
+            const Icon = pet.species.toLowerCase() === "anjing" ? Dog : Cat;
             return (
               <div
                 key={pet.name}
@@ -67,7 +71,7 @@ export default function PortalHomePage() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{pet.name}</p>
                   <p className="text-muted-foreground text-xs">
-                    {pet.species} · {pet.detail}
+                    {pet.species}{pet.breed ? ` · ${pet.breed}` : ""}{pet.weight_kg ? ` · ${pet.weight_kg} kg` : ""}
                   </p>
                 </div>
                 <ArrowRight className="text-muted-foreground size-4" />
@@ -82,12 +86,12 @@ export default function PortalHomePage() {
           <CardHeader className="pb-2">
             <CardTitle className="flex items-center gap-2 text-sm">
               <Syringe className="text-warning size-4" />
-              Vaksin jatuh tempo
+              Vaksin berikutnya
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-sm font-medium">Milo · F4</p>
-            <p className="text-muted-foreground text-xs">Jadwal: 2 Des 2026</p>
+            <p className="text-sm font-medium">{dueVaccines[0] ? `${owner.pets.find((pet) => pet.id === dueVaccines[0].pet_id)?.name ?? "Hewan"} · ${dueVaccines[0].program_name}` : "Tidak ada jadwal vaksin"}</p>
+            {dueVaccines[0]?.next_due_on && <p className="text-muted-foreground text-xs">Jadwal: {dateFormat.format(new Date(`${dueVaccines[0].next_due_on}T12:00:00+07:00`))}</p>}
           </CardContent>
         </Card>
 
@@ -99,8 +103,8 @@ export default function PortalHomePage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="tabular text-sm font-medium">{formatRupiah(215000)}</p>
-            <p className="text-muted-foreground text-xs">INV-2026-0042</p>
+            <p className="tabular text-sm font-medium">{openInvoice ? formatRupiah(openInvoice.total - openInvoice.paid_amount) : "Tidak ada tagihan terbuka"}</p>
+            {openInvoice && <p className="text-muted-foreground text-xs">{openInvoice.number}</p>}
           </CardContent>
         </Card>
       </section>
@@ -114,9 +118,6 @@ export default function PortalHomePage() {
         </Button>
       </div>
 
-      <p className="text-muted-foreground pt-2 text-center text-[11px]">
-        Data contoh · belum tersambung ke database
-      </p>
     </div>
   );
 }

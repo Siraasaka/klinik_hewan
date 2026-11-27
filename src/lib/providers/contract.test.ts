@@ -136,6 +136,7 @@ describe.each<[string, () => PaymentProvider]>([
     expect(charge.amount).toBe(215000);
     expect(charge.providerRef).toContain("inv-1");
     expect(charge.instructions).toBeTruthy();
+    if (provider.id === "qris-static") expect(charge.qrImageUrl).toBe("https://cdn.test/qris.png");
   });
 
   it("menghasilkan providerRef berbeda untuk invoice berbeda", async () => {
@@ -164,7 +165,10 @@ describe("provider tanpa webhook", () => {
     await expect(manual.getCharge("x")).rejects.toBeInstanceOf(UnsupportedOperationError);
   });
 
-  it("QRIS statis menolak dibuat tanpa gambar", () => {
-    expect(() => new StaticQrisPaymentProvider("")).toThrow(/QRIS_IMAGE_URL/);
+  it("QRIS statis tetap bisa dipakai tanpa gambar untuk fallback kasir", async () => {
+    const charge = await new StaticQrisPaymentProvider("").createCharge({
+      invoiceId: "inv-1", amount: 1000, method: "qris", idempotencyKey: "idem",
+    });
+    expect(charge.qrImageUrl).toBeUndefined();
   });
 });

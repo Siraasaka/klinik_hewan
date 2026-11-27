@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { requireStaff } from "@/lib/auth/session";
 import { listBoardingLogs, listBoardingStays, listKennels } from "@/lib/db/boarding";
 import { listOwnerPetOptions } from "@/lib/db/patients";
+import { listQueueRows } from "@/lib/db/queue";
 import { formatRupiah } from "@/lib/domain/money";
 import { todayWib } from "@/lib/domain/scheduling";
 import { BoardingForms, DischargeButton } from "./forms";
@@ -42,10 +43,11 @@ export default async function BoardingPage() {
   await connection();
   await requireStaff();
   const today = todayWib();
-  const [pets, stays, kennels] = await Promise.all([
+  const [pets, stays, kennels, visits] = await Promise.all([
     listOwnerPetOptions(),
     listBoardingStays(),
     listKennels(),
+    listQueueRows(today),
   ]);
   const logs = await listBoardingLogs(stays.map((stay) => stay.id));
   const activeStays = stays.filter((stay) => stay.status === "active");
@@ -61,7 +63,7 @@ export default async function BoardingPage() {
         </p>
       </div>
 
-      <BoardingForms pets={pets} stays={stays} kennels={kennels} today={today} />
+      <BoardingForms pets={pets} stays={stays} kennels={kennels} visits={visits} today={today} />
 
       <Card>
         <CardHeader>

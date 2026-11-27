@@ -17,6 +17,7 @@ export async function createStay(_prev: FormState, formData: FormData): Promise<
 
   const parsed = boardingStaySchema.safeParse({
     pet_id: text(formData, "pet_id"),
+    visit_id: text(formData, "visit_id"),
     kennel_id: text(formData, "kennel_id"),
     kind: text(formData, "kind"),
     admitted_on: text(formData, "admitted_on"),

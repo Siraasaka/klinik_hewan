@@ -1,0 +1,119 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { fail, fieldErrors, guardStaff, text, type FormState } from "@/lib/action";
+import { writeAudit } from "@/lib/auth/audit";
+import {
+  getGroomingStatus,
+  insertGroomingBooking,
+  transitionGroomingBooking,
+} from "@/lib/db/grooming";
+import {
+  GroomingError,
+  assertGroomingTransition,
+  groomingBookingSchema,
+  groomingStatusSchema,
+} from "@/lib/domain/grooming";
+
+const path = "/admin/grooming";
+
+/** Sama dengan policy `grooming_write` di 0008 (dokter hanya membaca). */
+const writeRoles = ["owner", "admin", "receptionist", "paramedic"] as const;
+
+export async function createGroomingBookingAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff([...writeRoles], path);
+  if ("error" in g) return g.error;
+
+  const parsed = groomingBookingSchema.safeParse({
+    pet_id: text(formData, "pet_id"),
+    service_id: text(formData, "service_id"),
+    groomer_id: text(formData, "groomer_id"),
+    scheduled_at: text(formData, "scheduled_at"),
+    price: text(formData, "price"),
+    notes: text(formData, "notes"),
+  });
+  if (!parsed.success) {
+    return fail(path, {
+      ok: false,
+      message: "Periksa data jadwal grooming.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  try {
+    const result = await insertGroomingBooking(parsed.data, g.staff.id);
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "grooming.create",
+      entityType: "grooming_bookings",
+      entityId: result.id,
+      after: result,
+    });
+  } catch (error) {
+    console.error("[grooming.create]", error);
+    if (error instanceof GroomingError) return fail(path, { ok: false, message: error.message });
+    return fail(path, { ok: false, message: "Gagal menyimpan jadwal grooming. Coba lagi." });
+  }
+
+  revalidatePath(path);
+  return { ok: true, message: "Jadwal grooming tersimpan." };
+}
+
+export async function updateGroomingStatusAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff([...writeRoles], path);
+  if ("error" in g) return g.error;
+
+  const parsed = groomingStatusSchema.safeParse({
+    booking_id: text(formData, "booking_id"),
+    status: text(formData, "status"),
+  });
+  if (!parsed.success) {
+    return fail(path, {
+      ok: false,
+      message: "Periksa status grooming.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  try {
+    const current = await getGroomingStatus(parsed.data.booking_id);
+    if (!current) return fail(path, { ok: false, message: "Jadwal grooming tidak ditemukan." });
+    assertGroomingTransition(current, parsed.data.status);
+
+    const result = await transitionGroomingBooking(
+      parsed.data.booking_id,
+      current,
+      parsed.data.status,
+    );
+    if (!result) {
+      return fail(path, {
+        ok: false,
+        message: "Status jadwal sudah berubah. Muat ulang halaman lalu coba lagi.",
+      });
+    }
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "grooming.status",
+      entityType: "grooming_bookings",
+      entityId: result.id,
+      before: { status: current },
+      after: result,
+    });
+  } catch (error) {
+    console.error("[grooming.status]", error);
+    if (error instanceof GroomingError) return fail(path, { ok: false, message: error.message });
+    return fail(path, { ok: false, message: "Gagal mengubah status grooming. Coba lagi." });
+  }
+
+  revalidatePath(path);
+  return { ok: true, message: "Status grooming diperbarui." };
+}

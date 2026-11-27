@@ -259,9 +259,10 @@ export default async function InvoiceDetailPage({
             <Wallet className="size-4" />
             Pembayaran ({payments.length})
           </CardTitle>
-          <CardDescription>
-            Status invoice hanya berubah lewat pembayaran yang tercatat.
-          </CardDescription>
+           <CardDescription>
+             Status invoice hanya berubah lewat pembayaran yang tercatat.
+            </CardDescription>
+            <p className="text-muted-foreground text-xs">Untuk QRIS statis, cocokkan nominal + waktu + nama pengirim dengan mutasi rekening sebelum mencatat pembayaran.</p>
         </CardHeader>
         <CardContent className="space-y-4">
           {payments.length === 0 ? (

@@ -9,6 +9,7 @@ import {
 
 const stay = {
   pet_id: "11111111-1111-4111-8111-111111111111",
+  visit_id: "33333333-3333-4333-8333-333333333333",
   kennel_id: "22222222-2222-4222-8222-222222222222",
   kind: "inap",
   admitted_on: "2026-11-26",
@@ -20,6 +21,7 @@ describe("boarding stay schema", () => {
     const parsed = boardingStaySchema.parse({ ...stay, notes: "  perlu infus  " });
     expect(parsed).toMatchObject({
       pet_id: stay.pet_id,
+      visit_id: stay.visit_id,
       kennel_id: stay.kennel_id,
       kind: "inap",
       admitted_on: "2026-11-26T00:00:00+07:00",

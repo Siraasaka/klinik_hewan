@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/action";
 import type { BoardingStay, Kennel } from "@/lib/db/boarding";
 import type { OwnerPetOption } from "@/lib/db/patients";
+import type { QueueRow } from "@/lib/domain/queue";
 import { boardingLogKinds } from "@/lib/domain/boarding";
 import { createDailyNote, createStay, dischargeStayAction } from "./actions";
 
@@ -31,11 +32,13 @@ export function BoardingForms({
   pets,
   stays,
   kennels,
+  visits,
   today,
 }: {
   pets: OwnerPetOption[];
   stays: BoardingStay[];
   kennels: Kennel[];
+  visits: QueueRow[];
   today: string;
 }) {
   const [stayState, stayAction, stayPending] = useActionState(createStay, { ok: false } satisfies FormState);
@@ -67,6 +70,22 @@ export function BoardingForms({
           </select>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <Label htmlFor="visit_id">Kunjungan (opsional)</Label>
+            <select
+              id="visit_id"
+              name="visit_id"
+              className="mt-1 h-9 w-full rounded-lg border bg-background px-2 text-sm"
+            >
+              <option value="">Tanpa kunjungan</option>
+              {visits.map((visit) => (
+                <option key={visit.id} value={visit.id}>
+                  Antrean {String(visit.queue_number).padStart(2, "0")} · {visit.pet_name} · {visit.owner_name}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-muted-foreground">Jika dipilih, tarif hunian masuk otomatis ke invoice kunjungan.</p>
+          </div>
           <div>
             <Label htmlFor="kennel_id">Kandang</Label>
             <select
