@@ -3,7 +3,19 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { PawPrint } from "lucide-react";
+import { Fredoka } from "next/font/google";
+import { ArrowLeft, Cat, Dog, Heart, PawPrint, Rabbit, Syringe, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const cute = Fredoka({ subsets: ["latin"], weight: ["500", "600", "700"] });
+
+const STICKERS: Array<{ icon: LucideIcon; className: string }> = [
+  { icon: Cat, className: "top-[14%] left-[14%] -rotate-6 text-primary" },
+  { icon: Dog, className: "top-[24%] right-[16%] rotate-6 text-[oklch(0.55_0.12_55)]" },
+  { icon: Rabbit, className: "top-[46%] left-[30%] rotate-3 text-[oklch(0.5_0.13_300)]" },
+  { icon: Syringe, className: "top-[52%] right-[24%] -rotate-3 text-[oklch(0.5_0.12_240)]" },
+  { icon: Heart, className: "top-[34%] left-[56%] -rotate-12 text-[oklch(0.6_0.17_15)]" },
+];
 import { getSession, landingPath } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { LoginForm } from "./login-form";
@@ -38,19 +50,25 @@ export default async function LoginPage({
   const configured = isSupabaseConfigured();
 
   return (
-    <main className="grid min-h-dvh lg:grid-cols-2">
+    <main className="grid min-h-dvh md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex flex-col justify-center px-6 py-12 sm:px-12">
         <div className="mx-auto w-full max-w-sm">
-          <Link href="/" className="mb-10 inline-flex items-center gap-2">
-            <span className="bg-primary text-primary-foreground grid size-9 place-items-center rounded-lg">
-              <PawPrint className="size-5" />
-            </span>
-            <span className="font-heading text-lg font-semibold">Klinik Hewan</span>
-          </Link>
+          <div className="mb-10 flex items-center justify-between">
+            <Link href="/" className="inline-flex items-center gap-2">
+              <span className="bg-primary text-primary-foreground grid size-9 place-items-center rounded-xl">
+                <PawPrint className="size-5" />
+              </span>
+              <span className={cn(cute.className, "text-xl font-semibold")}>Klinik Hewan</span>
+            </Link>
+            <Link href="/" className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm">
+              <ArrowLeft className="size-4" />
+              Beranda
+            </Link>
+          </div>
 
-          <h1 className="text-2xl font-semibold">Masuk ke dashboard</h1>
-          <p className="text-muted-foreground mt-1 mb-8 text-sm">
-            Gunakan akun staf klinik. Portal klien memakai akun terpisah.
+          <h1 className={cn(cute.className, "text-4xl font-semibold")}>Halo, selamat datang</h1>
+          <p className="text-muted-foreground mt-2 mb-8">
+            Masuk untuk staf klinik dan pemilik hewan.
           </p>
 
           <Suspense fallback={<div className="h-64" />}>
@@ -76,18 +94,24 @@ export default async function LoginPage({
         </div>
       </div>
 
-      <aside className="bg-primary relative hidden overflow-hidden lg:block">
-        <div className="absolute inset-0 opacity-[0.07] [background-image:radial-gradient(circle_at_1px_1px,white_1px,transparent_0)] [background-size:24px_24px]" />
-        <div className="relative flex h-full flex-col justify-end p-12 text-primary-foreground">
-          <blockquote className="max-w-md">
-            <p className="font-heading text-3xl leading-snug font-medium text-balance">
-              “Satu tempat untuk antrean, rekam medis, resep, dan tagihan — tanpa
-              kertas berpindah meja.”
-            </p>
-            <footer className="mt-6 text-sm opacity-80">
-              Rencana operasional Klinik Hewan
-            </footer>
-          </blockquote>
+      <aside className="bg-pastel-mint relative m-3 hidden overflow-hidden rounded-[2.5rem] md:block">
+        <PawPrint aria-hidden className="text-primary absolute -right-10 -bottom-10 size-56 rotate-12 opacity-10" />
+        {STICKERS.map(({ icon: Icon, className }, index) => (
+          <span
+            key={index}
+            aria-hidden
+            className={cn(
+              "bg-card absolute grid size-16 place-items-center rounded-2xl shadow-[0_10px_28px_-10px_oklch(0.4_0.05_180/0.4)]",
+              className,
+            )}
+          >
+            <Icon className="size-8" />
+          </span>
+        ))}
+        <div className="absolute inset-x-0 bottom-0 p-10 lg:p-12">
+          <p className={cn(cute.className, "max-w-sm text-3xl leading-tight font-semibold text-balance")}>
+            Riwayat periksa, kartu vaksin, dan tagihan hewanmu di satu tempat.
+          </p>
         </div>
       </aside>
     </main>

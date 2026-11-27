@@ -100,7 +100,7 @@ export default async function AdminSectionPage({
             Beranda
           </Link>
         </Button>
-        <h2 className="font-heading text-2xl font-semibold">{spec.title}</h2>
+        <h1 className="font-heading text-2xl font-semibold">{spec.title}</h1>
         <p className="text-muted-foreground mt-1">{spec.description}</p>
       </div>
 

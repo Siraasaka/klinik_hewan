@@ -1,7 +1,18 @@
 import { connection } from "next/server";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MoreItems, PageHeader } from "@/components/page-header";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { requireStaff } from "@/lib/auth/session";
-import { listBoardingLogs, listBoardingStays, listKennels } from "@/lib/db/boarding";
+import {
+  listBoardingLogs,
+  listBoardingStays,
+  listKennels,
+} from "@/lib/db/boarding";
 import { listOwnerPetOptions } from "@/lib/db/patients";
 import { listQueueRows } from "@/lib/db/queue";
 import { formatRupiah } from "@/lib/domain/money";
@@ -25,10 +36,11 @@ const logKindLabel: Record<string, string> = {
 };
 
 function formatDate(value: string | null) {
-  if (!value) return "—";
-  return new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "Asia/Jakarta" }).format(
-    new Date(value),
-  );
+  if (!value) return "-";
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(value));
 }
 
 function formatDateTime(value: string) {
@@ -55,28 +67,31 @@ export default async function BoardingPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
-      <div>
-        <p className="text-sm text-muted-foreground">Operasional klinik</p>
-        <h1 className="font-heading text-2xl font-semibold">Rawat inap &amp; penitipan</h1>
-        <p className="text-sm text-muted-foreground">
-          Kelola hunian kandang, catatan harian, dan kepulangan hewan.
-        </p>
-      </div>
-
-      <BoardingForms pets={pets} stays={stays} kennels={kennels} visits={visits} today={today} />
+      <PageHeader
+        title="Rawat inap & penitipan"
+        description="Hewan yang sedang dirawat atau dititipkan."
+        actionLabel="Tambah hunian"
+        actionHref="#tambah"
+      />
 
       <Card>
         <CardHeader>
           <CardTitle>Hunian aktif</CardTitle>
-          <CardDescription>{activeStays.length} hewan sedang dirawat atau dititipkan.</CardDescription>
+          <CardDescription>
+            {activeStays.length} hewan sedang dirawat atau dititipkan.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {activeStays.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Belum ada hunian aktif.</p>
+            <p className="text-sm text-muted-foreground">
+              Belum ada hunian aktif.
+            </p>
           ) : (
             <ul className="space-y-4 text-sm">
               {activeStays.map((stay) => {
-                const stayLogs = logs.filter((log) => log.stay_id === stay.id).slice(0, 3);
+                const stayLogs = logs
+                  .filter((log) => log.stay_id === stay.id)
+                  .slice(0, 3);
                 return (
                   <li
                     key={stay.id}
@@ -87,14 +102,17 @@ export default async function BoardingPage() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <p className="font-medium">
-                          {stay.pet_name} · kandang {stay.kennel_code ?? "—"}
+                          {stay.pet_name} · kandang {stay.kennel_code ?? "-"}
                         </p>
                         <p className="text-muted-foreground">
-                          {stay.kind === "inap" ? "Rawat inap" : "Penitipan"} sejak{" "}
-                          {formatDate(stay.admitted_at)}
-                          {stay.daily_rate > 0 && ` · ${formatRupiah(stay.daily_rate)}/hari`}
+                          {stay.kind === "inap" ? "Rawat inap" : "Penitipan"}{" "}
+                          sejak {formatDate(stay.admitted_at)}
+                          {stay.daily_rate > 0 &&
+                            ` · ${formatRupiah(stay.daily_rate)}/hari`}
                         </p>
-                        {stay.notes && <p className="text-muted-foreground">{stay.notes}</p>}
+                        {stay.notes && (
+                          <p className="text-muted-foreground">{stay.notes}</p>
+                        )}
                       </div>
                       <DischargeButton stayId={stay.id} today={today} />
                     </div>
@@ -106,7 +124,9 @@ export default async function BoardingPage() {
                               {logKindLabel[log.kind] ?? log.kind}
                             </span>{" "}
                             · {log.body} · {formatDateTime(log.recorded_at)}
-                            {log.recorded_by_name ? ` · ${log.recorded_by_name}` : ""}
+                            {log.recorded_by_name
+                              ? ` · ${log.recorded_by_name}`
+                              : ""}
                           </li>
                         ))}
                       </ul>
@@ -119,28 +139,47 @@ export default async function BoardingPage() {
         </CardContent>
       </Card>
 
+      <div id="tambah" className="scroll-mt-6">
+        <BoardingForms
+          pets={pets}
+          stays={stays}
+          kennels={kennels}
+          visits={visits}
+          today={today}
+        />
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle>Riwayat hunian</CardTitle>
-          <CardDescription>Hunian yang sudah pulang atau dibatalkan.</CardDescription>
+          <CardDescription>
+            Hunian yang sudah pulang atau dibatalkan.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {pastStays.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Belum ada riwayat hunian.</p>
+            <p className="text-sm text-muted-foreground">
+              Belum ada riwayat hunian.
+            </p>
           ) : (
-            <ul className="space-y-2 text-sm">
-              {pastStays.map((stay) => (
-                <li key={stay.id} className="flex flex-wrap justify-between gap-2 border-b pb-2">
+            <MoreItems
+              className="space-y-2 text-sm"
+              items={pastStays.map((stay) => (
+                <li
+                  key={stay.id}
+                  className="flex flex-wrap justify-between gap-2 border-b pb-2"
+                >
                   <span>
-                    {stay.pet_name} · kandang {stay.kennel_code ?? "—"}
+                    {stay.pet_name} · kandang {stay.kennel_code ?? "-"}
                   </span>
                   <span className="text-muted-foreground">
-                    {formatDate(stay.admitted_at)} – {formatDate(stay.discharged_at)} ·{" "}
+                    {formatDate(stay.admitted_at)} -{" "}
+                    {formatDate(stay.discharged_at)} ·{" "}
                     {statusLabel[stay.status] ?? stay.status}
                   </span>
                 </li>
               ))}
-            </ul>
+            />
           )}
         </CardContent>
       </Card>

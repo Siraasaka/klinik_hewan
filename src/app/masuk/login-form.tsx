@@ -66,7 +66,7 @@ function PasswordInput({
         required
         disabled={disabled}
         aria-invalid={invalid || undefined}
-        placeholder="••••••••"
+       
         className="pr-10"
       />
       <button
@@ -106,7 +106,9 @@ function Field({
 export function LoginForm({ configured }: { configured: boolean }) {
   const searchParams = useSearchParams();
   const next = searchParams.get("next");
-  const [mode, setMode] = useState<Mode>("login");
+  const [mode, setMode] = useState<Mode>(
+    searchParams.get("tab") === "daftar" ? "signup" : "login",
+  );
 
   return (
     <div className="space-y-6">
@@ -118,7 +120,7 @@ export function LoginForm({ configured }: { configured: boolean }) {
         {(
           [
             { value: "login", label: "Masuk" },
-            { value: "signup", label: "Daftar akun klien" },
+            { value: "signup", label: "Daftar pemilik hewan" },
           ] as const
         ).map((tab) => (
           <button
@@ -129,8 +131,8 @@ export function LoginForm({ configured }: { configured: boolean }) {
             onClick={() => setMode(tab.value)}
             className={
               mode === tab.value
-                ? "bg-background text-foreground rounded-md px-3 py-1.5 text-sm font-medium shadow-sm"
-                : "text-muted-foreground hover:text-foreground rounded-md px-3 py-1.5 text-sm font-medium"
+                ? "bg-background text-foreground h-10 rounded-md px-3 text-sm font-medium shadow-sm md:h-9"
+                : "text-muted-foreground hover:text-foreground h-10 rounded-md px-3 text-sm font-medium md:h-9"
             }
           >
             {tab.label}
@@ -309,7 +311,7 @@ function SignUpPanel({ configured }: { configured: boolean }) {
 
       <Button type="submit" className="w-full" disabled={disabled}>
         {pending && <Loader2 className="size-4 animate-spin" />}
-        {pending ? "Mendaftar…" : "Buat akun klien"}
+        {pending ? "Mendaftar…" : "Buat akun"}
       </Button>
     </form>
   );
