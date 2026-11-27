@@ -1,3 +1,4 @@
+import { FormSheet } from "@/components/form-sheet";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -253,10 +254,9 @@ export default async function InvoiceDetailPage({
           </div>
 
           {editable && (
-            <div className="rounded-lg border p-4">
-              <p className="mb-3 text-sm font-medium">Tambah item manual</p>
+            <FormSheet label="Tambah item" title="Tambah item manual" variant="outline" size="sm">
               <AddInvoiceItemForm invoiceId={invoice.id} />
-            </div>
+            </FormSheet>
           )}
         </CardContent>
       </Card>

@@ -230,6 +230,12 @@
 html {
   scrollbar-width: none;
 }
+/* Klik menu landing (#layanan, #faq, ...) menggulir halus, bukan lompat. */
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
 html::-webkit-scrollbar {
   display: none;
 }
@@ -320,5 +326,24 @@ html::-webkit-scrollbar {
     opacity: 0;
     translate: 0 48px;
     scale: 0.96;
+  }
+}
+
+/* Ilustrasi halaman masuk: muncul sekali saat halaman dibuka. */
+@media (prefers-reduced-motion: no-preference) {
+  .login-pop {
+    animation: intro-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+    animation-delay: calc(var(--i, 0) * 110ms + 150ms);
+  }
+}
+
+/* Titik "sedang mengetik" di chat FAQ (hanya selama jeda sebelum jawaban). */
+@keyframes typing-dot {
+  0%, 60%, 100% { translate: 0 0; opacity: 0.5; }
+  30% { translate: 0 -4px; opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .typing-dot {
+    animation: typing-dot 0.9s ease-in-out infinite;
   }
 }

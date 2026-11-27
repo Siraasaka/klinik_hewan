@@ -1,3 +1,4 @@
+import { FormSheet } from "@/components/form-sheet";
 import { connection } from "next/server";
 import { MoreItems, PageHeader } from "@/components/page-header";
 import {
@@ -70,9 +71,17 @@ export default async function BoardingPage() {
       <PageHeader
         title="Rawat inap & penitipan"
         description="Hewan yang sedang dirawat atau dititipkan."
-        actionLabel="Tambah hunian"
-        actionHref="#tambah"
-      />
+      >
+        <FormSheet label="Tambah hunian" title="Hunian dan catatan harian">      
+        <BoardingForms
+          pets={pets}
+          stays={stays}
+          kennels={kennels}
+          visits={visits}
+          today={today}
+        />
+      </FormSheet>
+      </PageHeader>
 
       <Card>
         <CardHeader>
@@ -139,15 +148,6 @@ export default async function BoardingPage() {
         </CardContent>
       </Card>
 
-      <div id="tambah" className="scroll-mt-6">
-        <BoardingForms
-          pets={pets}
-          stays={stays}
-          kennels={kennels}
-          visits={visits}
-          today={today}
-        />
-      </div>
 
       <Card>
         <CardHeader>

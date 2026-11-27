@@ -85,6 +85,10 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
 
   // ── 3. Check-in booking → nomor antrean ───────────────────────────────────
   await receptionist.goto("/admin/antrean");
+  await receptionist.getByRole("button", { name: "Tambah pasien" }).click();
+  await expect(
+    receptionist.getByRole("heading", { name: "Tambah pasien ke antrean", level: 2 }),
+  ).toBeVisible();
   await receptionist.locator("summary", { hasText: "Dari booking terkonfirmasi" }).click();
   const bookingSelect = receptionist.locator('select[name="visit_id"]');
   await expect(bookingSelect).toBeVisible();
@@ -138,6 +142,26 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
 
   // ── 4. Dokter: triase → periksa → SOAP → resep → dispense ─────────────────
   const vet = await login(browser, "dokter@klinik.test");
+
+  // Pastikan stok Amoxicillin cukup; run berulang menghabiskan batch seed.
+  await vet.goto("/admin/farmasi");
+  await vet.getByRole("button", { name: "Terima stok" }).click();
+  const receiveSheet = vet.getByRole("dialog");
+  const amoxicillin = await receiveSheet
+    .locator("#receive-drug option", { hasText: "Amoxicillin" })
+    .getAttribute("value");
+  if (!amoxicillin) throw new Error("Amoxicillin tidak ada di master obat.");
+  await receiveSheet.locator("#receive-drug").selectOption(amoxicillin);
+  await receiveSheet.locator("#receive-batch").fill(`E2E-RX-${RUN_ID}`);
+  await receiveSheet.locator("#receive-expiry").fill("2030-12-31");
+  await receiveSheet.locator("#receive-quantity").fill("10");
+  await receiveSheet.locator("#receive-cost").fill("0");
+  await receiveSheet.locator("#receive-supplier").fill("Uji E2E");
+  await receiveSheet.getByRole("button", { name: "Terima stok" }).click();
+  await expect(vet.getByText(/Stok diterima/)).toBeVisible({ timeout: 30_000 });
+  await vet.keyboard.press("Escape");
+  await expect(receiveSheet).toBeHidden();
+
   await vet.goto("/admin/antrean");
 
   const vetRow = vet

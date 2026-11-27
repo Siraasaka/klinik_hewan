@@ -8,9 +8,13 @@ import {
   Mail,
   MapPin,
   PawPrint,
+  Pencil,
   Phone,
   Plus,
+  Trash2,
 } from "lucide-react";
+import { ConfirmSubmit } from "@/components/confirm-submit";
+import { FormSheet } from "@/components/form-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,7 +36,8 @@ import {
   type PetSex,
   type PetSpecies,
 } from "@/lib/domain/patient";
-import { AllergyForm, ConditionForm, PetForm } from "../../forms";
+import { archiveOwnerAction, archivePetAction } from "../../actions";
+import { AllergyForm, ConditionForm, OwnerForm, PetForm } from "../../forms";
 
 export const instant = false;
 
@@ -175,15 +180,24 @@ function PetCard({
           )}
         </div>
 
-        <div className="flex flex-wrap gap-2 border-t pt-3">
-          <details className="w-full">
-            <summary className="text-primary cursor-pointer text-sm font-medium">
-              Ubah data hewan
-            </summary>
-            <div className="mt-3">
-              <PetForm ownerId={ownerId} pet={pet} />
-            </div>
-          </details>
+        <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+          <FormSheet
+            label="Ubah hewan"
+            title={`Ubah ${pet.name}`}
+            variant="outline"
+            size="sm"
+            icon={<Pencil className="size-4" />}
+          >
+            <PetForm ownerId={ownerId} pet={pet} />
+          </FormSheet>
+          <form action={archivePetAction.bind(null, pet.id)}>
+            <ConfirmSubmit
+              message={`Arsipkan ${pet.name}? Riwayat medisnya tetap tersimpan.`}
+            >
+              <Trash2 className="size-4" />
+              Arsipkan
+            </ConfirmSubmit>
+          </form>
 
           {canManageClinical && (
             <div className="grid w-full gap-2 sm:grid-cols-2">
@@ -226,6 +240,7 @@ export default async function PasienDetailPage({
 
   const { owner, pets } = data;
   const canManageClinical = CLINICAL_ROLES.includes(staff.role);
+  const canWriteOwner = ["owner", "admin", "receptionist"].includes(staff.role);
   const severeAllergies = pets.flatMap((pet) =>
     pet.allergies
       .filter((allergy) => allergy.severity === "berat")
@@ -248,12 +263,34 @@ export default async function PasienDetailPage({
               {pets.length} hewan terdaftar · pemilik sejak {dateLabel(owner.created_at.slice(0, 10))}
             </p>
           </div>
-          <Button variant="outline" asChild>
-            <a href={`https://wa.me/${owner.phone}`} target="_blank" rel="noreferrer">
-              <Phone className="size-4" />
-              WhatsApp
-            </a>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" asChild>
+              <a href={`https://wa.me/${owner.phone}`} target="_blank" rel="noreferrer">
+                <Phone className="size-4" />
+                WhatsApp
+              </a>
+            </Button>
+            {canWriteOwner && (
+              <>
+                <FormSheet
+                  label="Ubah pemilik"
+                  title={`Ubah ${owner.full_name}`}
+                  variant="outline"
+                  icon={<Pencil className="size-4" />}
+                >
+                  <OwnerForm owner={owner} />
+                </FormSheet>
+                <form action={archiveOwnerAction.bind(null, owner.id)}>
+                  <ConfirmSubmit
+                    message={`Arsipkan ${owner.full_name}? Semua hewannya ikut diarsipkan.`}
+                  >
+                    <Trash2 className="size-4" />
+                    Arsipkan
+                  </ConfirmSubmit>
+                </form>
+              </>
+            )}
+          </div>
         </div>
       </div>
 

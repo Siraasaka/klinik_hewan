@@ -770,5 +770,48 @@ Masih terbuka dari branch itu:
 - Foto landing: `ui/revisi-aren` memakai foto sementara Unsplash di
   `public/hero-klinik.jpg`; ganti dengan foto klinik asli.
 - Booking dari portal belum menautkan akun klien.
-- Halaman "segera": Pengingat. Pengaturan & Pegawai sudah ada UI di
-  `ui/revisi-aren` (data contoh, belum di-merge).
+- Halaman "segera": Pengingat. Pengaturan & Pegawai sudah di-merge di M4.6
+  (UI data contoh, belum tersambung database).
+
+## M4.6 - Rekonsiliasi UI `ui/revisi-aren` + CRUD pasien (28 Nov 2026)
+
+Branch `ui/aren-reconcile` dibuat dari `feat/m2-operasional` @ `95b173a`.
+UI Aren diadaptasi manual, bukan merge mentah: branch lamanya menghapus halaman
+Langkah 2 (`/admin/pasien/hewan/[id]` dan riwayat medis per hewan).
+
+- [x] Port `form-sheet`, halaman Pengaturan & Pegawai, landing/login/layout,
+  `globals.css`, foto hero, serta pemakaian form sheet di antrean, farmasi,
+  grooming, jadwal, kasir, rawat inap, dan vaksinasi.
+- [x] Menu **Pasien** sekarang hanya toggle: tanpa href, isinya submenu
+  **Pemilik** dan **Hewan**. `/admin/pasien` dialihkan ke
+  `/admin/pasien/pemilik` agar tautan lama tidak rusak.
+- [x] Submenu Pemilik punya CRUD: daftar + pencarian, tambah, ubah, arsip.
+  Daftar memakai `listOwners` sehingga pemilik tanpa hewan tetap muncul.
+- [x] Submenu Hewan punya CRUD: daftar + pencarian, tambah (pilih pemilik),
+  ubah, arsip. Data lengkap dari `listPetsForAdmin`.
+- [x] Soft delete: migrasi `0037_owner_archive.sql` menambah
+  `owners.archived_at`, indeks parsial, dan memperbarui
+  `v_patient_directory` agar hanya menampilkan pemilik/hewan aktif.
+  Mengarsipkan pemilik otomatis mengarsipkan semua hewannya.
+  Audit: `owner.update`, `owner.archive`, `pet.archive`.
+- [x] Pengaturan & Pegawai masih memakai data contoh dengan penanda
+  `TODO(backend)`; pembuatan password pegawai masih di browser.
+- [x] E2E disesuaikan dengan form sheet. `visit-to-receipt` menambah 10 unit
+  Amoxicillin per run supaya dispense tidak bergantung pada sisa stok seed.
+
+Verifikasi sesi 28 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 285 test / 21 file; 38/38 SQL valid |
+| `npm run test:e2e` | hijau; 7/7 Chromium |
+| `0037_owner_archive` | diterapkan ke Supabase live |
+| Smoke UI | toggle Pasien, redirect `/admin/pasien`, daftar Pemilik/Hewan, Pengaturan, Pegawai |
+
+Catatan/risiko:
+
+- Soft delete belum mencabut akses login portal pemilik yang diarsipkan.
+- Pengaturan & Pegawai belum tersambung ke database.
+- Arsip pemilik dilakukan dua update berurutan (hewan lalu pemilik), belum
+  dalam satu transaksi; kegagalan langkah kedua menyisakan pemilik aktif tanpa
+  hewan dan bisa diulang.

@@ -1,3 +1,4 @@
+import { FormSheet } from "@/components/form-sheet";
 import { connection } from "next/server";
 import { MoreItems, PageHeader } from "@/components/page-header";
 import {
@@ -58,9 +59,18 @@ export default async function GroomingPage() {
       <PageHeader
         title="Grooming"
         description="Jadwal grooming, groomer, dan statusnya."
-        actionLabel={canWrite ? "Jadwalkan grooming" : undefined}
-        actionHref="#jadwalkan"
-      />
+      >
+        {canWrite && (
+          <FormSheet label="Jadwalkan grooming">
+            <GroomingForm
+              pets={pets}
+              services={services}
+              groomers={groomers}
+              defaultSchedule={`${today}T09:00`}
+            />
+          </FormSheet>
+        )}
+      </PageHeader>
 
       <Card>
         <CardHeader>
@@ -151,23 +161,6 @@ export default async function GroomingPage() {
         </CardContent>
       </Card>
 
-      <div id="jadwalkan" className="scroll-mt-6">
-        {canWrite ? (
-          <GroomingForm
-            pets={pets}
-            services={services}
-            groomers={groomers}
-            defaultSchedule={`${today}T09:00`}
-          />
-        ) : (
-          <Card>
-            <CardContent className="py-6 text-sm text-muted-foreground">
-              Peran Anda hanya dapat melihat jadwal grooming. Perubahan jadwal
-              dilakukan resepsionis, paramedis, atau owner/admin.
-            </CardContent>
-          </Card>
-        )}
-      </div>
     </div>
   );
 }

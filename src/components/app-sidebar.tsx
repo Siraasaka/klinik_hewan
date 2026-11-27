@@ -103,26 +103,30 @@ export function AppSidebar({
             <ul className="space-y-0.5">
               {group.items.map((item) => {
                 const Icon = ICONS[item.icon];
-                const active =
-                  item.href === "/admin"
+                const itemKey = item.href ?? item.label;
+                const active = item.href
+                  ? item.href === "/admin"
                     ? pathname === "/admin"
                     : pathname === item.href ||
-                      pathname.startsWith(`${item.href}/`);
+                      pathname.startsWith(`${item.href}/`)
+                  : false;
                 const childActive =
                   item.children?.some(
                     (child) =>
                       pathname === child.href ||
                       pathname.startsWith(`${child.href}/`),
                   ) ?? false;
-                const open = expanded[item.href] ?? childActive;
-                const parentActive = item.children
-                  ? pathname === item.href
-                  : active;
-                const submenuId = `submenu-${item.href.replace(/\//g, "-")}`;
+                const open = expanded[itemKey] ?? childActive;
+                const parentActive = item.href
+                  ? item.children
+                    ? pathname === item.href
+                    : active
+                  : childActive;
+                const submenuId = `submenu-${itemKey.replace(/\//g, "-")}`;
 
                 if (item.soon) {
                   return (
-                    <li key={item.href}>
+                    <li key={itemKey}>
                       <span
                         aria-disabled="true"
                         className="text-sidebar-foreground/40 flex h-10 items-center gap-3 rounded-lg px-3 text-sm"
@@ -138,46 +142,74 @@ export function AppSidebar({
                 }
 
                 if (item.children) {
+                  const toggle = () =>
+                    setExpanded((prev) => ({
+                      ...prev,
+                      [itemKey]: !open,
+                    }));
+
                   return (
-                    <li key={item.href}>
-                      <div
-                        className={cn(
-                          "flex items-center rounded-lg transition-colors",
-                          parentActive
-                            ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-                            : "text-sidebar-foreground/85 hover:bg-sidebar-accent/50 hover:text-white",
-                        )}
-                      >
-                        <Link
-                          href={item.href}
-                          onClick={onNavigate}
-                          aria-current={parentActive ? "page" : undefined}
-                          className="flex h-10 min-w-0 flex-1 items-center gap-3 px-3 text-sm"
+                    <li key={itemKey}>
+                      {item.href ? (
+                        <div
+                          className={cn(
+                            "flex items-center rounded-lg transition-colors",
+                            parentActive
+                              ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                              : "text-sidebar-foreground/85 hover:bg-sidebar-accent/50 hover:text-white",
+                          )}
                         >
-                          <Icon className="size-[18px] shrink-0" />
-                          <span className="truncate">{item.label}</span>
-                        </Link>
+                          <Link
+                            href={item.href}
+                            onClick={onNavigate}
+                            aria-current={parentActive ? "page" : undefined}
+                            className="flex h-10 min-w-0 flex-1 items-center gap-3 px-3 text-sm"
+                          >
+                            <Icon className="size-[18px] shrink-0" />
+                            <span className="truncate">{item.label}</span>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={toggle}
+                            aria-expanded={open}
+                            aria-controls={submenuId}
+                            aria-label={`${open ? "Tutup" : "Buka"} submenu ${item.label}`}
+                            className="hover:bg-sidebar-accent/60 mr-1 grid size-8 shrink-0 place-items-center rounded-md"
+                          >
+                            <ChevronDown
+                              className={cn(
+                                "size-4 transition-transform",
+                                open && "rotate-180",
+                              )}
+                            />
+                          </button>
+                        </div>
+                      ) : (
                         <button
                           type="button"
-                          onClick={() =>
-                            setExpanded((prev) => ({
-                              ...prev,
-                              [item.href]: !open,
-                            }))
-                          }
+                          onClick={toggle}
                           aria-expanded={open}
                           aria-controls={submenuId}
                           aria-label={`${open ? "Tutup" : "Buka"} submenu ${item.label}`}
-                          className="hover:bg-sidebar-accent/60 mr-1 grid size-8 shrink-0 place-items-center rounded-md"
+                          className={cn(
+                            "flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm transition-colors",
+                            parentActive
+                              ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
+                              : "text-sidebar-foreground/85 hover:bg-sidebar-accent/50 hover:text-white",
+                          )}
                         >
+                          <Icon className="size-[18px] shrink-0" />
+                          <span className="flex-1 truncate text-left">
+                            {item.label}
+                          </span>
                           <ChevronDown
                             className={cn(
-                              "size-4 transition-transform",
+                              "size-4 shrink-0 transition-transform",
                               open && "rotate-180",
                             )}
                           />
                         </button>
-                      </div>
+                      )}
                       {open && (
                         <ul
                           id={submenuId}
@@ -213,8 +245,10 @@ export function AppSidebar({
                   );
                 }
 
+                if (!item.href) return null;
+
                 return (
-                  <li key={item.href}>
+                  <li key={itemKey}>
                     <Link
                       href={item.href}
                       onClick={onNavigate}
