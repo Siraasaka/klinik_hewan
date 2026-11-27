@@ -32,17 +32,18 @@ export type NavChild = {
 };
 
 export type NavItem = {
-  href: string;
+  /** Kosong berarti item hanya toggle submenu, bukan tautan. */
+  href?: string;
   label: string;
   icon: NavIcon;
   roles: readonly StaffRole[];
   /** Belum diimplementasikan — ditandai di UI, tidak bisa diklik. */
   soon?: boolean;
-  /** Submenu satu level. Item induk tetap bisa diklik. */
+  /** Submenu satu level. Tanpa href, item induk hanya membuka submenu. */
   children?: readonly NavChild[];
 };
 
-export type NavLink = Pick<NavItem, "href" | "label">;
+export type NavLink = { href: string; label: string };
 
 export type NavGroup = {
   title: string;
@@ -67,7 +68,6 @@ export const ADMIN_NAV: readonly NavGroup[] = [
       { href: "/admin/jadwal", label: "Jadwal", icon: "calendar", roles: ALL_STAFF },
       { href: "/admin/antrean", label: "Antrean", icon: "queue", roles: ALL_STAFF },
       {
-        href: "/admin/pasien",
         label: "Pasien",
         icon: "patients",
         roles: ALL_STAFF,
@@ -140,7 +140,6 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         label: "Pegawai",
         icon: "staff",
         roles: MANAGEMENT,
-        soon: true,
       },
       {
         href: "/admin/pengaturan",
@@ -173,8 +172,12 @@ export function findNavItem(
   for (const group of nav) {
     for (const item of group.items) {
       for (const entry of [item, ...(item.children ?? [])]) {
-        if (href === entry.href || href.startsWith(`${entry.href}/`)) {
-          if (!match || entry.href.length > match.href.length) match = entry;
+        const entryHref = entry.href;
+        if (!entryHref) continue;
+        if (href === entryHref || href.startsWith(`${entryHref}/`)) {
+          if (!match || entryHref.length > match.href.length) {
+            match = { href: entryHref, label: entry.label };
+          }
         }
       }
     }

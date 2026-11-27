@@ -26,15 +26,14 @@ test("farmasi tampil untuk dokter dan tertutup untuk resepsionis", async ({ brow
   await vet.goto("/admin/farmasi");
   await expect(vet.getByRole("heading", { name: "Farmasi", level: 1 })).toBeVisible();
   await expect(vet.getByText("Stok per obat")).toBeVisible();
-  await expect(vet.getByText("Terima stok", { exact: true }).first()).toBeVisible();
-  await expect(vet.getByText("Penyesuaian stok", { exact: true }).first()).toBeVisible();
+  await expect(vet.getByRole("button", { name: "Terima stok" })).toBeVisible();
+  await expect(vet.getByRole("button", { name: "Penyesuaian" })).toBeVisible();
+  await expect(vet.getByRole("button", { name: "Batas minimum" })).toBeVisible();
   await expect(vet.getByText("Batch bersisa", { exact: true })).toBeVisible();
   await expect(vet.getByText("Pergerakan terbaru")).toBeVisible();
 
   // Stok hasil hitung ledger tampil, bukan angka yang bisa diedit.
   await expect(vet.getByRole("cell", { name: "Amoxicillin" }).first()).toBeVisible();
-  await expect(vet.getByRole("button", { name: "Terima stok" })).toBeVisible();
-  await expect(vet.getByRole("button", { name: "Catat penyesuaian" })).toBeVisible();
 
   // Menu Farmasi sudah aktif (bukan "segera").
   const farmasiLink = vet.getByRole("link", { name: "Farmasi" });
@@ -47,35 +46,47 @@ test("farmasi tampil untuk dokter dan tertutup untuk resepsionis", async ({ brow
   const stockBefore = await cetirizineRowBefore.getByRole("cell").nth(1).textContent();
   if (!stockBefore) throw new Error("Stok Cetirizine tidak terbaca.");
   const batchNumber = `E2E-${Date.now()}`;
-  const cetirizineValue = await vet
+
+  await vet.getByRole("button", { name: "Terima stok" }).click();
+  const receiveSheet = vet.getByRole("dialog");
+  await expect(receiveSheet.getByRole("heading", { name: "Terima stok", level: 2 })).toBeVisible();
+
+  const cetirizineValue = await receiveSheet
     .locator("#receive-drug option", { hasText: "Cetirizine" })
     .getAttribute("value");
   if (!cetirizineValue) throw new Error("Obat Cetirizine tidak ada di pilihan.");
 
-  await vet.locator("#receive-drug").selectOption(cetirizineValue);
-  await vet.locator("#receive-batch").fill(batchNumber);
-  await vet.locator("#receive-expiry").fill("2030-12-31");
-  await vet.locator("#receive-quantity").fill("1");
-  await vet.locator("#receive-cost").fill("0");
-  await vet.locator("#receive-supplier").fill("Uji E2E");
-  await vet.getByRole("button", { name: "Terima stok" }).click();
+  await receiveSheet.locator("#receive-drug").selectOption(cetirizineValue);
+  await receiveSheet.locator("#receive-batch").fill(batchNumber);
+  await receiveSheet.locator("#receive-expiry").fill("2030-12-31");
+  await receiveSheet.locator("#receive-quantity").fill("1");
+  await receiveSheet.locator("#receive-cost").fill("0");
+  await receiveSheet.locator("#receive-supplier").fill("Uji E2E");
+  await receiveSheet.getByRole("button", { name: "Terima stok" }).click();
   await expect(vet.getByText("Stok diterima: 1 unit masuk ke batch baru.")).toBeVisible({
     timeout: 30_000,
   });
+  await vet.keyboard.press("Escape");
+  await expect(receiveSheet).toBeHidden();
 
-  const batchValue = await vet
+  await vet.getByRole("button", { name: "Penyesuaian" }).click();
+  const adjustSheet = vet.getByRole("dialog");
+  await expect(adjustSheet.getByRole("heading", { name: "Penyesuaian stok", level: 2 })).toBeVisible();
+
+  const batchValue = await adjustSheet
     .locator("#adjust-batch option", { hasText: batchNumber })
     .getAttribute("value");
   if (!batchValue) throw new Error("Batch hasil penerimaan tidak muncul di pilihan.");
 
-  await vet.locator("#adjust-batch").selectOption(batchValue);
-  await vet.locator("#adjust-direction").selectOption("-1");
-  await vet.locator("#adjust-quantity").fill("1");
-  await vet.locator("#adjust-reason").fill("Uji E2E: koreksi keluar");
-  await vet.getByRole("button", { name: "Catat penyesuaian" }).click();
+  await adjustSheet.locator("#adjust-batch").selectOption(batchValue);
+  await adjustSheet.locator("#adjust-direction").selectOption("-1");
+  await adjustSheet.locator("#adjust-quantity").fill("1");
+  await adjustSheet.locator("#adjust-reason").fill("Uji E2E: koreksi keluar");
+  await adjustSheet.getByRole("button", { name: "Catat penyesuaian" }).click();
   await expect(vet.getByText("Penyesuaian dicatat. Sisa batch kini 0 unit.")).toBeVisible({
     timeout: 30_000,
   });
+  await vet.keyboard.press("Escape");
 
   // Net stok Cetirizine tidak berubah (masuk 1, keluar 1).
   const stockTable = vet.locator("table").first();

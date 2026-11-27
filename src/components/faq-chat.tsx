@@ -17,19 +17,35 @@ const GREETING: Message = {
 export function FaqChat({ items }: { items: FaqItem[] }) {
   const [messages, setMessages] = useState<Message[]>([GREETING]);
   const [asked, setAsked] = useState<string[]>([]);
+  const [typing, setTyping] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   useEffect(() => {
     const body = bodyRef.current;
     if (body) body.scrollTo({ top: body.scrollHeight, behavior: "smooth" });
-  }, [messages]);
+  }, [messages, typing]);
 
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  // Pertanyaan muncul dulu, lalu klinik "mengetik" sebentar sebelum menjawab.
   function ask(item: FaqItem) {
     setAsked((list) => [...list, item.q]);
-    setMessages((list) => [...list, { from: "kamu", text: item.q }, { from: "klinik", text: item.a }]);
+    setMessages((list) => [...list, { from: "kamu", text: item.q }]);
+    setTyping(true);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    timer.current = setTimeout(
+      () => {
+        setTyping(false);
+        setMessages((list) => [...list, { from: "klinik", text: item.a }]);
+      },
+      reduced ? 0 : 900,
+    );
   }
 
   function reset() {
+    clearTimeout(timer.current);
+    setTyping(false);
     setAsked([]);
     setMessages([GREETING]);
   }
@@ -80,6 +96,19 @@ export function FaqChat({ items }: { items: FaqItem[] }) {
             </p>
           </div>
         ))}
+        {typing && (
+          <div className="chat-in flex justify-start" aria-label="Klinik sedang mengetik">
+            <span className="bg-card flex gap-1 rounded-2xl rounded-bl-md px-4 py-3.5 shadow-sm">
+              {[0, 1, 2].map((i) => (
+                <span
+                  key={i}
+                  style={{ animationDelay: `${i * 150}ms` }}
+                  className="typing-dot bg-primary/50 size-2 rounded-full"
+                />
+              ))}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="border-t px-4 py-4">
@@ -90,7 +119,8 @@ export function FaqChat({ items }: { items: FaqItem[] }) {
                 key={item.q}
                 type="button"
                 onClick={() => ask(item)}
-                className="border-primary/30 text-primary hover:bg-primary hover:text-primary-foreground min-h-10 rounded-full border px-4 py-2 text-left text-sm font-medium transition-colors"
+                disabled={typing}
+                className="disabled:opacity-50 border-primary/30 text-primary hover:bg-primary hover:text-primary-foreground min-h-10 rounded-full border px-4 py-2 text-left text-sm font-medium transition-colors"
               >
                 {item.q}
               </button>

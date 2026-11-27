@@ -1,7 +1,8 @@
+import { FormSheet } from "@/components/form-sheet";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { connection } from "next/server";
-import { CalendarClock, CalendarOff, ExternalLink, Inbox, Plus } from "lucide-react";
+import { CalendarClock, CalendarOff, ExternalLink, Inbox } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -129,12 +130,24 @@ export default async function JadwalPage() {
             Template mingguan dokter, jam libur, dan permintaan booking publik.
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
         <Button asChild variant="outline">
           <Link href="/booking" target="_blank" rel="noreferrer">
             <ExternalLink className="size-4" />
             Halaman booking publik
           </Link>
         </Button>
+        {canManage && (
+          <>
+            <FormSheet label="Blokir jam libur" variant="outline" icon={<CalendarOff className="size-4" />}>
+              <TimeOffForm doctors={doctors} />
+            </FormSheet>
+            <FormSheet label="Tambah jam praktik">
+              <ScheduleForm doctors={doctors} />
+            </FormSheet>
+          </>
+        )}
+        </div>
       </div>
 
       {canDecide && (
@@ -174,7 +187,7 @@ export default async function JadwalPage() {
         <CardContent className="space-y-4">
           {rules.length === 0 ? (
             <p className="text-muted-foreground text-sm">
-              Belum ada jadwal. Tambahkan jam praktik dokter di bawah.
+              Belum ada jadwal.
             </p>
           ) : (
             <div className="space-y-5">
@@ -224,19 +237,6 @@ export default async function JadwalPage() {
             </div>
           )}
 
-          {canManage && (
-            <details className="rounded-lg border">
-              <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium">
-                <span className="inline-flex items-center gap-2">
-                  <Plus className="size-4" />
-                  Tambah jam praktik
-                </span>
-              </summary>
-              <div className="border-t px-4 py-4">
-                <ScheduleForm doctors={doctors} />
-              </div>
-            </details>
-          )}
         </CardContent>
       </Card>
 
@@ -284,19 +284,6 @@ export default async function JadwalPage() {
             </Table>
           )}
 
-          {canManage && (
-            <details className="rounded-lg border">
-              <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium">
-                <span className="inline-flex items-center gap-2">
-                  <Plus className="size-4" />
-                  Blokir jam libur
-                </span>
-              </summary>
-              <div className="border-t px-4 py-4">
-                <TimeOffForm doctors={doctors} />
-              </div>
-            </details>
-          )}
         </CardContent>
       </Card>
 

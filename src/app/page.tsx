@@ -1,11 +1,12 @@
+import Image from "next/image";
 import Link from "next/link";
+import heroPhoto from "../../public/hero-klinik.jpg";
 import { Fredoka } from "next/font/google";
 import {
   AlertTriangle,
   ArrowRight,
   BedDouble,
   CalendarCheck,
-  Camera,
   Cat,
   Clock,
   Dog,
@@ -208,7 +209,7 @@ export default function Home() {
 
       <main className="flex-1">
         {/* Hero: pendek supaya kartu layanan sudah terlihat di layar pertama */}
-        <section className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 pt-6 pb-20 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:px-6 md:pt-10 md:pb-10">
+        <section className="mx-auto grid w-full max-w-6xl items-center gap-14 px-4 pt-16 pb-20 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:px-6 md:gap-10 md:pt-10 md:pb-10">
           <div>
             <ul
               className="intro-up flex flex-wrap gap-2"
@@ -262,18 +263,20 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Tempat foto klinik. Ganti isi kotak ini saat foto sudah ada. */}
+          {/* Foto sementara dari Unsplash (Alexander Mass). Ganti dengan foto klinik. */}
           <div
-            className="intro-up relative order-first mx-auto mt-4 w-full max-w-md md:order-none md:mt-0 md:max-w-none"
+            className="intro-up relative order-first mx-auto mt-6 w-full max-w-md md:order-none md:mt-0 md:max-w-none"
             style={{ "--i": 0 } as React.CSSProperties}
           >
-            <div className="bg-pastel-mint relative grid aspect-[16/10] place-items-center rounded-[2.5rem] md:aspect-[5/4]">
-              <div className="border-primary/30 text-primary/70 m-5 grid h-[calc(100%-2.5rem)] w-[calc(100%-2.5rem)] place-items-center rounded-[2rem] border-2 border-dashed text-center">
-                <div>
-                  <Camera className="mx-auto size-8" />
-                  <p className="mt-2 font-medium">Foto menyusul</p>
-                </div>
-              </div>
+            <div className="bg-pastel-mint relative aspect-[16/10] rounded-[2.5rem] p-3 md:aspect-[5/4]">
+              <Image
+                src={heroPhoto}
+                alt="Dokter hewan memeriksa anjing dachshund"
+                priority
+                placeholder="blur"
+                sizes="(min-width: 768px) 520px, 100vw"
+                className="size-full rounded-[2rem] object-cover object-[50%_55%]"
+              />
             </div>
             <Sticker
               icon={Cat}
@@ -309,25 +312,39 @@ export default function Home() {
                 <article
                   key={title}
                   style={{ "--i": index % 3 } as React.CSSProperties}
-                  className={cn("reveal rounded-3xl p-6", tone, span)}
+                  className={cn(
+                    "reveal group relative isolate flex items-start gap-4 overflow-hidden rounded-[2rem] p-5 transition-[translate,box-shadow] duration-300 hover:-translate-y-1.5 hover:shadow-[0_18px_40px_-18px_oklch(0.4_0.05_180/0.45)] sm:block sm:p-7 sm:pb-16",
+                    tone,
+                    span,
+                  )}
                 >
+                  {/* Ikon besar samar di pojok: memberi "gambar" tanpa foto */}
+                  <Icon
+                    aria-hidden
+                    className={cn(
+                      "absolute -right-6 -bottom-8 -z-10 size-28 rotate-12 sm:size-44 opacity-15 transition-transform duration-500 group-hover:scale-110 group-hover:rotate-0",
+                      iconTone,
+                    )}
+                  />
                   <span
                     className={cn(
-                      "bg-card grid size-14 place-items-center rounded-2xl",
+                      "bg-card grid size-14 shrink-0 -rotate-6 place-items-center sm:size-16 rounded-2xl shadow-[0_8px_24px_-8px_oklch(0.4_0.05_180/0.35)] ring-1 ring-foreground/5 transition-transform duration-300 group-hover:rotate-6 group-hover:scale-110",
                       iconTone,
                     )}
                   >
-                    <Icon className="size-7" />
+                    <Icon className="size-7 sm:size-8" />
                   </span>
+                  <div className="min-w-0">
                   <h3
                     className={cn(
                       cute.className,
-                      "mt-5 text-2xl font-semibold",
+                      "text-xl font-semibold sm:mt-5 sm:text-2xl md:text-[1.7rem]",
                     )}
                   >
                     {title}
                   </h3>
-                  <p className="text-foreground/75 mt-1.5">{body}</p>
+                  <p className="text-foreground/75 mt-1 max-w-xs text-[0.95rem] sm:mt-1.5 sm:text-base">{body}</p>
+                  </div>
                 </article>
               ),
             )}
@@ -570,7 +587,7 @@ export default function Home() {
                 Ada pertanyaan?
               </h2>
               <p className="text-muted-foreground mt-3 max-w-sm text-lg">
-                Pilih pertanyaanmu di kotak chat, jawabannya langsung muncul.
+                Pilih pertanyaanmu di kotak chat.
               </p>
             </div>
             <div className="reveal">

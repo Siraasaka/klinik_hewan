@@ -13,7 +13,10 @@ test("grooming: jadwalkan, mulai, lalu selesaikan", async ({ page }) => {
   await page.goto("/admin/grooming");
 
   await expect(page.getByRole("main").getByRole("heading", { name: "Grooming", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Jadwalkan grooming", level: 2 })).toBeVisible();
+
+  await page.getByRole("button", { name: "Jadwalkan grooming" }).click();
+  const scheduleSheet = page.getByRole("dialog");
+  await expect(scheduleSheet).toBeVisible();
 
   const petOption = await page
     .locator('#pet_id option:not([value=""])')
@@ -38,6 +41,8 @@ test("grooming: jadwalkan, mulai, lalu selesaikan", async ({ page }) => {
   await page.locator("#notes").fill(notes);
   await page.getByRole("button", { name: "Simpan jadwal" }).click();
   await expect(page.getByText("Jadwal grooming tersimpan.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(scheduleSheet).toBeHidden();
 
   const activeRow = page.locator("li[data-booking-id]").filter({ hasText: notes });
   await expect(activeRow).toBeVisible();

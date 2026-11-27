@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { PetRecord } from "@/lib/db/patients";
+import type { OwnerDetail, PetRecord } from "@/lib/db/patients";
 import {
   ALLERGY_SEVERITY,
   ALLERGY_SEVERITY_LABEL,
@@ -21,6 +21,7 @@ import {
   addConditionAction,
   createOwnerAction,
   createPetAction,
+  updateOwnerAction,
   updatePetAction,
   type PatientFormState,
 } from "./actions";
@@ -116,17 +117,28 @@ function Submit({ pending, children }: { pending: boolean; children: ReactNode }
   );
 }
 
-export function OwnerForm() {
-  const [state, action, pending] = useActionState(createOwnerAction, INITIAL);
+export function OwnerForm({
+  owner,
+  redirectTo,
+}: {
+  owner?: OwnerDetail;
+  redirectTo?: string;
+}) {
+  const action = owner
+    ? updateOwnerAction.bind(null, owner.id)
+    : createOwnerAction;
+  const [state, formAction, pending] = useActionState(action, INITIAL);
 
   return (
-    <form action={action} className="grid gap-4 sm:grid-cols-2">
+    <form action={formAction} className="grid gap-4 sm:grid-cols-2">
+      {redirectTo && <input type="hidden" name="redirectTo" value={redirectTo} />}
       <FormAlert state={state} />
       <TextInput
         name="full_name"
         label="Nama lengkap"
         required
         autoComplete="name"
+        defaultValue={owner?.full_name}
         error={state.errors?.full_name}
       />
       <TextInput
@@ -135,15 +147,27 @@ export function OwnerForm() {
         required
         inputMode="tel"
         placeholder="0812 3456 7890"
+        defaultValue={owner?.phone}
         error={state.errors?.phone}
       />
-      <TextInput name="email" label="Email (opsional)" type="email" error={state.errors?.email} />
-      <TextInput name="address" label="Alamat (opsional)" error={state.errors?.address} />
+      <TextInput
+        name="email"
+        label="Email (opsional)"
+        type="email"
+        defaultValue={owner?.email ?? ""}
+        error={state.errors?.email}
+      />
+      <TextInput
+        name="address"
+        label="Alamat (opsional)"
+        defaultValue={owner?.address ?? ""}
+        error={state.errors?.address}
+      />
       <Field label="Catatan (opsional)" htmlFor="owner-notes" error={state.errors?.notes} className="sm:col-span-2">
-        <Textarea id="owner-notes" name="notes" rows={2} />
+        <Textarea id="owner-notes" name="notes" rows={2} defaultValue={owner?.notes ?? ""} />
       </Field>
       <div className="sm:col-span-2">
-        <Submit pending={pending}>Simpan pemilik</Submit>
+        <Submit pending={pending}>{owner ? "Simpan perubahan" : "Simpan pemilik"}</Submit>
       </div>
     </form>
   );

@@ -1,5 +1,6 @@
+import { FormSheet } from "@/components/form-sheet";
 import { connection } from "next/server";
-import { AlertTriangle, Clock, HeartPulse, Inbox, ListOrdered, Plus, Stethoscope } from "lucide-react";
+import { AlertTriangle, Clock, HeartPulse, Inbox, ListOrdered, Stethoscope } from "lucide-react";
 import { VisitStatusBadge } from "@/components/visit-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -150,7 +151,28 @@ export default async function AntreanPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
-      <PageHeader title="Antrean" eyebrow={longDate(date)} actionLabel="Tambah pasien" actionHref="#tambah" />
+      <PageHeader title="Antrean" eyebrow={longDate(date)}>
+        <FormSheet label="Tambah pasien" title="Tambah pasien ke antrean">
+          <div className="rounded-lg border">
+            <p className="px-4 py-3 text-sm font-medium">Datang langsung (walk-in)</p>
+            <div className="border-t px-4 py-4">
+              <WalkInForm owners={owners} doctors={doctors} />
+            </div>
+          </div>
+          <details className="rounded-lg border">
+            <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium">
+              <span className="inline-flex items-center gap-2">
+                <Inbox className="size-4" />
+                Dari booking terkonfirmasi
+                {confirmed.length > 0 && <Badge>{confirmed.length}</Badge>}
+              </span>
+            </summary>
+            <div className="border-t px-4 py-4">
+              <BookingCheckInForm bookings={confirmed} />
+            </div>
+          </details>
+        </FormSheet>
+      </PageHeader>
 
       {urgent.length > 0 && (
         <Card className="border-danger/40">
@@ -187,35 +209,6 @@ export default async function AntreanPage() {
         </CardContent>
       </Card>
 
-      <Card id="tambah" className="scroll-mt-6">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Plus className="size-4" />
-            Tambah pasien ke antrean
-            {confirmed.length > 0 && <Badge variant="secondary">{confirmed.length} booking</Badge>}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="rounded-lg border">
-            <p className="px-4 py-3 text-sm font-medium">Datang langsung (walk-in)</p>
-            <div className="border-t px-4 py-4">
-              <WalkInForm owners={owners} doctors={doctors} />
-            </div>
-          </div>
-          <details className="rounded-lg border">
-            <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium">
-              <span className="inline-flex items-center gap-2">
-                <Inbox className="size-4" />
-                Dari booking terkonfirmasi
-                {confirmed.length > 0 && <Badge>{confirmed.length}</Badge>}
-              </span>
-            </summary>
-            <div className="border-t px-4 py-4">
-              <BookingCheckInForm bookings={confirmed} />
-            </div>
-          </details>
-        </CardContent>
-      </Card>
     </div>
   );
 }

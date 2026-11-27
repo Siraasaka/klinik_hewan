@@ -13,8 +13,13 @@ test("rawat inap: catat hunian, catatan harian, lalu pulangkan", async ({ page }
   await page.goto("/admin/rawat-inap");
 
   await expect(page.getByRole("heading", { name: "Rawat inap & penitipan", level: 1 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Tambah hunian", level: 2 })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Catatan harian", level: 2 })).toBeVisible();
+
+  await page.getByRole("button", { name: "Tambah hunian" }).click();
+  const staySheet = page.getByRole("dialog");
+  await expect(page.getByRole("heading", { name: "Hunian dan catatan harian", level: 2 })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Catatan harian", level: 2, exact: true }),
+  ).toBeVisible();
 
   // Pilih kandang yang belum terpakai supaya unique index tidak menolak.
   const usedKennels = await page
@@ -55,6 +60,14 @@ test("rawat inap: catat hunian, catatan harian, lalu pulangkan", async ({ page }
   await expect(stayRow).toContainText(`kandang ${freeKennel!.code}`);
   const stayId = await stayRow.getAttribute("data-stay-id");
 
+  // Tutup lalu buka lagi supaya pilihan hunian memuat data terbaru.
+  await page.keyboard.press("Escape");
+  await expect(staySheet).toBeHidden();
+  await page.getByRole("button", { name: "Tambah hunian" }).click();
+  await expect(
+    page.getByRole("dialog").getByRole("heading", { name: "Catatan harian", level: 2, exact: true }),
+  ).toBeVisible();
+
   try {
     await page.locator("#stay_id").selectOption(stayId!);
     await page.locator("#note_kind").selectOption("vitals");
@@ -64,6 +77,8 @@ test("rawat inap: catat hunian, catatan harian, lalu pulangkan", async ({ page }
     await expect(stayRow).toContainText(dailyNote);
     await expect(stayRow).toContainText("Tanda vital");
   } finally {
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
     // Selalu kosongkan kandang, termasuk saat assertion di atas gagal.
     if (await stayRow.count()) {
       await stayRow.getByRole("button", { name: "Pulangkan" }).click();

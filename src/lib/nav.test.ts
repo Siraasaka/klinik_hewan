@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { ADMIN_NAV, findNavItem, visibleNav, type StaffRole } from "./nav";
 
 const hrefs = (role: StaffRole) =>
-  visibleNav(role).flatMap((group) => group.items.map((item) => item.href));
+  visibleNav(role)
+    .flatMap((group) => group.items.map((item) => item.href))
+    .filter((href): href is string => Boolean(href));
 
 describe("visibleNav", () => {
   it("menyembunyikan kasir & laporan dari paramedis", () => {
@@ -28,7 +30,9 @@ describe("visibleNav", () => {
 
   it("memberi owner seluruh menu kecuali rekam medis klinis", () => {
     const owner = hrefs("owner");
-    const all = ADMIN_NAV.flatMap((group) => group.items.map((item) => item.href));
+    const all = ADMIN_NAV.flatMap((group) => group.items.map((item) => item.href)).filter(
+      (href): href is string => Boolean(href),
+    );
     const expected = all.filter((href) => href !== "/admin/medis");
     expect(owner.sort()).toEqual(expected.sort());
   });
@@ -55,7 +59,6 @@ describe("findNavItem", () => {
   });
 
   it("memakai item terpanjang untuk halaman anak", () => {
-    expect(findNavItem("/admin/pasien")?.label).toBe("Pasien");
     expect(findNavItem("/admin/pasien/pemilik")?.label).toBe("Pemilik");
     expect(findNavItem("/admin/pasien/pemilik/abc")?.label).toBe("Pemilik");
     expect(findNavItem("/admin/pasien/hewan/abc")?.label).toBe("Hewan");
@@ -63,10 +66,11 @@ describe("findNavItem", () => {
 });
 
 describe("submenu pasien", () => {
-  it("menyediakan Pemilik dan Hewan satu level di bawah Pasien", () => {
+  it("Pasien hanya toggle, tanpa halaman sendiri", () => {
     const pasien = ADMIN_NAV.flatMap((group) => group.items).find(
-      (item) => item.href === "/admin/pasien",
+      (item) => item.label === "Pasien",
     );
+    expect(pasien?.href).toBeUndefined();
     expect(pasien?.children?.map((child) => child.href)).toEqual([
       "/admin/pasien/pemilik",
       "/admin/pasien/hewan",
