@@ -109,11 +109,15 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
 
   // Nomor antrean baru = nomor tertinggi setelah check-in. Pesan sukses tidak
   // bisa diandalkan karena form booking langsung unmount saat revalidasi.
-  const queueCells = receptionist.locator("table tbody tr td:first-child");
-  const numbersBefore = (await queueCells.allTextContents())
-    .map((text) => Number(text.trim()))
-    .filter((value) => Number.isInteger(value));
-  const maxBefore = Math.max(0, ...numbersBefore);
+  // Sejak UI antrean memakai kartu (bukan tabel), nomor dibaca dari atribut.
+  const queueItems = receptionist.locator("li[data-queue-number]");
+  const readQueueNumbers = async () =>
+    (
+      await queueItems.evaluateAll((els) =>
+        els.map((el) => Number(el.getAttribute("data-queue-number"))),
+      )
+    ).filter((value) => Number.isInteger(value));
+  const maxBefore = Math.max(0, ...(await readQueueNumbers()));
 
   await checkInForm.getByRole("button", { name: "Check-in" }).click();
 
@@ -121,9 +125,7 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await expect
     .poll(
       async () => {
-        const numbers = (await queueCells.allTextContents())
-          .map((text) => Number(text.trim()))
-          .filter((value) => Number.isInteger(value));
+        const numbers = await readQueueNumbers();
         const max = Math.max(0, ...numbers);
         if (max > maxBefore) queueLabel = String(max).padStart(2, "0");
         return max;
@@ -138,9 +140,12 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   const vet = await login(browser, "dokter@klinik.test");
   await vet.goto("/admin/antrean");
 
-  const vetRow = vet.locator("tr", { hasText: queueLabel }).filter({ hasText: PET_NAME });
+  const vetRow = vet
+    .locator("li[data-queue-number]")
+    .filter({ hasText: queueLabel })
+    .filter({ hasText: PET_NAME });
   await expect(vetRow).toBeVisible();
-  await vetRow.getByText("Tanda vital / triase").click();
+  await vetRow.getByText(/tanda vital/i).click();
 
   await vetRow.getByLabel(/Suhu/).fill("38.5");
   await vetRow.getByLabel(/Denyut/).fill("120");
@@ -202,7 +207,10 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
 
   // Selesai periksa → menunggu bayar
   await vet.goto("/admin/antrean");
-  const closingRow = vet.locator("tr", { hasText: queueLabel }).filter({ hasText: PET_NAME });
+  const closingRow = vet
+    .locator("li[data-queue-number]")
+    .filter({ hasText: queueLabel })
+    .filter({ hasText: PET_NAME });
   await closingRow.getByRole("button", { name: "Selesai periksa" }).click();
   await expect(closingRow.getByText("Menunggu bayar", { exact: true })).toBeVisible({
     timeout: 30_000,

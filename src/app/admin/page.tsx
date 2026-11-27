@@ -28,65 +28,147 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getRevenueReport, listInvoiceSummaries } from "@/lib/db/billing";
+import { listBookingRequests } from "@/lib/db/bookings";
+import { listExpiringBatches } from "@/lib/db/inventory";
+import { listQueueRows } from "@/lib/db/queue";
+import { listVaccineDue } from "@/lib/db/vaccinations";
 import { formatRupiah } from "@/lib/domain/money";
-import type { VisitStatus } from "@/lib/domain/visit-status";
+import { todayWib } from "@/lib/domain/scheduling";
+import { ACTIVE_QUEUE_STATUSES, type VisitStatus } from "@/lib/domain/visit-status";
 
-// Data contoh sampai Supabase tersambung. Sengaja ditandai di UI.
-const QUEUE: Array<{
-  queue: number;
-  pet: string;
-  species: string;
-  owner: string;
-  doctor: string;
-  status: VisitStatus;
-  time: string;
-}> = [
-  { queue: 1, pet: "Milo", species: "Kucing", owner: "Budi Santoso", doctor: "drh. Sari", status: "in_exam", time: "09:15" },
-  { queue: 2, pet: "Rocky", species: "Anjing", owner: "Siti Rahmawati", doctor: "drh. Sari", status: "triaged", time: "09:40" },
-  { queue: 3, pet: "Luna", species: "Kucing", owner: "Budi Santoso", doctor: "drh. Dimas", status: "checked_in", time: "10:00" },
-  { queue: 4, pet: "Kiki", species: "Kelinci", owner: "Andi Wijaya", doctor: "drh. Dimas", status: "awaiting_payment", time: "10:20" },
-];
+const DATE_LABEL = new Intl.DateTimeFormat("id-ID", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "Asia/Jakarta",
+});
 
-const ATTENTION = [
-  { icon: Syringe, title: "3 vaksin jatuh tempo minggu ini", detail: "Milo, Luna, Rocky", href: "/admin/vaksinasi" },
-  { icon: AlertTriangle, title: "1 batch kedaluwarsa < 60 hari", detail: "Cetirizine · CTR-2405", href: "/admin/farmasi" },
-  { icon: Receipt, title: "2 tagihan belum lunas", detail: "Total Rp 475.000", href: "/admin/kasir" },
-];
+const TIME_LABEL = new Intl.DateTimeFormat("id-ID", {
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Jakarta",
+});
 
-const KPIS = [
-  { label: "Antrean aktif", value: "4", hint: "2 menunggu dokter", icon: Users },
-  { label: "Selesai hari ini", value: "12", hint: "rata-rata 24 menit", icon: CircleCheck },
-  { label: "Pendapatan hari ini", value: formatRupiah(3_450_000), hint: "+18% vs kemarin", icon: TrendingUp },
-  { label: "Kunjungan terjadwal", value: "9", hint: "3 belum konfirmasi", icon: CalendarClock },
-];
+type AttentionItem = {
+  icon: typeof Syringe;
+  title: string;
+  detail: string;
+  href: string;
+};
 
 export const instant = false;
 
-export default function AdminDashboardPage() {
+export default async function AdminDashboardPage() {
+  const today = todayWib();
+
+  const [queue, invoices, vaccineDue, expiring, bookings, revenue] = await Promise.all([
+    listQueueRows(today),
+    listInvoiceSummaries(),
+    listVaccineDue(),
+    listExpiringBatches(),
+    listBookingRequests(),
+    getRevenueReport({ from: today, to: today }),
+  ]);
+
+  const activeQueue = queue.filter((row) =>
+    ACTIVE_QUEUE_STATUSES.includes(row.status as VisitStatus),
+  );
+  const done = queue.filter((row) => row.status === "paid" || row.status === "completed");
+  const urgent = activeQueue.filter((row) => row.priority).length;
+
+  const outstanding = invoices.filter(
+    (invoice) =>
+      (invoice.status === "issued" || invoice.status === "partial") &&
+      invoice.total > invoice.paid_amount,
+  );
+  const outstandingTotal = outstanding.reduce(
+    (sum, invoice) => sum + (invoice.total - invoice.paid_amount),
+    0,
+  );
+
+  const dueSoon = vaccineDue.filter((row) => row.days_until_due <= 7);
+  const pendingBookings = bookings.filter((row) => row.status === "pending");
+
+  const kpis = [
+    {
+      label: "Antrean aktif",
+      value: String(activeQueue.length),
+      hint: urgent > 0 ? `${urgent} pasien darurat` : "Pasien di klinik",
+      icon: Users,
+    },
+    {
+      label: "Selesai hari ini",
+      value: String(done.length),
+      hint: `${queue.length} kunjungan hari ini`,
+      icon: CircleCheck,
+    },
+    {
+      label: "Pendapatan hari ini",
+      value: formatRupiah(revenue.total),
+      hint: "Pembayaran terkonfirmasi",
+      icon: TrendingUp,
+    },
+    {
+      label: "Booking menunggu",
+      value: String(pendingBookings.length),
+      hint: "Perlu dikonfirmasi",
+      icon: CalendarClock,
+    },
+  ];
+
+  const attention: AttentionItem[] = [];
+  if (pendingBookings.length > 0) {
+    attention.push({
+      icon: CalendarClock,
+      title: `${pendingBookings.length} permintaan booking menunggu`,
+      detail: "Konfirmasi atau tolak di halaman jadwal",
+      href: "/admin/jadwal",
+    });
+  }
+  if (dueSoon.length > 0) {
+    attention.push({
+      icon: Syringe,
+      title: `${dueSoon.length} vaksin jatuh tempo`,
+      detail: "Jatuh tempo dalam 7 hari atau sudah terlambat",
+      href: "/admin/vaksinasi",
+    });
+  }
+  if (expiring.length > 0) {
+    attention.push({
+      icon: AlertTriangle,
+      title: `${expiring.length} batch kedaluwarsa < 60 hari`,
+      detail: `${expiring[0].drug_name}${expiring[0].batch_number ? ` · ${expiring[0].batch_number}` : ""} · ${expiring[0].expiry_date}`,
+      href: "/admin/farmasi",
+    });
+  }
+  if (outstanding.length > 0) {
+    attention.push({
+      icon: Receipt,
+      title: `${outstanding.length} tagihan belum lunas`,
+      detail: `Total ${formatRupiah(outstandingTotal)}`,
+      href: "/admin/kasir",
+    });
+  }
+
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-muted-foreground text-sm">Sabtu, 21 November 2026</p>
-          <h1 className="font-heading mt-1 text-2xl font-semibold">
-            Selamat pagi, tim Klinik Hewan
-          </h1>
+          <p className="text-muted-foreground text-sm">{DATE_LABEL.format(new Date())}</p>
+          <h1 className="font-heading mt-1 text-2xl font-semibold">Ringkasan hari ini</h1>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="border-warning/30 bg-warning/10 rounded-full border px-2.5 py-1 text-[11px] font-medium text-warning">
-            Data contoh
-          </span>
-          <Button asChild>
-            <Link href="/admin/antrean">
-              Buka antrean
-              <ArrowRight className="size-4" />
-            </Link>
-          </Button>
-        </div>
+        <Button asChild>
+          <Link href="/admin/antrean">
+            Buka antrean
+            <ArrowRight className="size-4" />
+          </Link>
+        </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {KPIS.map((kpi) => {
+        {kpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
             <Card key={kpi.label}>
@@ -121,48 +203,54 @@ export default function AdminDashboardPage() {
             </CardAction>
           </CardHeader>
           <CardContent className="px-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-12 pl-6">No</TableHead>
-                  <TableHead>Pasien</TableHead>
-                  <TableHead className="hidden sm:table-cell">Pemilik</TableHead>
-                  <TableHead className="hidden md:table-cell">Dokter</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="pr-6 text-right">Jam</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {QUEUE.map((row) => (
-                  <TableRow key={row.queue}>
-                    <TableCell className="tabular text-muted-foreground pl-6">
-                      {String(row.queue).padStart(2, "0")}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <span className="bg-secondary grid size-7 place-items-center rounded-full">
-                          <PawPrint className="size-3.5" />
-                        </span>
-                        <div>
-                          <p className="font-medium">{row.pet}</p>
-                          <p className="text-muted-foreground text-xs">{row.species}</p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="hidden sm:table-cell">{row.owner}</TableCell>
-                    <TableCell className="text-muted-foreground hidden md:table-cell">
-                      {row.doctor}
-                    </TableCell>
-                    <TableCell>
-                      <VisitStatusBadge status={row.status} />
-                    </TableCell>
-                    <TableCell className="tabular text-muted-foreground pr-6 text-right">
-                      {row.time}
-                    </TableCell>
+            {activeQueue.length === 0 ? (
+              <p className="text-muted-foreground px-6 py-8 text-center text-sm">
+                Belum ada pasien di antrean hari ini.
+              </p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-12 pl-6">No</TableHead>
+                    <TableHead>Pasien</TableHead>
+                    <TableHead className="hidden sm:table-cell">Pemilik</TableHead>
+                    <TableHead className="hidden md:table-cell">Dokter</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="pr-6 text-right">Check-in</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {activeQueue.slice(0, 6).map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell className="tabular text-muted-foreground pl-6">
+                        {String(row.queue_number).padStart(2, "0")}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <span className="bg-secondary grid size-7 place-items-center rounded-full">
+                            <PawPrint className="size-3.5" />
+                          </span>
+                          <div>
+                            <p className="font-medium">{row.pet_name}</p>
+                            <p className="text-muted-foreground text-xs">{row.species}</p>
+                          </div>
+                        </div>
+                      </TableCell>
+                      <TableCell className="hidden sm:table-cell">{row.owner_name}</TableCell>
+                      <TableCell className="text-muted-foreground hidden md:table-cell">
+                        {row.doctor_name ?? "—"}
+                      </TableCell>
+                      <TableCell>
+                        <VisitStatusBadge status={row.status as VisitStatus} />
+                      </TableCell>
+                      <TableCell className="tabular text-muted-foreground pr-6 text-right">
+                        {row.checked_in_at ? TIME_LABEL.format(new Date(row.checked_in_at)) : "—"}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
           </CardContent>
         </Card>
 
@@ -172,27 +260,31 @@ export default function AdminDashboardPage() {
             <CardDescription>Tindak lanjut hari ini</CardDescription>
           </CardHeader>
           <CardContent className="space-y-1">
-            {ATTENTION.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.title}
-                  href={item.href}
-                  className="hover:bg-muted/60 -mx-2 flex items-start gap-3 rounded-lg px-2 py-3 transition-colors"
-                >
-                  <span className="bg-muted grid size-8 shrink-0 place-items-center rounded-lg">
-                    <Icon className="size-4" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-medium">{item.title}</span>
-                    <span className="text-muted-foreground block text-xs">
-                      {item.detail}
+            {attention.length === 0 ? (
+              <p className="text-muted-foreground py-6 text-center text-sm">
+                Tidak ada yang perlu ditindaklanjuti.
+              </p>
+            ) : (
+              attention.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.title}
+                    href={item.href}
+                    className="hover:bg-muted/60 -mx-2 flex items-start gap-3 rounded-lg px-2 py-3 transition-colors"
+                  >
+                    <span className="bg-muted grid size-8 shrink-0 place-items-center rounded-lg">
+                      <Icon className="size-4" />
                     </span>
-                  </span>
-                  <ArrowRight className="text-muted-foreground mt-1 size-4 shrink-0" />
-                </Link>
-              );
-            })}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium">{item.title}</span>
+                      <span className="text-muted-foreground block text-xs">{item.detail}</span>
+                    </span>
+                    <ArrowRight className="text-muted-foreground mt-1 size-4 shrink-0" />
+                  </Link>
+                );
+              })
+            )}
           </CardContent>
         </Card>
       </div>
