@@ -3,16 +3,8 @@ import { connection } from "next/server";
 import { AlertTriangle, ArrowRight, PawPrint, Plus, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { requireStaff } from "@/lib/auth/session";
 import { searchPatients } from "@/lib/db/patients";
 import { PET_SPECIES_LABEL, type PetSpecies } from "@/lib/domain/patient";
@@ -39,7 +31,7 @@ export default async function PasienPage({
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-heading text-2xl font-semibold">Pasien</h2>
+          <h1 className="font-heading text-2xl font-semibold">Pasien</h1>
           <p className="text-muted-foreground mt-1">
             Data pemilik dan hewan. Riwayat medis selalu menempel pada hewan.
           </p>
@@ -60,9 +52,9 @@ export default async function PasienPage({
           defaultValue={q}
           placeholder="Cari nama hewan, pemilik, atau nomor telepon…"
           aria-label="Cari pasien"
-          className="h-9 max-w-sm"
+          className="max-w-sm"
         />
-        <Button type="submit" variant="secondary">
+        <Button type="submit" variant="outline">
           <Search className="size-4" />
           Cari
         </Button>
@@ -88,96 +80,67 @@ export default async function PasienPage({
               </p>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="pl-6">Hewan</TableHead>
-                  <TableHead>Pemilik</TableHead>
-                  <TableHead className="hidden sm:table-cell">Telepon</TableHead>
-                  <TableHead>Peringatan</TableHead>
-                  <TableHead className="pr-6 text-right">Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => (
-                  <TableRow key={row.pet_id}>
-                    <TableCell className="pl-6">
-                      <div className="flex items-center gap-2">
-                        <span className="bg-secondary grid size-8 place-items-center rounded-full">
-                          <PawPrint className="size-4" />
+            <ul className="divide-y">
+              {rows.map((row) => (
+                <li key={row.pet_id}>
+                  <Link
+                    href={`/admin/pasien/${row.owner_id}`}
+                    className="hover:bg-muted/50 flex items-center gap-3 px-5 py-3.5 transition-colors"
+                  >
+                    <span className="bg-accent text-accent-foreground grid size-10 shrink-0 place-items-center rounded-full">
+                      <PawPrint className="size-4" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium">
+                        {row.pet_name}{" "}
+                        <span className="text-muted-foreground text-sm font-normal">
+                          {speciesLabel(row.species)}
+                          {row.breed ? ` · ${row.breed}` : ""}
                         </span>
-                        <div>
-                          <p className="font-medium">{row.pet_name}</p>
-                          <p className="text-muted-foreground text-xs">
-                            {speciesLabel(row.species)}
-                            {row.breed ? ` · ${row.breed}` : ""}
-                          </p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Link
-                        href={`/admin/pasien/${row.owner_id}`}
-                        className="hover:text-primary font-medium hover:underline"
-                      >
-                        {row.owner_name}
-                      </Link>
-                    </TableCell>
-                    <TableCell className="tabular hidden sm:table-cell">
-                      {row.owner_phone}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {row.has_severe_allergy && (
-                          <Badge variant="destructive">
-                            <AlertTriangle className="size-3" />
-                            Alergi berat
-                          </Badge>
-                        )}
-                        {!row.has_severe_allergy && row.allergy_count > 0 && (
-                          <Badge variant="outline">{row.allergy_count} alergi</Badge>
-                        )}
-                        {row.condition_count > 0 && (
-                          <Badge variant="secondary">
-                            {row.condition_count} kondisi
-                          </Badge>
-                        )}
-                        {!row.has_severe_allergy &&
-                          row.allergy_count === 0 &&
-                          row.condition_count === 0 && (
-                            <span className="text-muted-foreground text-xs">—</span>
-                          )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="pr-6 text-right">
-                      <Button variant="ghost" size="sm" asChild>
-                        <Link href={`/admin/pasien/${row.owner_id}`}>
-                          Buka
-                          <ArrowRight className="size-3.5" />
-                        </Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                      </p>
+                      <p className="text-muted-foreground truncate text-sm">
+                        {row.owner_name} · <span className="tabular">{row.owner_phone}</span>
+                      </p>
+                    </div>
+                    <div className="hidden flex-wrap justify-end gap-1 sm:flex">
+                      {row.has_severe_allergy && (
+                        <Badge variant="destructive">
+                          <AlertTriangle className="size-3" />
+                          Alergi berat
+                        </Badge>
+                      )}
+                      {!row.has_severe_allergy && row.allergy_count > 0 && (
+                        <Badge variant="outline">{row.allergy_count} alergi</Badge>
+                      )}
+                      {row.condition_count > 0 && (
+                        <Badge variant="secondary">{row.condition_count} kondisi</Badge>
+                      )}
+                    </div>
+                    <ArrowRight className="text-muted-foreground size-4 shrink-0" />
+                  </Link>
+                  {(row.has_severe_allergy || row.allergy_count > 0) && (
+                    <p className="text-destructive -mt-2 px-5 pb-3 pl-[4.25rem] text-xs sm:hidden">
+                      {row.has_severe_allergy ? "Alergi berat" : `${row.allergy_count} alergi`}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ul>
           )}
         </CardContent>
       </Card>
 
       {canCreateOwner && (
-        <Card id="tambah-pemilik" className="scroll-mt-20">
-          <details>
-            <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium">
-              <span className="inline-flex items-center gap-2">
-                <Plus className="size-4" />
-                Tambah pemilik baru
-              </span>
-            </summary>
-            <div className="border-t px-4 py-4">
-              <OwnerForm />
-            </div>
-          </details>
+        <Card id="tambah-pemilik" className="scroll-mt-6">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Plus className="size-4" />
+              Tambah pemilik baru
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <OwnerForm />
+          </CardContent>
         </Card>
       )}
     </div>

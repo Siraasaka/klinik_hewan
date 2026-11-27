@@ -59,7 +59,7 @@ export default async function ReceiptPage({
   if (!CASHIER_ROLES.includes(staff.role)) {
     return (
       <div className="mx-auto w-full max-w-3xl space-y-6">
-        <h2 className="font-heading text-2xl font-semibold">Struk</h2>
+        <h1 className="font-heading text-2xl font-semibold">Struk</h1>
         <Card className="border-warning/40 bg-warning/5">
           <CardContent className="space-y-2 py-10 text-center">
             <ShieldAlert className="mx-auto size-10 text-warning" aria-hidden="true" />

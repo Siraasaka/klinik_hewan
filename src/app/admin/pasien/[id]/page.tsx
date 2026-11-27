@@ -243,7 +243,7 @@ export default async function PasienDetailPage({
         </Button>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="font-heading text-2xl font-semibold">{owner.full_name}</h2>
+            <h1 className="font-heading text-2xl font-semibold">{owner.full_name}</h1>
             <p className="text-muted-foreground mt-1">
               {pets.length} hewan terdaftar · pemilik sejak {dateLabel(owner.created_at.slice(0, 10))}
             </p>

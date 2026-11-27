@@ -61,7 +61,7 @@ async function loadRecordDetails(records: MedicalRecordRow[]): Promise<{
 function NoAccessNotice() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
-      <h2 className="font-heading text-2xl font-semibold">Rekam Medis</h2>
+      <h1 className="font-heading text-2xl font-semibold">Rekam Medis</h1>
       <Card className="border-warning/40 bg-warning/5">
         <CardContent className="space-y-2 py-10 text-center">
           <ShieldAlert className="mx-auto size-10 text-warning" aria-hidden="true" />
@@ -81,9 +81,9 @@ function QueueSelectPage({
   searchParams: Promise<{ visit_id?: string; date?: string }>;
 }) {
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
-      <h2 className="font-heading text-2xl font-semibold">Rekam Medis</h2>
-      <p className="text-muted-foreground">Pilih kunjungan dari antrean hari ini untuk mulai menulis catatan SOAP.</p>
+    <div className="mx-auto w-full max-w-6xl space-y-6">
+      <h1 className="font-heading text-2xl font-semibold">Rekam medis</h1>
+      <p className="text-muted-foreground">Pilih pasien dari antrean hari ini untuk menulis catatan periksa.</p>
 
       <QueueList searchParams={searchParams} />
     </div>
@@ -189,7 +189,11 @@ async function QueueList({
                         >
                           <Link href={`/admin/medis?visit_id=${row.id}&date=${queueDate}`}>
                             <FileText className="size-3.5 mr-1.5" />
-                            {visit_id === row.id ? "Buka" : "Catat"}
+                            {visit_id === row.id
+                              ? "Buka"
+                              : ["awaiting_payment", "paid", "completed"].includes(status)
+                                ? "Lihat"
+                                : "Catat"}
                           </Link>
                         </Button>
                       )}
@@ -266,9 +270,9 @@ export default async function MedisPage({
               Kembali ke daftar antrean
             </Link>
           </Button>
-          <h2 className="font-heading text-2xl font-semibold">
+          <h1 className="font-heading text-2xl font-semibold">
             Rekam Medis · {petName}
-          </h2>
+          </h1>
           <p className="text-muted-foreground mt-1">
             Kunjungan: {visit_id.slice(0, 8)}… · Status:{' '}
             <span className={cn(

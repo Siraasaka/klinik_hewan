@@ -9,6 +9,7 @@ import {
   ChartColumn,
   LayoutDashboard,
   ListOrdered,
+  LogOut,
   PawPrint,
   Pill,
   Receipt,
@@ -19,7 +20,13 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { visibleNav, type NavIcon, type StaffRole } from "@/lib/nav";
+import { signOut } from "@/app/actions/auth";
+import {
+  STAFF_ROLE_LABEL,
+  visibleNav,
+  type NavIcon,
+  type StaffRole,
+} from "@/lib/nav";
 import { cn } from "@/lib/utils";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
@@ -38,33 +45,54 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   settings: Settings,
 };
 
+function initialsOf(name: string) {
+  return (
+    name
+      .replace(/^drh\.\s*/i, "")
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase())
+      .join("") || "KH"
+  );
+}
+
 export function AppSidebar({
   role,
+  name,
+  demo = false,
   onNavigate,
 }: {
   role: StaffRole;
+  name: string;
+  demo?: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
   const groups = visibleNav(role);
 
   return (
-    <div className="flex h-full flex-col gap-6 overflow-y-auto px-3 py-5">
+    <div className="bg-sidebar text-sidebar-foreground flex h-full flex-col">
       <Link
         href="/admin"
         onClick={onNavigate}
-        className="flex items-center gap-2.5 px-2"
+        className="flex h-16 shrink-0 items-center gap-2.5 px-5"
       >
-        <span className="bg-primary text-primary-foreground grid size-8 place-items-center rounded-lg">
+        <span className="bg-sidebar-primary text-sidebar-primary-foreground grid size-8 place-items-center rounded-lg">
           <PawPrint className="size-4" />
         </span>
-        <span className="font-heading text-base font-semibold">Klinik Hewan</span>
+        <span className="font-heading text-[15px] font-semibold text-white">
+          Klinik Hewan
+        </span>
       </Link>
 
-      <nav className="flex flex-1 flex-col gap-6">
+      <nav
+        aria-label="Menu utama"
+        className="no-scrollbar flex flex-1 flex-col gap-5 overflow-y-auto px-3 pt-2 pb-4"
+      >
         {groups.map((group) => (
           <div key={group.title}>
-            <p className="text-muted-foreground px-2 pb-2 text-[11px] font-medium tracking-wider uppercase">
+            <p className="text-sidebar-foreground/55 px-3 pb-1.5 text-[11px] font-medium tracking-wider uppercase">
               {group.title}
             </p>
             <ul className="space-y-0.5">
@@ -73,18 +101,19 @@ export function AppSidebar({
                 const active =
                   item.href === "/admin"
                     ? pathname === "/admin"
-                    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                    : pathname === item.href ||
+                      pathname.startsWith(`${item.href}/`);
 
                 if (item.soon) {
                   return (
                     <li key={item.href}>
                       <span
                         aria-disabled="true"
-                        className="text-muted-foreground/60 flex items-center gap-2.5 rounded-md px-2 py-2 text-sm"
+                        className="text-sidebar-foreground/40 flex h-10 items-center gap-3 rounded-lg px-3 text-sm"
                       >
-                        <Icon className="size-4" />
+                        <Icon className="size-[18px]" />
                         <span className="flex-1">{item.label}</span>
-                        <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium tracking-wide uppercase">
+                        <span className="text-[10px] tracking-wide uppercase">
                           segera
                         </span>
                       </span>
@@ -99,13 +128,13 @@ export function AppSidebar({
                       onClick={onNavigate}
                       aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex items-center gap-2.5 rounded-md px-2 py-2 text-sm transition-colors",
+                        "flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors",
                         active
                           ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-                          : "text-sidebar-foreground/80 hover:bg-sidebar-accent/60",
+                          : "text-sidebar-foreground/85 hover:bg-sidebar-accent/50 hover:text-white",
                       )}
                     >
-                      <Icon className="size-4" />
+                      <Icon className="size-[18px]" />
                       {item.label}
                     </Link>
                   </li>
@@ -116,9 +145,34 @@ export function AppSidebar({
         ))}
       </nav>
 
-      <p className="text-muted-foreground border-t px-2 pt-4 text-[11px] leading-relaxed">
-        Sistem klinik · M0
-      </p>
+      <div className="border-sidebar-border shrink-0 border-t p-3">
+        {demo && (
+          <p className="text-sidebar-foreground/70 mb-2 px-2 text-xs">
+            Mode demo, database belum tersambung
+          </p>
+        )}
+        <div className="flex items-center gap-3 rounded-lg px-2 py-1.5">
+          <span className="bg-sidebar-accent grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold text-white">
+            {initialsOf(name)}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-white">{name}</p>
+            <p className="text-sidebar-foreground/65 text-xs">
+              {STAFF_ROLE_LABEL[role]}
+            </p>
+          </div>
+          <form action={signOut}>
+            <button
+              type="submit"
+              aria-label="Keluar"
+              title="Keluar"
+              className="text-sidebar-foreground/70 hover:bg-sidebar-accent/60 grid size-9 place-items-center rounded-lg hover:text-white"
+            >
+              <LogOut className="size-[18px]" />
+            </button>
+          </form>
+        </div>
+      </div>
     </div>
   );
 }

@@ -59,7 +59,7 @@ export function BoardingForms({
             id="pet_id"
             name="pet_id"
             required
-            className="mt-1 h-9 w-full rounded-lg border bg-background px-2 text-sm"
+            className="mt-1 h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm md:h-9"
           >
             <option value="">Pilih hewan</option>
             {pets.map((pet) => (
@@ -75,7 +75,7 @@ export function BoardingForms({
             <select
               id="visit_id"
               name="visit_id"
-              className="mt-1 h-9 w-full rounded-lg border bg-background px-2 text-sm"
+              className="mt-1 h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm md:h-9"
             >
               <option value="">Tanpa kunjungan</option>
               {visits.map((visit) => (
@@ -92,7 +92,7 @@ export function BoardingForms({
               id="kennel_id"
               name="kennel_id"
               required
-              className="mt-1 h-9 w-full rounded-lg border bg-background px-2 text-sm"
+              className="mt-1 h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm md:h-9"
             >
               <option value="">Pilih kandang</option>
               {kennels.map((kennel) => (
@@ -107,7 +107,7 @@ export function BoardingForms({
             <select
               id="stay_kind"
               name="kind"
-              className="mt-1 h-9 w-full rounded-lg border bg-background px-2 text-sm"
+              className="mt-1 h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm md:h-9"
             >
               <option value="inap">Rawat inap</option>
               <option value="penitipan">Penitipan</option>
@@ -143,7 +143,7 @@ export function BoardingForms({
             id="stay_id"
             name="stay_id"
             required
-            className="mt-1 h-9 w-full rounded-lg border bg-background px-2 text-sm"
+            className="mt-1 h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm md:h-9"
           >
             <option value="">Pilih hunian aktif</option>
             {activeStays.map((stay) => (
@@ -158,7 +158,7 @@ export function BoardingForms({
           <select
             id="note_kind"
             name="kind"
-            className="mt-1 h-9 w-full rounded-lg border bg-background px-2 text-sm"
+            className="mt-1 h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm md:h-9"
           >
             {boardingLogKinds.map((kind) => (
               <option key={kind} value={kind}>
