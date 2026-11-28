@@ -1,24 +1,11 @@
 import { createHmac } from "node:crypto";
 
-export type BookingRateLimitInput = {
-  ip: string;
-  phone: string;
-  secret: string;
-};
-
 /**
- * Digest HMAC untuk bucket limiter. Jendela waktu dihitung di database
- * (`date_trunc('minute', now())`) supaya tidak bisa ditentukan pemanggil.
+ * Digest IP untuk bucket limiter booking. Digest nomor telepon tidak lagi
+ * dihitung di sini: database menghitungnya dari `p_phone` (migrasi 0040) agar
+ * tidak bisa dipalsukan pemanggil RPC.
  */
-export function bookingRateLimitKeys(input: BookingRateLimitInput): {
-  ipDigest: string;
-  phoneDigest: string;
-} {
+export function bookingRateLimitIpDigest(input: { ip: string; secret: string }): string {
   if (!input.secret) throw new Error("BOOKING_RATE_LIMIT_HMAC_SECRET belum dikonfigurasi.");
-  const digest = (kind: string, value: string) =>
-    createHmac("sha256", input.secret).update(`${kind}:${value}`).digest("hex");
-  return {
-    ipDigest: digest("ip", input.ip),
-    phoneDigest: digest("phone", input.phone),
-  };
+  return createHmac("sha256", input.secret).update(`ip:${input.ip}`).digest("hex");
 }

@@ -18,7 +18,7 @@ import {
   slotIso,
 } from "@/lib/domain/scheduling";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
-import { bookingRateLimitDigests } from "@/lib/db/booking-rate-limit";
+import { bookingRateLimitDigest } from "@/lib/db/booking-rate-limit";
 import { headers } from "next/headers";
 
 export type BookingFormState = {
@@ -88,16 +88,16 @@ export async function createBookingAction(
   const requestHeaders = await headers();
   const clientIp =
     requestHeaders.get("x-real-ip") ??
-    requestHeaders.get("x-forwarded-for")?.split(",")[0]?.trim() ??
+    requestHeaders.get("x-forwarded-for")?.split(",").at(-1)?.trim() ??
     (process.env.NODE_ENV === "production" ? undefined : "127.0.0.1");
   if (!clientIp) {
     console.error("[booking] header IP proxy tidak tersedia");
     return { ok: false, message: "Booking sedang tidak tersedia. Silakan coba lagi nanti." };
   }
 
-  let digests: { ip: string; phone: string };
+  let ipDigest: string;
   try {
-    digests = bookingRateLimitDigests(clientIp, input.phone);
+    ipDigest = bookingRateLimitDigest(clientIp);
   } catch (error) {
     console.error("[booking.rate-limit]", error);
     return { ok: false, message: "Booking sedang tidak tersedia. Silakan coba lagi nanti." };
@@ -140,7 +140,7 @@ export async function createBookingAction(
         phone: input.phone,
         complaint: input.complaint,
       },
-      digests,
+      ipDigest,
     );
 
     return {
