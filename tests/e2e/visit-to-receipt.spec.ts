@@ -229,16 +229,18 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await vet.getByRole("button", { name: "Serahkan Obat" }).click();
   await expect(vet.getByText("Diserahkan", { exact: true })).toBeVisible({ timeout: 30_000 });
 
-  // Selesai periksa → menunggu bayar
+  // Selesai periksa → menunggu bayar. Pasien in_exam tampil di panel aktif,
+  // bukan lagi di daftar antrean berikutnya.
   await vet.goto("/admin/antrean");
-  const closingRow = vet
-    .locator("li[data-queue-number]")
-    .filter({ hasText: queueLabel })
-    .filter({ hasText: PET_NAME });
-  await closingRow.getByRole("button", { name: "Selesai periksa" }).click();
-  await expect(closingRow.getByText("Menunggu bayar", { exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
+  const activePanel = vet.getByTestId("active-patient");
+  await expect(activePanel.getByText(PET_NAME)).toBeVisible();
+  await activePanel.getByRole("button", { name: "Selesai periksa" }).click();
+  await expect(
+    vet
+      .locator("li[data-queue-number]")
+      .filter({ hasText: PET_NAME })
+      .getByText("Menunggu bayar", { exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
   await vet.context().close();
 
   // ── 5. Kasir: invoice → bayar → struk ─────────────────────────────────────

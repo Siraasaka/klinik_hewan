@@ -1,0 +1,838 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pratinjau · Antrean (Opsi A)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet" />
+<style>
+  /* Token disalin dari src/app/globals.css supaya pratinjau setara aplikasi. */
+  :root {
+    --bg: oklch(0.982 0.004 80);
+    --fg: oklch(0.235 0.012 55);
+    --card: #fff;
+    --card-fg: oklch(0.235 0.012 55);
+    --secondary: oklch(0.955 0.008 75);
+    --muted: oklch(0.962 0.006 75);
+    --muted-fg: oklch(0.53 0.014 55);
+    --accent: oklch(0.955 0.024 180);
+    --accent-fg: oklch(0.36 0.06 181);
+    --primary: oklch(0.515 0.088 181);
+    --primary-fg: oklch(0.99 0.005 180);
+    --border: oklch(0.9 0.009 70);
+    --input: oklch(0.68 0.012 70);
+    --danger: oklch(0.55 0.2 27);
+    --warning: oklch(0.52 0.13 60);
+    --success: oklch(0.55 0.15 150);
+    --info: oklch(0.52 0.18 260);
+    --sidebar: oklch(0.28 0.045 186);
+    --sidebar-fg: oklch(0.93 0.012 180);
+    --sidebar-accent: oklch(0.36 0.055 184);
+    --sidebar-border: rgba(255, 255, 255, .1);
+    --radius: 12px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, .font-heading { font-family: Poppins, ui-sans-serif, system-ui, sans-serif; letter-spacing: -.015em; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  a { color: inherit; text-decoration: none; }
+  svg.lucide, .ic { width: 18px; height: 18px; stroke-width: 1.8; flex: none; }
+  .ic-sm { width: 14px !important; height: 14px !important; }
+  .tabular { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+  /* ── Shell ─────────────────────────────────────────────── */
+  .app { display: flex; min-height: 100dvh; }
+
+  .sidebar {
+    width: 272px; flex: none;
+    background: var(--sidebar);
+    color: var(--sidebar-fg);
+    display: flex; flex-direction: column;
+    position: sticky; top: 0; height: 100dvh;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 20px; flex: none; }
+  .brand-mark {
+    width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
+    background: oklch(0.72 0.11 178); color: oklch(0.22 0.04 186);
+  }
+  .brand-name { font-family: Poppins, sans-serif; font-weight: 600; font-size: 15px; color: #fff; }
+
+  .nav { flex: 1; overflow-y: auto; padding: 8px 12px 16px; display: flex; flex-direction: column; gap: 18px; }
+  .nav::-webkit-scrollbar { width: 0; }
+  .nav-group-title {
+    margin: 0 0 6px; padding: 0 12px;
+    font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase;
+    color: oklch(0.93 0.012 180 / .55);
+  }
+  .nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 12px;
+    height: 40px; padding: 0 12px; border-radius: 8px;
+    font-size: 14px; color: oklch(0.93 0.012 180 / .85);
+    transition: background .15s, color .15s;
+  }
+  .nav-item:hover { background: oklch(0.36 0.055 184 / .5); color: #fff; }
+  .nav-item.active { background: var(--sidebar-accent); color: #fff; font-weight: 500; }
+  .nav-item .soon { margin-left: auto; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; opacity: .55; }
+  .nav-item[aria-disabled="true"] { opacity: .45; cursor: default; }
+  .nav-item .chev { margin-left: auto; opacity: .7; }
+
+  .sidebar-foot { flex: none; border-top: 1px solid var(--sidebar-border); padding: 12px; }
+  .user { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 8px; }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%; flex: none;
+    background: var(--sidebar-accent); color: #fff;
+    display: grid; place-items: center; font-size: 11px; font-weight: 600;
+  }
+  .user-name { font-size: 14px; font-weight: 500; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-role { font-size: 12px; color: oklch(0.93 0.012 180 / .65); }
+  .user form { margin-left: auto; }
+  .icon-btn {
+    display: grid; place-items: center; width: 36px; height: 36px;
+    border: 0; background: transparent; border-radius: 8px;
+    color: oklch(0.93 0.012 180 / .7);
+  }
+  .icon-btn:hover { background: oklch(0.36 0.055 184 / .6); color: #fff; }
+
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+
+  .topbar {
+    display: none; align-items: center; gap: 8px;
+    height: 56px; padding: 0 8px; border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 30;
+    background: oklch(0.982 0.004 80 / .9); backdrop-filter: blur(6px);
+  }
+  .topbar h1 { font-size: 16px; margin: 0; font-weight: 600; }
+
+  .content { width: 100%; max-width: 1152px; margin: 0 auto; padding: 32px 32px 48px; display: flex; flex-direction: column; gap: 24px; }
+
+  /* ── Page header ───────────────────────────────────────── */
+  .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .eyebrow { margin: 0; font-size: 14px; color: var(--muted-fg); }
+  .page-head h1 { margin: 4px 0 0; font-size: 24px; font-weight: 600; }
+  .head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  /* ── Tombol ────────────────────────────────────────────── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 36px; padding: 0 14px; border-radius: 8px;
+    border: 1px solid transparent; background: var(--primary); color: var(--primary-fg);
+    font-size: 14px; font-weight: 500; white-space: nowrap;
+    transition: background .15s, border-color .15s, color .15s;
+  }
+  .btn:hover { background: oklch(0.47 0.085 181); }
+  .btn-outline { background: var(--card); border-color: var(--border); color: var(--fg); }
+  .btn-outline:hover { background: var(--muted); }
+  .btn-ghost { background: transparent; color: var(--muted-fg); }
+  .btn-ghost:hover { background: var(--muted); color: var(--fg); }
+  .btn-danger { background: var(--danger); }
+  .btn-danger:hover { background: oklch(0.48 0.19 27); }
+  .btn-sm { height: 32px; padding: 0 12px; font-size: 13px; }
+  .btn-block { width: 100%; }
+
+  /* ── Kartu ─────────────────────────────────────────────── */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+  .card-head { padding: 18px 20px 0; }
+  .card-title { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; }
+  .card-desc { margin: 4px 0 0; font-size: 13px; color: var(--muted-fg); }
+  .card-body { padding: 16px 20px 20px; }
+  .card-body.flush { padding: 0; }
+
+  /* ── Badge ─────────────────────────────────────────────── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    height: 20px; padding: 0 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 500; white-space: nowrap;
+    background: var(--secondary); color: var(--fg); border: 1px solid transparent;
+  }
+  .badge-primary { background: var(--primary); color: var(--primary-fg); }
+  .badge-danger { background: var(--danger); color: #fff; }
+  .badge-outline { background: transparent; border-color: var(--border); color: var(--muted-fg); }
+  .badge-danger-outline { background: transparent; border-color: oklch(0.55 0.2 27 / .35); color: var(--danger); }
+  .badge-warning { background: oklch(0.52 0.13 60 / .12); color: var(--warning); }
+  .badge-info { background: oklch(0.52 0.18 260 / .1); color: var(--info); }
+  .badge-success { background: oklch(0.55 0.15 150 / .12); color: var(--success); }
+  .badge-soft-primary { background: var(--accent); color: var(--accent-fg); }
+
+  /* ── KPI ───────────────────────────────────────────────── */
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .kpi { padding: 18px 20px; display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+  .kpi-label { margin: 0; font-size: 11px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-fg); }
+  .kpi-value { margin: 8px 0 0; font-family: Poppins, sans-serif; font-size: 24px; font-weight: 600; }
+  .kpi-hint { margin: 2px 0 0; font-size: 12px; color: var(--muted-fg); }
+  .kpi-icon { width: 36px; height: 36px; flex: none; border-radius: 8px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; }
+  .kpi-icon.danger { background: oklch(0.55 0.2 27 / .1); color: var(--danger); }
+
+  /* ── Siap check-in ─────────────────────────────────────── */
+  .checkin { border-color: oklch(0.515 0.088 181 / .3); background: linear-gradient(180deg, oklch(0.955 0.024 180 / .55), #fff 60%); }
+  .checkin-list { display: flex; flex-direction: column; }
+  .checkin-row { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--border); }
+  .checkin-row:first-child { border-top: 0; }
+  .checkin-avatar { width: 32px; height: 32px; border-radius: 8px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; flex: none; }
+  .checkin-name { font-size: 14px; font-weight: 500; }
+  .checkin-meta { font-size: 12px; color: var(--muted-fg); }
+  .checkin-time { margin-left: auto; font-size: 13px; color: var(--muted-fg); }
+  .checkin-row .btn { margin-left: 8px; }
+
+  /* ── Baris antrean ─────────────────────────────────────── */
+  .queue-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+  }
+  .search {
+    position: relative; flex: 1 1 220px; min-width: 180px;
+  }
+  .search .ic { position: absolute; left: 10px; top: 50%; translate: 0 -50%; color: var(--muted-fg); }
+  .search input {
+    width: 100%; height: 36px; padding: 0 12px 0 34px;
+    border: 1px solid var(--border); border-radius: 8px; background: var(--card);
+    font: inherit; color: var(--fg);
+  }
+  .search input::placeholder { color: var(--muted-fg); }
+  .search input:focus { outline: 0; border-color: var(--primary); box-shadow: 0 0 0 3px oklch(0.515 0.088 181 / .15); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    height: 32px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--card);
+    font-size: 13px; color: var(--muted-fg);
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .chip .count { font-size: 11px; opacity: .75; }
+  .chip:hover { background: var(--muted); }
+  .chip.active { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+  .chip.active .count { opacity: .8; }
+
+  .queue-list { list-style: none; margin: 0; padding: 0; }
+  .queue-list > li { border-top: 1px solid var(--border); }
+  .queue-list > li:first-child { border-top: 0; }
+  .qrow {
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 16px 20px;
+    transition: background .15s;
+  }
+  .qrow:hover { background: oklch(0.982 0.004 80 / .6); }
+  .qrow.is-urgent { background: oklch(0.55 0.2 27 / .045); }
+  .qrow.is-urgent:hover { background: oklch(0.55 0.2 27 / .07); }
+  .qmain { display: flex; align-items: flex-start; gap: 16px; min-width: 0; flex: 1; }
+  .qnum {
+    width: 40px; height: 40px; flex: none; border-radius: 10px;
+    background: var(--secondary); color: var(--fg);
+    display: grid; place-items: center;
+    font-family: Poppins, sans-serif; font-size: 16px; font-weight: 600;
+  }
+  .qrow.is-urgent .qnum { background: oklch(0.55 0.2 27 / .12); color: var(--danger); }
+  .qbody { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+  .qline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+  .qname { margin: 0; font-size: 15px; font-weight: 600; }
+  .qspecies { font-size: 12px; color: var(--muted-fg); }
+  .qstatus { margin-left: auto; }
+  .qowner { margin: 0; font-size: 13px; color: var(--muted-fg); }
+  .qowner .tabular { color: var(--fg); opacity: .75; }
+  .qcomplaint { margin: 2px 0 0; font-size: 13px; }
+  .qmeta { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 4px 0 0; font-size: 12px; color: var(--muted-fg); }
+  .qmeta span { display: inline-flex; align-items: center; gap: 6px; }
+  .wait { font-weight: 500; }
+  .wait.ok { color: var(--success); }
+  .wait.warn { color: var(--warning); }
+  .wait.late { color: var(--danger); }
+  .qactions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-left: 56px; }
+  .qactions .btn:first-child { min-width: 110px; }
+  .qactions .spacer { margin-left: auto; }
+
+  .empty { padding: 44px 20px; text-align: center; color: var(--muted-fg); font-size: 14px; }
+  .empty .btn { margin-top: 12px; }
+
+  /* ── Sheet triase ──────────────────────────────────────── */
+  .overlay {
+    position: fixed; inset: 0; z-index: 50; background: rgba(20, 24, 24, .4);
+    opacity: 0; pointer-events: none; transition: opacity .2s;
+  }
+  .sheet {
+    position: fixed; z-index: 51; top: 0; right: 0; height: 100dvh;
+    width: min(480px, 100%); background: var(--card);
+    border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    transform: translateX(100%); transition: transform .25s cubic-bezier(.16, 1, .3, 1);
+  }
+  .open .overlay { opacity: 1; pointer-events: auto; }
+  .open .sheet { transform: translateX(0); }
+  .sheet-head { padding: 18px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: flex-start; gap: 12px; }
+  .sheet-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
+  .sheet-head p { margin: 2px 0 0; font-size: 13px; color: var(--muted-fg); }
+  .sheet-head .icon-btn { margin-left: auto; color: var(--muted-fg); }
+  .sheet-body { flex: 1; overflow-y: auto; padding: 20px 24px 24px; }
+  .sheet-foot { border-top: 1px solid var(--border); padding: 14px 24px; display: flex; gap: 8px; justify-content: flex-end; background: var(--card); }
+
+  .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field.full { grid-column: 1 / -1; }
+  .field label { font-size: 13px; font-weight: 500; }
+  .field input, .field textarea, .field select {
+    height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--card); font: inherit; color: var(--fg); width: 100%;
+  }
+  .field textarea { height: auto; padding: 8px 10px; resize: vertical; min-height: 64px; }
+  .field input:focus, .field textarea:focus { outline: 0; border-color: var(--primary); box-shadow: 0 0 0 3px oklch(0.515 0.088 181 / .15); }
+  .hint { font-size: 12px; color: var(--muted-fg); }
+  .checkline { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .checkline input { width: 16px; height: 16px; accent-color: var(--danger); }
+  .section-title { margin: 4px 0 10px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-fg); }
+
+  .divider { height: 1px; background: var(--border); margin: 18px 0; }
+
+  /* ── Toast + catatan pratinjau ─────────────────────────── */
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; translate: -50% 0; z-index: 60;
+    background: var(--fg); color: var(--bg);
+    padding: 10px 16px; border-radius: 10px; font-size: 13px;
+    box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .4);
+    opacity: 0; transform: translateY(8px); pointer-events: none;
+    transition: opacity .18s, transform .18s;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  .preview-note {
+    position: fixed; right: 16px; bottom: 16px; z-index: 40;
+    background: #fff; border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 12px; font-size: 12px; color: var(--muted-fg);
+    box-shadow: 0 8px 24px -12px rgba(0, 0, 0, .25);
+  }
+  .preview-note b { color: var(--fg); font-weight: 600; }
+
+  /* ── Responsif ─────────────────────────────────────────── */
+  @media (min-width: 1100px) {
+    .qrow { flex-direction: row; align-items: flex-start; gap: 24px; }
+    .qactions { padding-left: 0; width: 300px; flex: none; justify-content: flex-end; }
+  }
+
+  @media (max-width: 1099px) {
+    .content { padding: 24px 20px 40px; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 899px) {
+    .sidebar { display: none; }
+    .topbar { display: flex; }
+    .content { padding: 20px 16px 40px; gap: 20px; }
+  }
+
+  @media (max-width: 560px) {
+    .kpi { padding: 14px 16px; }
+    .kpi-value { font-size: 20px; }
+    .kpi-icon { width: 32px; height: 32px; }
+    .card-head { padding: 16px 16px 0; }
+    .card-body { padding: 14px 16px 16px; }
+    .queue-toolbar { padding: 12px 16px; }
+    .qrow { padding: 14px 16px; }
+    .qnum { width: 36px; height: 36px; font-size: 15px; }
+    .qactions { padding-left: 0; }
+    .qactions .btn { flex: 1 1 auto; }
+    .qactions .spacer { margin-left: 0; }
+    .qstatus { margin-left: 0; }
+    .checkin-row { padding: 12px 16px; flex-wrap: wrap; }
+    .checkin-time { margin-left: 0; }
+    .checkin-row .btn { margin-left: auto; }
+    .head-actions { width: 100%; }
+    .head-actions .btn { flex: 1; }
+    .form-grid { grid-template-columns: 1fr; }
+    .preview-note { display: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ── Sidebar ─────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <a href="#" class="brand">
+      <span class="brand-mark"><i data-lucide="paw-print" class="ic"></i></span>
+      <span class="brand-name">Klinik Hewan</span>
+    </a>
+
+    <nav class="nav" aria-label="Menu utama">
+      <div>
+        <p class="nav-group-title">Operasional</p>
+        <ul>
+          <li><a class="nav-item" href="#"><i data-lucide="layout-dashboard" class="ic"></i>Beranda</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="calendar-days" class="ic"></i>Jadwal</a></li>
+          <li><a class="nav-item active" href="#" aria-current="page"><i data-lucide="list-ordered" class="ic"></i>Antrean</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="users" class="ic"></i>Pasien<i data-lucide="chevron-down" class="ic chev"></i></a></li>
+        </ul>
+      </div>
+      <div>
+        <p class="nav-group-title">Klinis</p>
+        <ul>
+          <li><a class="nav-item" href="#"><i data-lucide="stethoscope" class="ic"></i>Rekam medis</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="pill" class="ic"></i>Farmasi</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="syringe" class="ic"></i>Vaksinasi</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="bed-double" class="ic"></i>Rawat inap</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="scissors" class="ic"></i>Grooming</a></li>
+        </ul>
+      </div>
+      <div>
+        <p class="nav-group-title">Keuangan</p>
+        <ul>
+          <li><a class="nav-item" href="#"><i data-lucide="receipt" class="ic"></i>Kasir</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="chart-column" class="ic"></i>Laporan</a></li>
+        </ul>
+      </div>
+      <div>
+        <p class="nav-group-title">Sistem</p>
+        <ul>
+          <li><span class="nav-item" aria-disabled="true"><i data-lucide="bell" class="ic"></i>Pengingat<span class="soon">segera</span></span></li>
+          <li><a class="nav-item" href="#"><i data-lucide="user-cog" class="ic"></i>Pegawai</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="settings" class="ic"></i>Pengaturan</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="scroll-text" class="ic"></i>Audit log</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="user">
+        <span class="avatar">AP</span>
+        <div style="min-width:0">
+          <p class="user-name" style="margin:0">drh. Ayu Prameswari</p>
+          <p class="user-role" style="margin:0">Owner</p>
+        </div>
+        <form><button class="icon-btn" type="button" aria-label="Keluar" title="Keluar"><i data-lucide="log-out" class="ic"></i></button></form>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Main ────────────────────────────────────────────── -->
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn" type="button" aria-label="Buka menu"><i data-lucide="menu" class="ic"></i></button>
+      <h1>Antrean</h1>
+    </header>
+
+    <main class="content">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Sabtu, 28 November 2026</p>
+          <h1>Antrean</h1>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-outline" type="button" onclick="toast('Antrean dimuat ulang')"><i data-lucide="refresh-cw" class="ic"></i>Muat ulang</button>
+          <button class="btn" type="button" onclick="toast('Sheet tambah pasien dibuka')"><i data-lucide="plus" class="ic"></i>Tambah pasien</button>
+        </div>
+      </div>
+
+      <!-- KPI -->
+      <section class="kpis" aria-label="Ringkasan antrean">
+        <div class="card kpi">
+          <div>
+            <p class="kpi-label">Menunggu</p>
+            <p class="kpi-value tabular">2</p>
+            <p class="kpi-hint">1 pasien darurat</p>
+          </div>
+          <span class="kpi-icon danger"><i data-lucide="hourglass" class="ic"></i></span>
+        </div>
+        <div class="card kpi">
+          <div>
+            <p class="kpi-label">Sedang diperiksa</p>
+            <p class="kpi-value tabular">1</p>
+            <p class="kpi-hint">Ruang 1 &amp; 2</p>
+          </div>
+          <span class="kpi-icon"><i data-lucide="stethoscope" class="ic"></i></span>
+        </div>
+        <div class="card kpi">
+          <div>
+            <p class="kpi-label">Selesai hari ini</p>
+            <p class="kpi-value tabular">7</p>
+            <p class="kpi-hint">Kunjungan selesai</p>
+          </div>
+          <span class="kpi-icon"><i data-lucide="circle-check" class="ic"></i></span>
+        </div>
+        <div class="card kpi">
+          <div>
+            <p class="kpi-label">Rata-rata tunggu</p>
+            <p class="kpi-value tabular">14 mnt</p>
+            <p class="kpi-hint">Dari 9 pasien</p>
+          </div>
+          <span class="kpi-icon"><i data-lucide="clock" class="ic"></i></span>
+        </div>
+      </section>
+
+      <!-- Siap check-in -->
+      <section class="card checkin">
+        <div class="card-head" style="display:flex;align-items:flex-start;gap:10px;padding-bottom:16px">
+          <span class="kpi-icon" style="width:32px;height:32px"><i data-lucide="inbox" class="ic"></i></span>
+          <div>
+            <h2 class="card-title">Siap check-in <span class="badge badge-primary">2</span></h2>
+            <p class="card-desc">Booking terkonfirmasi untuk hari ini.</p>
+          </div>
+        </div>
+        <div class="checkin-list">
+          <div class="checkin-row">
+            <span class="checkin-avatar"><i data-lucide="cat" class="ic"></i></span>
+            <div>
+              <p class="checkin-name" style="margin:0">Luna · Kucing</p>
+              <p class="checkin-meta" style="margin:0">Rina Wijaya &middot; drh. Bagas Saputra</p>
+            </div>
+            <span class="checkin-time tabular">09:30</span>
+            <button class="btn btn-sm" type="button" onclick="checkIn(this, 'Luna', '06')">Check-in</button>
+          </div>
+          <div class="checkin-row">
+            <span class="checkin-avatar"><i data-lucide="cat" class="ic"></i></span>
+            <div>
+              <p class="checkin-name" style="margin:0">Kopi · Kucing</p>
+              <p class="checkin-meta" style="margin:0">Andi Pratama &middot; drh. Ayu Prameswari</p>
+            </div>
+            <span class="checkin-time tabular">10:15</span>
+            <button class="btn btn-sm" type="button" onclick="checkIn(this, 'Kopi', '07')">Check-in</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Jalur darurat -->
+      <section class="card" style="border-color: oklch(0.55 0.2 27 / .4)">
+        <div class="card-head" style="padding-bottom:16px">
+          <h2 class="card-title" style="color:var(--danger)">
+            <i data-lucide="triangle-alert" class="ic"></i>
+            Jalur darurat <span class="badge badge-danger">1</span>
+          </h2>
+          <p class="card-desc">Pasien prioritas ditangani lebih dulu.</p>
+        </div>
+        <div class="card-body flush">
+          <ul class="queue-list">
+            <li>
+              <div class="qrow is-urgent">
+                <div class="qmain">
+                  <span class="qnum tabular">03</span>
+                  <div class="qbody">
+                    <div class="qline">
+                      <p class="qname">Cimol</p>
+                      <span class="qspecies">Kucing</span>
+                      <span class="badge badge-danger-outline"><i data-lucide="triangle-alert" class="ic ic-sm"></i>Darurat</span>
+                      <span class="qstatus"><span class="badge badge-warning">Menunggu</span></span>
+                    </div>
+                    <p class="qowner">Sari Dewi &middot; <span class="tabular">62813 8899 2211</span></p>
+                    <p class="qcomplaint">Sesak napas sejak subuh</p>
+                    <p class="qmeta">
+                      <span><i data-lucide="stethoscope" class="ic ic-sm"></i>drh. Ayu Prameswari</span>
+                      <span class="wait late"><i data-lucide="clock" class="ic ic-sm"></i>Menunggu 34 mnt</span>
+                    </p>
+                  </div>
+                </div>
+                <div class="qactions">
+                  <button class="btn btn-danger btn-sm" type="button" onclick="toast('Cimol dipanggil ke ruang darurat')">Periksa darurat</button>
+                  <button class="btn btn-outline btn-sm" type="button" data-triage="Cimol"><i data-lucide="heart-pulse" class="ic ic-sm"></i>Triase</button>
+                </div>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Antrean reguler -->
+      <section class="card">
+        <div class="card-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:16px">
+          <h2 class="card-title"><i data-lucide="list-ordered" class="ic"></i>Antrean reguler <span class="badge">5</span></h2>
+        </div>
+
+        <div class="queue-toolbar">
+          <div class="search">
+            <i data-lucide="search" class="ic ic-sm"></i>
+            <input id="q" type="search" placeholder="Cari hewan, pemilik, atau dokter…" aria-label="Cari antrean" />
+          </div>
+          <div class="chips" role="group" aria-label="Filter status">
+            <button class="chip active" data-filter="all" type="button">Semua <span class="count">5</span></button>
+            <button class="chip" data-filter="checked_in" type="button">Menunggu <span class="count">1</span></button>
+            <button class="chip" data-filter="triaged" type="button">Triase <span class="count">1</span></button>
+            <button class="chip" data-filter="in_exam" type="button">Diperiksa <span class="count">1</span></button>
+            <button class="chip" data-filter="awaiting_payment" type="button">Menunggu bayar <span class="count">1</span></button>
+            <button class="chip" data-filter="completed" type="button">Selesai <span class="count">1</span></button>
+          </div>
+        </div>
+
+        <ul class="queue-list" id="queue">
+          <!-- 01 -->
+          <li data-status="checked_in" data-search="milo anjing budi santoso ayu muntah">
+            <div class="qrow">
+              <div class="qmain">
+                <span class="qnum tabular">01</span>
+                <div class="qbody">
+                  <div class="qline">
+                    <p class="qname">Milo</p>
+                    <span class="qspecies">Anjing</span>
+                    <span class="qstatus"><span class="badge badge-warning">Menunggu</span></span>
+                  </div>
+                  <p class="qowner">Budi Santoso &middot; <span class="tabular">62812 3456 7890</span></p>
+                  <p class="qcomplaint">Muntah sejak pagi</p>
+                  <p class="qmeta">
+                    <span><i data-lucide="stethoscope" class="ic ic-sm"></i>drh. Ayu Prameswari</span>
+                    <span class="wait ok"><i data-lucide="clock" class="ic ic-sm"></i>Menunggu 6 mnt</span>
+                  </p>
+                </div>
+              </div>
+              <div class="qactions">
+                <button class="btn btn-sm" type="button" onclick="toast('Milo dipanggil')">Panggil</button>
+                <button class="btn btn-outline btn-sm" type="button" data-triage="Milo"><i data-lucide="heart-pulse" class="ic ic-sm"></i>Triase</button>
+                <button class="btn btn-ghost btn-sm spacer" type="button" aria-label="Aksi lain" onclick="toast('Menu aksi: batalkan / pindah dokter')"><i data-lucide="ellipsis" class="ic"></i></button>
+              </div>
+            </div>
+          </li>
+
+          <!-- 02 -->
+          <li data-status="triaged" data-search="luna kucing rina wijaya bagas tidak makan">
+            <div class="qrow">
+              <div class="qmain">
+                <span class="qnum tabular">02</span>
+                <div class="qbody">
+                  <div class="qline">
+                    <p class="qname">Luna</p>
+                    <span class="qspecies">Kucing</span>
+                    <span class="qstatus"><span class="badge badge-info">Triase selesai</span></span>
+                  </div>
+                  <p class="qowner">Rina Wijaya &middot; <span class="tabular">62811 2233 4455</span></p>
+                  <p class="qcomplaint">Tidak mau makan 2 hari</p>
+                  <p class="qmeta">
+                    <span><i data-lucide="stethoscope" class="ic ic-sm"></i>drh. Bagas Saputra</span>
+                    <span class="wait warn"><i data-lucide="clock" class="ic ic-sm"></i>Menunggu 18 mnt</span>
+                  </p>
+                </div>
+              </div>
+              <div class="qactions">
+                <button class="btn btn-sm" type="button" onclick="toast('Luna masuk ruang periksa')">Mulai periksa</button>
+                <button class="btn btn-outline btn-sm" type="button" data-triage="Luna"><i data-lucide="heart-pulse" class="ic ic-sm"></i>Ubah triase</button>
+              </div>
+            </div>
+          </li>
+
+          <!-- 04 -->
+          <li data-status="in_exam" data-search="boni anjing andi pratama ayu luka kaki">
+            <div class="qrow">
+              <div class="qmain">
+                <span class="qnum tabular">04</span>
+                <div class="qbody">
+                  <div class="qline">
+                    <p class="qname">Boni</p>
+                    <span class="qspecies">Anjing</span>
+                    <span class="qstatus"><span class="badge badge-soft-primary">Diperiksa</span></span>
+                  </div>
+                  <p class="qowner">Andi Pratama &middot; <span class="tabular">62815 6677 8899</span></p>
+                  <p class="qcomplaint">Luka di kaki belakang</p>
+                  <p class="qmeta">
+                    <span><i data-lucide="stethoscope" class="ic ic-sm"></i>drh. Ayu Prameswari</span>
+                    <span class="wait warn"><i data-lucide="clock" class="ic ic-sm"></i>Mulai 24 mnt lalu</span>
+                  </p>
+                </div>
+              </div>
+              <div class="qactions">
+                <button class="btn btn-sm" type="button" onclick="toast('Boni selesai diperiksa')">Selesai periksa</button>
+                <a class="btn btn-outline btn-sm" href="#"><i data-lucide="file-text" class="ic ic-sm"></i>Rekam medis</a>
+              </div>
+            </div>
+          </li>
+
+          <!-- 05 -->
+          <li data-status="awaiting_payment" data-search="oyen kucing sari dewi bagas vaksin">
+            <div class="qrow">
+              <div class="qmain">
+                <span class="qnum tabular">05</span>
+                <div class="qbody">
+                  <div class="qline">
+                    <p class="qname">Oyen</p>
+                    <span class="qspecies">Kucing</span>
+                    <span class="qstatus"><span class="badge badge-warning">Menunggu bayar</span></span>
+                  </div>
+                  <p class="qowner">Sari Dewi &middot; <span class="tabular">62813 8899 2211</span></p>
+                  <p class="qcomplaint">Vaksin tahunan</p>
+                  <p class="qmeta">
+                    <span><i data-lucide="stethoscope" class="ic ic-sm"></i>drh. Bagas Saputra</span>
+                    <span class="wait late"><i data-lucide="clock" class="ic ic-sm"></i>Menunggu 41 mnt</span>
+                  </p>
+                </div>
+              </div>
+              <div class="qactions">
+                <button class="btn btn-sm" type="button" onclick="toast('Membuka kasir untuk Oyen')">Ke kasir</button>
+                <button class="btn btn-ghost btn-sm" type="button" onclick="toast('Detail tagihan dibuka')"><i data-lucide="receipt" class="ic ic-sm"></i>Tagihan</button>
+              </div>
+            </div>
+          </li>
+
+          <!-- 06 -->
+          <li data-status="completed" data-search="mochi kucing rina wijaya bagas kontrol">
+            <div class="qrow" style="opacity:.72">
+              <div class="qmain">
+                <span class="qnum tabular">06</span>
+                <div class="qbody">
+                  <div class="qline">
+                    <p class="qname">Mochi</p>
+                    <span class="qspecies">Kucing</span>
+                    <span class="qstatus"><span class="badge badge-success"><i data-lucide="check" class="ic ic-sm"></i>Selesai</span></span>
+                  </div>
+                  <p class="qowner">Rina Wijaya &middot; <span class="tabular">62811 2233 4455</span></p>
+                  <p class="qcomplaint">Kontrol pasca operasi</p>
+                  <p class="qmeta">
+                    <span><i data-lucide="stethoscope" class="ic ic-sm"></i>drh. Bagas Saputra</span>
+                    <span class="wait ok"><i data-lucide="clock" class="ic ic-sm"></i>Selesai 09:12</span>
+                  </p>
+                </div>
+              </div>
+              <div class="qactions">
+                <a class="btn btn-outline btn-sm" href="#"><i data-lucide="file-text" class="ic ic-sm"></i>Lihat rekam medis</a>
+              </div>
+            </div>
+          </li>
+        </ul>
+
+        <div class="empty" id="empty" hidden>
+          Tidak ada pasien yang cocok dengan filter ini.
+          <div><button class="btn btn-outline btn-sm" type="button" onclick="resetFilter()">Reset filter</button></div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ── Sheet triase ───────────────────────────────────────── -->
+<div id="sheetWrap">
+  <div class="overlay" onclick="closeSheet()"></div>
+  <aside class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head">
+      <div>
+        <h2 id="sheetTitle">Triase — Milo</h2>
+        <p>Isi tanda vital lalu simpan. Status berubah ke “Triase selesai”.</p>
+      </div>
+      <button class="icon-btn" type="button" aria-label="Tutup" onclick="closeSheet()"><i data-lucide="x" class="ic"></i></button>
+    </div>
+    <div class="sheet-body">
+      <p class="section-title">Tanda vital</p>
+      <div class="form-grid">
+        <div class="field"><label for="t">Suhu (°C)</label><input id="t" inputmode="decimal" placeholder="38.5" /></div>
+        <div class="field"><label for="hr">Denyut (bpm)</label><input id="hr" inputmode="numeric" placeholder="120" /></div>
+        <div class="field"><label for="rr">Napas (/menit)</label><input id="rr" inputmode="numeric" placeholder="30" /></div>
+        <div class="field"><label for="w">Berat (kg)</label><input id="w" inputmode="decimal" placeholder="4.2" /></div>
+        <div class="field"><label for="bcs">BCS (1–9)</label><input id="bcs" inputmode="numeric" placeholder="5" /></div>
+        <div class="field"><label for="crt">CRT (detik)</label><input id="crt" inputmode="decimal" placeholder="1.5" /></div>
+        <div class="field"><label for="mm">Membran mukosa</label><input id="mm" placeholder="pink" /></div>
+        <div class="field"><label for="pain">Skala nyeri (0–4)</label><input id="pain" inputmode="numeric" placeholder="2" /></div>
+        <div class="field full"><label for="note">Catatan</label><textarea id="note" placeholder="Opsional"></textarea></div>
+      </div>
+
+      <div class="divider"></div>
+
+      <label class="checkline"><input type="checkbox" /> Tandai darurat (jalur prioritas)</label>
+      <p class="hint" style="margin:6px 0 0 24px">Darurat wajib bila keluhan berisi kejang, sesak, atau perdarahan.</p>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-outline" type="button" onclick="closeSheet()">Batal</button>
+      <button class="btn" type="button" onclick="saveTriage()">Simpan triase</button>
+    </div>
+  </aside>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="preview-note"><b>Pratinjau statis</b> · Opsi A · data contoh</div>
+
+<script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>
+  if (window.lucide) lucide.createIcons();
+
+  // ── Filter + pencarian (demo) ───────────────────────────
+  var activeFilter = 'all';
+  var items = Array.prototype.slice.call(document.querySelectorAll('#queue > li'));
+  var empty = document.getElementById('empty');
+
+  function applyFilter() {
+    var q = (document.getElementById('q').value || '').toLowerCase().trim();
+    var shown = 0;
+    items.forEach(function (li) {
+      var statusOk = activeFilter === 'all' || li.dataset.status === activeFilter;
+      var textOk = !q || li.textContent.toLowerCase().indexOf(q) !== -1;
+      var visible = statusOk && textOk;
+      li.hidden = !visible;
+      if (visible) shown++;
+    });
+    empty.hidden = shown !== 0;
+  }
+
+  document.querySelectorAll('.chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      document.querySelectorAll('.chip').forEach(function (c) { c.classList.remove('active'); });
+      chip.classList.add('active');
+      activeFilter = chip.dataset.filter;
+      applyFilter();
+    });
+  });
+  document.getElementById('q').addEventListener('input', applyFilter);
+
+  function resetFilter() {
+    activeFilter = 'all';
+    document.getElementById('q').value = '';
+    document.querySelectorAll('.chip').forEach(function (c) {
+      c.classList.toggle('active', c.dataset.filter === 'all');
+    });
+    applyFilter();
+  }
+
+  // ── Sheet triase ────────────────────────────────────────
+  var wrap = document.getElementById('sheetWrap');
+  var title = document.getElementById('sheetTitle');
+  var lastFocus = null;
+
+  document.addEventListener('click', function (e) {
+    var trigger = e.target.closest('[data-triage]');
+    if (!trigger) return;
+    lastFocus = trigger;
+    title.textContent = 'Triase — ' + trigger.dataset.triage;
+    wrap.classList.add('open');
+    setTimeout(function () {
+      var first = document.getElementById('t');
+      if (first) first.focus();
+    }, 80);
+  });
+
+  function closeSheet() {
+    wrap.classList.remove('open');
+    if (lastFocus) lastFocus.focus();
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && wrap.classList.contains('open')) closeSheet();
+  });
+  function saveTriage() {
+    closeSheet();
+    toast('Triase disimpan');
+  }
+
+  // ── Check-in demo ───────────────────────────────────────
+  function checkIn(btn, pet, number) {
+    btn.disabled = true;
+    btn.textContent = 'Sudah check-in';
+    btn.className = 'btn btn-outline btn-sm';
+    toast(pet + ' masuk antrean nomor ' + number);
+  }
+
+  // ── Toast ───────────────────────────────────────────────
+  var toastEl = document.getElementById('toast');
+  var toastTimer;
+  function toast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
+  }
+</script>
+</body>
+</html>

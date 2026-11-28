@@ -1,0 +1,1039 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pratinjau · Antrean — panel pasien aktif</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600;700&display=swap" rel="stylesheet" />
+<style>
+  /* Token sama dengan src/app/globals.css. */
+  :root {
+    --bg: oklch(0.982 0.004 80);
+    --fg: oklch(0.235 0.012 55);
+    --card: #fff;
+    --secondary: oklch(0.955 0.008 75);
+    --muted: oklch(0.962 0.006 75);
+    --muted-fg: oklch(0.53 0.014 55);
+    --accent: oklch(0.955 0.024 180);
+    --accent-fg: oklch(0.36 0.06 181);
+    --primary: oklch(0.515 0.088 181);
+    --primary-fg: oklch(0.99 0.005 180);
+    --border: oklch(0.9 0.009 70);
+    --danger: oklch(0.55 0.2 27);
+    --warning: oklch(0.52 0.13 60);
+    --success: oklch(0.55 0.15 150);
+    --info: oklch(0.52 0.18 260);
+    --sidebar: oklch(0.28 0.045 186);
+    --sidebar-fg: oklch(0.93 0.012 180);
+    --sidebar-accent: oklch(0.36 0.055 184);
+    --sidebar-border: rgba(255, 255, 255, .1);
+    --radius: 12px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, .font-heading { font-family: Poppins, ui-sans-serif, system-ui, sans-serif; letter-spacing: -.015em; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  a { color: inherit; text-decoration: none; }
+  svg.lucide, .ic { width: 18px; height: 18px; stroke-width: 1.8; flex: none; }
+  .ic-sm { width: 14px !important; height: 14px !important; }
+  .tabular { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+  /* ── Shell ─────────────────────────────────────────────── */
+  .app { display: flex; min-height: 100dvh; }
+
+  .sidebar {
+    width: 272px; flex: none; background: var(--sidebar); color: var(--sidebar-fg);
+    display: flex; flex-direction: column; position: sticky; top: 0; height: 100dvh;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 20px; flex: none; }
+  .brand-mark {
+    width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
+    background: oklch(0.72 0.11 178); color: oklch(0.22 0.04 186);
+  }
+  .brand-name { font-family: Poppins, sans-serif; font-weight: 600; font-size: 15px; color: #fff; }
+
+  .nav { flex: 1; overflow-y: auto; padding: 8px 12px 16px; display: flex; flex-direction: column; gap: 18px; }
+  .nav::-webkit-scrollbar { width: 0; }
+  .nav-group-title {
+    margin: 0 0 6px; padding: 0 12px; font-size: 11px; font-weight: 500;
+    letter-spacing: .08em; text-transform: uppercase; color: oklch(0.93 0.012 180 / .55);
+  }
+  .nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .nav-item {
+    display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px;
+    border-radius: 8px; font-size: 14px; color: oklch(0.93 0.012 180 / .85);
+    transition: background .15s, color .15s;
+  }
+  .nav-item:hover { background: oklch(0.36 0.055 184 / .5); color: #fff; }
+  .nav-item.active { background: var(--sidebar-accent); color: #fff; font-weight: 500; }
+  .nav-item .soon { margin-left: auto; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; opacity: .55; }
+  .nav-item[aria-disabled="true"] { opacity: .45; cursor: default; }
+  .nav-item .chev { margin-left: auto; opacity: .7; }
+
+  .sidebar-foot { flex: none; border-top: 1px solid var(--sidebar-border); padding: 12px; }
+  .user { display: flex; align-items: center; gap: 12px; padding: 6px 8px; border-radius: 8px; }
+  .avatar {
+    width: 36px; height: 36px; border-radius: 50%; flex: none; background: var(--sidebar-accent);
+    color: #fff; display: grid; place-items: center; font-size: 11px; font-weight: 600;
+  }
+  .user-name { font-size: 14px; font-weight: 500; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-role { font-size: 12px; color: oklch(0.93 0.012 180 / .65); }
+  .user form { margin-left: auto; }
+  .icon-btn {
+    display: grid; place-items: center; width: 36px; height: 36px; border: 0;
+    background: transparent; border-radius: 8px; color: oklch(0.93 0.012 180 / .7);
+  }
+  .icon-btn:hover { background: oklch(0.36 0.055 184 / .6); color: #fff; }
+
+  .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .topbar {
+    display: none; align-items: center; gap: 8px; height: 56px; padding: 0 8px;
+    border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 30;
+    background: oklch(0.982 0.004 80 / .9); backdrop-filter: blur(6px);
+  }
+  .topbar h1 { font-size: 16px; margin: 0; font-weight: 600; }
+
+  .content { width: 100%; max-width: 1180px; margin: 0 auto; padding: 28px 32px 48px; display: flex; flex-direction: column; gap: 20px; }
+
+  /* ── Header ────────────────────────────────────────────── */
+  .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .eyebrow { margin: 0; font-size: 13px; color: var(--muted-fg); }
+  .page-head h1 { margin: 4px 0 0; font-size: 24px; font-weight: 600; }
+  .head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  /* ── Tombol & badge ────────────────────────────────────── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid transparent;
+    background: var(--primary); color: var(--primary-fg); font-size: 14px; font-weight: 500;
+    white-space: nowrap; transition: background .15s, border-color .15s, color .15s;
+  }
+  .btn:hover { background: oklch(0.47 0.085 181); }
+  .btn-outline { background: var(--card); border-color: var(--border); color: var(--fg); }
+  .btn-outline:hover { background: var(--muted); }
+  .btn-ghost { background: transparent; color: var(--muted-fg); }
+  .btn-ghost:hover { background: var(--muted); color: var(--fg); }
+  .btn-ghost-danger { background: transparent; color: var(--danger); }
+  .btn-ghost-danger:hover { background: oklch(0.55 0.2 27 / .08); }
+  .btn-danger { background: var(--danger); }
+  .btn-danger:hover { background: oklch(0.48 0.19 27); }
+  .btn-sm { height: 32px; padding: 0 12px; font-size: 13px; }
+  .btn:disabled { opacity: .55; cursor: default; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px;
+    border-radius: 999px; font-size: 11px; font-weight: 500; white-space: nowrap;
+    background: var(--secondary); border: 1px solid transparent;
+  }
+  .badge-primary { background: var(--primary); color: var(--primary-fg); }
+  .badge-danger { background: var(--danger); color: #fff; }
+  .badge-danger-outline { background: transparent; border-color: oklch(0.55 0.2 27 / .35); color: var(--danger); }
+  .badge-warning { background: oklch(0.52 0.13 60 / .12); color: var(--warning); }
+  .badge-info { background: oklch(0.52 0.18 260 / .1); color: var(--info); }
+  .badge-success { background: oklch(0.55 0.15 150 / .12); color: var(--success); }
+  .badge-soft-primary { background: var(--accent); color: var(--accent-fg); }
+  .badge-outline { background: transparent; border-color: var(--border); color: var(--muted-fg); }
+
+  /* ── Kartu & statistik ─────────────────────────────────── */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); }
+  .card-head { padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .card-title { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+  .card-desc { margin: 2px 0 0; font-size: 12px; color: var(--muted-fg); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .stat { padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+  .stat-icon {
+    width: 34px; height: 34px; flex: none; border-radius: 9px;
+    background: var(--accent); color: var(--accent-fg); display: grid; place-items: center;
+  }
+  .stat-icon.danger { background: oklch(0.55 0.2 27 / .1); color: var(--danger); }
+  .stat-icon.success { background: oklch(0.55 0.15 150 / .12); color: var(--success); }
+  .stat-label { margin: 0; font-size: 11px; font-weight: 500; letter-spacing: .05em; text-transform: uppercase; color: var(--muted-fg); }
+  .stat-value { margin: 1px 0 0; font-family: Poppins, sans-serif; font-size: 20px; font-weight: 600; line-height: 1.2; }
+
+  /* ── Banner check-in ───────────────────────────────────── */
+  .checkin-bar {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 12px 16px; border-color: oklch(0.515 0.088 181 / .3); background: var(--accent);
+  }
+  .checkin-bar .stat-icon { background: var(--card); }
+  .checkin-text { min-width: 150px; }
+  .checkin-text strong { display: block; font-size: 13px; }
+  .checkin-text span { font-size: 12px; color: var(--accent-fg); opacity: .8; }
+  .checkin-items { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+  .checkin-item {
+    display: inline-flex; align-items: center; gap: 10px; padding: 4px 4px 4px 12px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 9px;
+  }
+  .checkin-item .who { font-size: 13px; font-weight: 500; }
+  .checkin-item .time { font-size: 12px; color: var(--muted-fg); }
+
+  /* ── Grid utama: panel aktif dominan + antrean berikutnya ─ */
+  .board { display: grid; grid-template-columns: minmax(0, 1.62fr) minmax(320px, 1fr); gap: 20px; align-items: stretch; }
+
+  .hero {
+    position: relative; overflow: hidden;
+    background: radial-gradient(120% 90% at 0% 0%, oklch(0.955 0.024 180 / .85), #fff 58%);
+    border-color: oklch(0.515 0.088 181 / .28);
+    padding: 20px 24px 22px;
+    display: flex; flex-direction: column; min-height: 392px;
+  }
+  .hero.is-urgent {
+    background: radial-gradient(120% 90% at 0% 0%, oklch(0.55 0.2 27 / .1), #fff 58%);
+    border-color: oklch(0.55 0.2 27 / .32);
+  }
+  .hero::before {
+    content: ""; position: absolute; inset: 0 0 auto 0; height: 4px;
+    background: var(--primary);
+  }
+  .hero.is-urgent::before { background: var(--danger); }
+
+  .hero-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; justify-content: space-between; }
+  .live { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--accent-fg); }
+  .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--success); box-shadow: 0 0 0 4px oklch(0.55 0.15 150 / .15); }
+  .hero.is-urgent .live { color: var(--danger); }
+  .hero.is-urgent .live-dot { background: var(--danger); box-shadow: 0 0 0 4px oklch(0.55 0.2 27 / .15); }
+  .hero-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .hero-room { font-size: 12px; color: var(--muted-fg); margin-left: 4px; }
+
+  .hero-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: center; flex: 1; padding: 8px 0 4px; }
+  .hero-number-wrap { text-align: left; }
+  .hero-label { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted-fg); }
+  .hero-number {
+    margin: 0; font-family: Poppins, sans-serif; font-weight: 700; line-height: .82;
+    font-size: clamp(88px, 11.5vw, 136px); letter-spacing: -.05em;
+    color: var(--accent-fg);
+  }
+  .hero.is-urgent .hero-number { color: var(--danger); }
+  .hero-since { margin: 10px 0 0; font-size: 12px; color: var(--muted-fg); }
+
+  .hero-info { min-width: 0; }
+  .hero-name { margin: 0; font-family: Poppins, sans-serif; font-size: 26px; font-weight: 600; line-height: 1.15; }
+  .hero-name span { font-family: Inter, sans-serif; font-size: 13px; font-weight: 400; color: var(--muted-fg); display: block; margin-top: 4px; letter-spacing: 0; }
+  .hero-owner { margin: 8px 0 0; font-size: 14px; color: var(--muted-fg); }
+  .hero-owner a { color: var(--fg); border-bottom: 1px dotted var(--input); }
+  .hero-complaint { margin: 10px 0 0; font-size: 15px; font-weight: 500; }
+  .hero-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12px; color: var(--muted-fg); }
+  .hero-meta span { display: inline-flex; align-items: center; gap: 6px; }
+
+  .vitals { margin-top: 14px; padding: 10px 12px; background: oklch(1 0 0 / .65); border: 1px solid var(--border); border-radius: 10px; }
+  .vitals-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .vitals-head p { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-fg); }
+  .vitals-head .link { border: 0; background: none; padding: 0; font-size: 12px; font-weight: 500; color: var(--primary); }
+  .vital-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .vital { min-width: 0; }
+  .vital b { display: block; font-size: 15px; font-weight: 600; }
+  .vital small { display: block; font-size: 11px; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vitals-empty { margin: 0; font-size: 12px; color: var(--muted-fg); }
+
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .hero-actions .btn { height: 40px; }
+  .hero-actions .push { margin-left: auto; }
+
+  .hero-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border); }
+  .flag {
+    display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px;
+    border-radius: 999px; border: 1px solid var(--border); background: oklch(1 0 0 / .6);
+    font-size: 12px; color: var(--muted-fg);
+  }
+  .flag-danger { border-color: oklch(0.55 0.2 27 / .35); background: oklch(0.55 0.2 27 / .07); color: var(--danger); font-weight: 500; }
+
+  .hero-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 32px 0; }
+  .hero-empty .num {
+    font-family: Poppins, sans-serif; font-size: 64px; font-weight: 700; line-height: 1;
+    color: var(--border); letter-spacing: -.04em;
+  }
+  .hero-empty p { margin: 0; font-size: 14px; color: var(--muted-fg); max-width: 320px; }
+
+  /* ── Antrean berikutnya ───────────────────────────────── */
+  .next-card { display: flex; flex-direction: column; }
+  .next-tools { padding: 0 16px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .search { position: relative; }
+  .search .ic { position: absolute; left: 9px; top: 50%; translate: 0 -50%; color: var(--muted-fg); }
+  .search input {
+    width: 100%; height: 34px; padding: 0 10px 0 32px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--card); font: inherit; color: var(--fg);
+  }
+  .search input::placeholder { color: var(--muted-fg); }
+  .search input:focus { outline: 0; border-color: var(--primary); box-shadow: 0 0 0 3px oklch(0.515 0.088 181 / .15); }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip {
+    height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--card); color: var(--muted-fg); font-size: 12px;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .chip .count { font-size: 10px; opacity: .75; }
+  .chip:hover { background: var(--muted); }
+  .chip.active { background: var(--fg); border-color: var(--fg); color: var(--bg); }
+
+  .next-list { list-style: none; margin: 0; padding: 0; }
+  .next-list li { border-top: 1px solid var(--border); }
+  .next-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 16px; }
+  .next-row:hover { background: oklch(0.982 0.004 80 / .7); }
+  .next-row.is-urgent { background: oklch(0.55 0.2 27 / .045); }
+  .next-no {
+    width: 34px; height: 34px; flex: none; border-radius: 8px; background: var(--secondary);
+    display: grid; place-items: center; font-family: Poppins, sans-serif;
+    font-size: 14px; font-weight: 600;
+  }
+  .next-row.is-urgent .next-no { background: oklch(0.55 0.2 27 / .12); color: var(--danger); }
+  .next-body { min-width: 0; flex: 1; }
+  .next-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  .next-name { margin: 0; font-size: 14px; font-weight: 600; }
+  .next-species { font-size: 11px; color: var(--muted-fg); }
+  .next-meta { margin: 1px 0 0; font-size: 12px; color: var(--muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .next-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+  .next-foot .wait { font-size: 11px; }
+  .next-actions { display: flex; flex-direction: column; gap: 4px; flex: none; }
+
+  .wait { font-weight: 500; display: inline-flex; align-items: center; gap: 4px; }
+  .wait.ok { color: var(--success); }
+  .wait.warn { color: var(--warning); }
+  .wait.late { color: var(--danger); }
+
+  .next-empty { padding: 26px 16px; text-align: center; color: var(--muted-fg); font-size: 13px; }
+
+  /* ── Riwayat ────────────────────────────────────────────── */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 720px; }
+  thead th {
+    text-align: left; padding: 10px 16px; font-size: 11px; font-weight: 600;
+    letter-spacing: .05em; text-transform: uppercase; color: var(--muted-fg);
+    background: oklch(0.982 0.004 80 / .7); border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody td { padding: 11px 16px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle; }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:hover { background: oklch(0.982 0.004 80 / .6); }
+  .t-no { font-family: Poppins, sans-serif; font-weight: 600; color: var(--muted-fg); }
+  .t-name { font-weight: 500; }
+  .t-sub { display: block; font-size: 11px; color: var(--muted-fg); }
+  .t-actions { text-align: right; white-space: nowrap; }
+  .table-foot {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    padding: 12px 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted-fg);
+  }
+  .table-foot .link { color: var(--primary); font-weight: 500; }
+
+  /* ── Sheet triase ──────────────────────────────────────── */
+  .overlay { position: fixed; inset: 0; z-index: 50; background: rgba(20, 24, 24, .4); opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .sheet {
+    position: fixed; z-index: 51; top: 0; right: 0; height: 100dvh; width: min(480px, 100%);
+    background: var(--card); border-left: 1px solid var(--border); display: flex; flex-direction: column;
+    transform: translateX(100%); transition: transform .25s cubic-bezier(.16, 1, .3, 1);
+  }
+  .open .overlay { opacity: 1; pointer-events: auto; }
+  .open .sheet { transform: translateX(0); }
+  .sheet-head { padding: 18px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: flex-start; gap: 12px; }
+  .sheet-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
+  .sheet-head p { margin: 2px 0 0; font-size: 13px; color: var(--muted-fg); }
+  .sheet-head .icon-btn { margin-left: auto; color: var(--muted-fg); }
+  .sheet-body { flex: 1; overflow-y: auto; padding: 20px 24px 24px; }
+  .sheet-foot { border-top: 1px solid var(--border); padding: 14px 24px; display: flex; gap: 8px; justify-content: flex-end; background: var(--card); }
+  .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field.full { grid-column: 1 / -1; }
+  .field label { font-size: 13px; font-weight: 500; }
+  .field input, .field textarea {
+    height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--card); font: inherit; color: var(--fg); width: 100%;
+  }
+  .field textarea { height: auto; padding: 8px 10px; resize: vertical; min-height: 64px; }
+  .field input:focus, .field textarea:focus { outline: 0; border-color: var(--primary); box-shadow: 0 0 0 3px oklch(0.515 0.088 181 / .15); }
+  .hint { font-size: 12px; color: var(--muted-fg); margin: 6px 0 0 24px; }
+  .section-title { margin: 0 0 10px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-fg); }
+  .divider { height: 1px; background: var(--border); margin: 18px 0; }
+  .checkline { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .checkline input { width: 16px; height: 16px; accent-color: var(--danger); }
+
+  /* ── Toast & catatan ───────────────────────────────────── */
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; translate: -50% 0; z-index: 60;
+    background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px;
+    font-size: 13px; box-shadow: 0 10px 30px -10px rgba(0, 0, 0, .4);
+    opacity: 0; transform: translateY(8px); pointer-events: none;
+    transition: opacity .18s, transform .18s;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .preview-note {
+    margin: 4px 0 0; text-align: center; font-size: 12px; color: var(--muted-fg);
+  }
+  .preview-note b { color: var(--fg); font-weight: 600; }
+
+  /* ── Responsif ─────────────────────────────────────────── */
+  @media (max-width: 1099px) {
+    .content { padding: 24px 20px 40px; }
+    .board { grid-template-columns: 1fr; }
+    .hero { min-height: 0; }
+    .next-actions { flex-direction: row; }
+  }
+  @media (max-width: 760px) {
+    table { min-width: 460px; }
+    thead th, tbody td { padding-left: 10px; padding-right: 10px; }
+    .col-owner, .col-doctor { display: none; }
+  }
+  @media (max-width: 899px) {
+    .sidebar { display: none; }
+    .topbar { display: flex; }
+    .content { padding: 20px 16px 40px; gap: 16px; }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 620px) {
+    .page-head h1 { font-size: 21px; }
+    .head-actions { width: 100%; }
+    .head-actions .btn { flex: 1; }
+    .hero { padding: 16px; }
+    .hero-grid { grid-template-columns: 1fr; gap: 10px; padding-top: 12px; }
+    .hero-number-wrap { display: block; }
+    .hero-number { font-size: 96px; margin-top: 2px; }
+    .hero-since { margin: 8px 0 0; }
+    .hero-name { font-size: 22px; }
+    .vital-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .hero-actions { gap: 6px; }
+    .hero-actions .btn { height: 38px; font-size: 13px; }
+    .hero-actions .push { margin-left: 0; }
+    .checkin-items { margin-left: 0; width: 100%; }
+    .checkin-item { flex: 1 1 100%; justify-content: space-between; }
+    .next-row { padding: 12px; gap: 10px; }
+    .next-actions { flex-direction: column; }
+    .btn-label { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ── Sidebar ─────────────────────────────────────────── -->
+  <aside class="sidebar">
+    <a href="#" class="brand">
+      <span class="brand-mark"><i data-lucide="paw-print" class="ic"></i></span>
+      <span class="brand-name">Klinik Hewan</span>
+    </a>
+
+    <nav class="nav" aria-label="Menu utama">
+      <div>
+        <p class="nav-group-title">Operasional</p>
+        <ul>
+          <li><a class="nav-item" href="#"><i data-lucide="layout-dashboard" class="ic"></i>Beranda</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="calendar-days" class="ic"></i>Jadwal</a></li>
+          <li><a class="nav-item active" href="#" aria-current="page"><i data-lucide="list-ordered" class="ic"></i>Antrean</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="users" class="ic"></i>Pasien<i data-lucide="chevron-down" class="ic chev"></i></a></li>
+        </ul>
+      </div>
+      <div>
+        <p class="nav-group-title">Klinis</p>
+        <ul>
+          <li><a class="nav-item" href="#"><i data-lucide="stethoscope" class="ic"></i>Rekam medis</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="pill" class="ic"></i>Farmasi</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="syringe" class="ic"></i>Vaksinasi</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="bed-double" class="ic"></i>Rawat inap</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="scissors" class="ic"></i>Grooming</a></li>
+        </ul>
+      </div>
+      <div>
+        <p class="nav-group-title">Keuangan</p>
+        <ul>
+          <li><a class="nav-item" href="#"><i data-lucide="receipt" class="ic"></i>Kasir</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="chart-column" class="ic"></i>Laporan</a></li>
+        </ul>
+      </div>
+      <div>
+        <p class="nav-group-title">Sistem</p>
+        <ul>
+          <li><span class="nav-item" aria-disabled="true"><i data-lucide="bell" class="ic"></i>Pengingat<span class="soon">segera</span></span></li>
+          <li><a class="nav-item" href="#"><i data-lucide="user-cog" class="ic"></i>Pegawai</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="settings" class="ic"></i>Pengaturan</a></li>
+          <li><a class="nav-item" href="#"><i data-lucide="scroll-text" class="ic"></i>Audit log</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div class="user">
+        <span class="avatar">AP</span>
+        <div style="min-width:0">
+          <p class="user-name" style="margin:0">drh. Ayu Prameswari</p>
+          <p class="user-role" style="margin:0">Owner</p>
+        </div>
+        <form><button class="icon-btn" type="button" aria-label="Keluar" title="Keluar"><i data-lucide="log-out" class="ic"></i></button></form>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Main ────────────────────────────────────────────── -->
+  <div class="main">
+    <header class="topbar">
+      <button class="icon-btn" type="button" aria-label="Buka menu"><i data-lucide="menu" class="ic"></i></button>
+      <h1>Antrean</h1>
+    </header>
+
+    <main class="content">
+      <div class="page-head">
+        <div>
+          <p class="eyebrow">Sabtu, 28 November 2026 · <span class="tabular">10:12 WIB</span></p>
+          <h1>Antrean</h1>
+        </div>
+        <div class="head-actions">
+          <button class="btn btn-outline" type="button" onclick="toast('Antrean dimuat ulang')"><i data-lucide="refresh-cw" class="ic"></i>Muat ulang</button>
+          <button class="btn" type="button" onclick="openWalkIn()"><i data-lucide="plus" class="ic"></i>Tambah pasien</button>
+        </div>
+      </div>
+
+      <!-- Statistik ringkas -->
+      <section class="stats" aria-label="Ringkasan antrean" id="stats"></section>
+
+      <!-- Booking siap check-in -->
+      <section class="card checkin-bar" id="checkin" aria-label="Booking siap check-in"></section>
+
+      <!-- Papan utama -->
+      <div class="board">
+        <!-- Panel pasien aktif (fokus utama) -->
+        <section class="card hero" id="hero" aria-live="polite"></section>
+
+        <!-- Antrean berikutnya -->
+        <section class="card next-card" aria-labelledby="nextTitle">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title" id="nextTitle"><i data-lucide="list-ordered" class="ic"></i>Antrean berikutnya <span class="badge" id="nextCount">0</span></h2>
+              <p class="card-desc">Urut sesuai prioritas dan nomor.</p>
+            </div>
+          </div>
+          <div class="next-tools">
+            <div class="search">
+              <i data-lucide="search" class="ic ic-sm"></i>
+              <input id="q" type="search" placeholder="Cari hewan, pemilik, dokter…" aria-label="Cari antrean berikutnya" />
+            </div>
+            <div class="chips" role="group" aria-label="Filter status">
+              <button class="chip active" data-filter="all" type="button">Semua <span class="count" id="c-all">0</span></button>
+              <button class="chip" data-filter="checked_in" type="button">Menunggu <span class="count" id="c-checked_in">0</span></button>
+              <button class="chip" data-filter="triaged" type="button">Triase <span class="count" id="c-triaged">0</span></button>
+              <button class="chip" data-filter="awaiting_payment" type="button">Bayar <span class="count" id="c-awaiting_payment">0</span></button>
+            </div>
+          </div>
+          <ul class="next-list" id="nextList"></ul>
+          <div class="next-empty" id="nextEmpty" hidden>
+            Tidak ada pasien yang cocok.
+            <button class="btn btn-outline btn-sm" type="button" style="margin-top:8px" onclick="resetFilter()">Reset</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Riwayat -->
+      <section class="card" aria-labelledby="historyTitle">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title" id="historyTitle"><i data-lucide="history" class="ic"></i>Riwayat antrean hari ini</h2>
+            <p class="card-desc">Kunjungan yang sudah selesai atau dibatalkan.</p>
+          </div>
+          <button class="btn btn-outline btn-sm" type="button" onclick="toast('Membuka laporan antrean')"><i data-lucide="download" class="ic ic-sm"></i>Ekspor</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:56px">No</th>
+                <th>Pasien</th>
+                <th class="col-owner">Pemilik</th>
+                <th class="col-doctor">Dokter</th>
+                <th>Status</th>
+                <th>Selesai</th>
+                <th style="text-align:right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody"></tbody>
+          </table>
+        </div>
+        <div class="table-foot" id="historyFoot"></div>
+      </section>
+
+      <p class="preview-note"><b>Pratinjau statis</b> · panel pasien aktif · data contoh</p>
+    </main>
+  </div>
+</div>
+
+<!-- ── Sheet triase ───────────────────────────────────────── -->
+<div id="sheetWrap">
+  <div class="overlay" onclick="closeSheet()"></div>
+  <aside class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head">
+      <div>
+        <h2 id="sheetTitle">Triase</h2>
+        <p>Isi tanda vital lalu simpan. Status berubah ke “Triase selesai”.</p>
+      </div>
+      <button class="icon-btn" type="button" aria-label="Tutup" onclick="closeSheet()"><i data-lucide="x" class="ic"></i></button>
+    </div>
+    <div class="sheet-body">
+      <p class="section-title">Tanda vital</p>
+      <div class="form-grid">
+        <div class="field"><label for="f-temp">Suhu (°C)</label><input id="f-temp" inputmode="decimal" placeholder="38.5" /></div>
+        <div class="field"><label for="f-hr">Denyut (bpm)</label><input id="f-hr" inputmode="numeric" placeholder="120" /></div>
+        <div class="field"><label for="f-rr">Napas (/menit)</label><input id="f-rr" inputmode="numeric" placeholder="30" /></div>
+        <div class="field"><label for="f-weight">Berat (kg)</label><input id="f-weight" inputmode="decimal" placeholder="4.2" /></div>
+        <div class="field"><label for="f-bcs">BCS (1–9)</label><input id="f-bcs" inputmode="numeric" placeholder="5" /></div>
+        <div class="field"><label for="f-crt">CRT (detik)</label><input id="f-crt" inputmode="decimal" placeholder="1.5" /></div>
+        <div class="field"><label for="f-mm">Membran mukosa</label><input id="f-mm" placeholder="pink" /></div>
+        <div class="field"><label for="f-pain">Skala nyeri (0–4)</label><input id="f-pain" inputmode="numeric" placeholder="2" /></div>
+        <div class="field full"><label for="f-note">Catatan</label><textarea id="f-note" placeholder="Opsional"></textarea></div>
+      </div>
+      <div class="divider"></div>
+      <label class="checkline"><input type="checkbox" id="f-priority" /> Tandai darurat (jalur prioritas)</label>
+      <p class="hint">Darurat wajib bila keluhan berisi kejang, sesak, atau perdarahan.</p>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn btn-outline" type="button" onclick="closeSheet()">Batal</button>
+      <button class="btn" type="button" onclick="saveTriage()">Simpan triase</button>
+    </div>
+  </aside>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+<script>
+  /* ── Data contoh (hardcode) ────────────────────────────── */
+  var state = {
+    current: {
+      no: 8, name: 'Cimol', species: 'Kucing', breed: 'Domestik', age: '3 th', weight: '4,2 kg',
+      owner: 'Sari Dewi', phone: '62813 8899 2211', doctor: 'drh. Ayu Prameswari',
+      room: 'Ruang Tindakan 1', complaint: 'Sesak napas sejak subuh',
+      allergy: 'Penisilin (berat)', service: 'Konsultasi darurat', payment: 'Belum ditagih',
+      status: 'in_exam', urgent: true, wait: 34, checkedIn: '09:42', started: '09:58',
+      triage: { temp: '39,2', hr: '180', rr: '48', crt: '1,2', weight: '4,2', at: '09:50' }
+    },
+    waiting: [
+      { no: 9, name: 'Milo', species: 'Anjing', owner: 'Budi Santoso', phone: '62812 3456 7890', doctor: 'drh. Ayu Prameswari', complaint: 'Muntah sejak pagi', status: 'checked_in', wait: 6, urgent: false, triage: null },
+      { no: 10, name: 'Luna', species: 'Kucing', owner: 'Rina Wijaya', phone: '62811 2233 4455', doctor: 'drh. Bagas Saputra', complaint: 'Tidak mau makan 2 hari', status: 'triaged', wait: 18, urgent: false, triage: { temp: '38,6', hr: '160', rr: '32', crt: '1,5', weight: '3,8', at: '09:46' } },
+      { no: 11, name: 'Oyen', species: 'Kucing', owner: 'Sari Dewi', phone: '62813 8899 2211', doctor: 'drh. Bagas Saputra', complaint: 'Vaksin tahunan', status: 'awaiting_payment', wait: 41, urgent: false, triage: null },
+      { no: 12, name: 'Boni', species: 'Anjing', owner: 'Andi Pratama', phone: '62815 6677 8899', doctor: 'drh. Ayu Prameswari', complaint: 'Luka di kaki belakang', status: 'checked_in', wait: 2, urgent: false, triage: null }
+    ],
+    history: [
+      { no: 7, name: 'Rocky', species: 'Anjing', owner: 'Hendra Gunawan', doctor: 'drh. Ayu Prameswari', status: 'completed', done: '09:35', urgent: false },
+      { no: 6, name: 'Mochi', species: 'Kucing', owner: 'Rina Wijaya', doctor: 'drh. Bagas Saputra', status: 'completed', done: '09:12', urgent: false },
+      { no: 5, name: 'Zizi', species: 'Kucing', owner: 'Dewi Lestari', doctor: 'drh. Ayu Prameswari', status: 'cancelled', done: '08:58', urgent: false },
+      { no: 4, name: 'Snowy', species: 'Kelinci', owner: 'Fajar Nugroho', doctor: 'drh. Bagas Saputra', status: 'completed', done: '08:44', urgent: false },
+      { no: 3, name: 'Kiki', species: 'Kucing', owner: 'Maya Sari', doctor: 'drh. Ayu Prameswari', status: 'completed', done: '08:31', urgent: false },
+      { no: 2, name: 'Bruno', species: 'Anjing', owner: 'Yusuf Hidayat', doctor: 'drh. Bagas Saputra', status: 'completed', done: '08:18', urgent: false },
+      { no: 1, name: 'Ochi', species: 'Kucing', owner: 'Lina Marlina', doctor: 'drh. Ayu Prameswari', status: 'completed', done: '08:05', urgent: false }
+    ],
+    bookings: [
+      { pet: 'Kopi', species: 'Kucing', owner: 'Andi Pratama', doctor: 'drh. Ayu Prameswari', time: '10:15' },
+      { pet: 'Luna', species: 'Kucing', owner: 'Rina Wijaya', doctor: 'drh. Bagas Saputra', time: '10:45' }
+    ]
+  };
+
+  var activeFilter = 'all';
+  var query = '';
+  var sheetTarget = null;
+  var lastFocus = null;
+
+  /* ── Helper ────────────────────────────────────────────── */
+  function icon(name, cls) { return '<i data-lucide="' + name + '" class="' + (cls || 'ic') + '"></i>'; }
+  function pad(n) { return String(n).padStart(2, '0'); }
+  function nowTime() {
+    var d = new Date();
+    return pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function waitClass(min) { return min >= 30 ? 'late' : min >= 15 ? 'warn' : 'ok'; }
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function badgeFor(status) {
+    var map = {
+      checked_in: ['badge-warning', 'Menunggu'],
+      triaged: ['badge-info', 'Triase selesai'],
+      in_exam: ['badge-soft-primary', 'Diperiksa'],
+      awaiting_payment: ['badge-warning', 'Menunggu bayar'],
+      completed: ['badge-success', 'Selesai'],
+      cancelled: ['badge-outline', 'Dibatalkan']
+    };
+    var v = map[status] || ['badge-outline', status];
+    return '<span class="badge ' + v[0] + '">' + v[1] + '</span>';
+  }
+  function refreshIcons() { if (window.lucide) lucide.createIcons(); }
+
+  /* ── Render: statistik ─────────────────────────────────── */
+  function renderStats() {
+    var done = state.history.filter(function (h) { return h.status === 'completed'; }).length;
+    var urgent = state.waiting.filter(function (w) { return w.urgent; }).length;
+    var cards = [
+      { label: 'Menunggu', value: state.waiting.length, hint: urgent ? urgent + ' darurat' : 'Di ruang tunggu', icon: 'hourglass', tone: urgent ? 'danger' : '' },
+      { label: 'Sedang diperiksa', value: state.current ? 1 : 0, hint: state.current ? state.current.room : 'Tidak ada', icon: 'stethoscope', tone: '' },
+      { label: 'Selesai hari ini', value: done, hint: 'Kunjungan selesai', icon: 'circle-check', tone: 'success' },
+      { label: 'Rata-rata tunggu', value: '14 mnt', hint: 'Dari ' + (done + state.waiting.length) + ' pasien', icon: 'clock', tone: '' }
+    ];
+    document.getElementById('stats').innerHTML = cards.map(function (c) {
+      return '<div class="card stat">' +
+        '<span class="stat-icon ' + c.tone + '">' + icon(c.icon) + '</span>' +
+        '<div><p class="stat-label">' + c.label + '</p><p class="stat-value tabular">' + c.value + '</p>' +
+        '<p class="card-desc" style="margin:0">' + escapeHtml(c.hint) + '</p></div></div>';
+    }).join('');
+  }
+
+  /* ── Render: booking ───────────────────────────────────── */
+  function renderBookings() {
+    var box = document.getElementById('checkin');
+    if (!state.bookings.length) { box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML =
+      '<span class="stat-icon">' + icon('inbox') + '</span>' +
+      '<div class="checkin-text"><strong>' + state.bookings.length + ' booking siap check-in</strong><span>Konfirmasi kehadiran hari ini.</span></div>' +
+      '<div class="checkin-items">' + state.bookings.map(function (b, i) {
+        return '<span class="checkin-item">' +
+          '<span><span class="who">' + escapeHtml(b.pet) + '</span> <span class="time tabular">· ' + b.time + '</span>' +
+          '<br><span class="time">' + escapeHtml(b.owner) + ' · ' + escapeHtml(b.doctor) + '</span></span>' +
+          '<button class="btn btn-sm" type="button" data-checkin="' + i + '">Check-in</button>' +
+        '</span>';
+      }).join('') + '</div>';
+  }
+
+  /* ── Render: panel pasien aktif ────────────────────────── */
+  function renderHero() {
+    var box = document.getElementById('hero');
+    var c = state.current;
+    if (!c) {
+      box.className = 'card hero';
+      box.innerHTML =
+        '<div class="hero-head"><span class="live"><span class="live-dot" style="background:var(--muted-fg);box-shadow:none"></span>Ruang periksa kosong</span></div>' +
+        '<div class="hero-empty">' +
+          '<span class="num">--</span>' +
+          '<p>Belum ada pasien di ruang periksa. Panggil pasien berikutnya untuk memulai.</p>' +
+          '<button class="btn" type="button" data-action="call-next">' + icon('megaphone') + 'Panggil berikutnya</button>' +
+        '</div>';
+      return;
+    }
+
+    var petBits = [c.species];
+    if (c.breed) petBits.push(c.breed);
+    if (c.weight) petBits.push(c.weight);
+    if (c.age) petBits.push(c.age);
+
+    box.className = 'card hero' + (c.urgent ? ' is-urgent' : '');
+    var vitals = c.triage
+      ? '<div class="vitals">' +
+          '<div class="vitals-head"><p>Triase ' + c.triage.at + '</p><button class="link" type="button" data-triage="current">Ubah</button></div>' +
+          '<div class="vital-grid">' +
+            '<div class="vital"><b class="tabular">' + c.triage.temp + '°C</b><small>Suhu</small></div>' +
+            '<div class="vital"><b class="tabular">' + c.triage.hr + '</b><small>Denyut</small></div>' +
+            '<div class="vital"><b class="tabular">' + c.triage.rr + '</b><small>Napas</small></div>' +
+            '<div class="vital"><b class="tabular">' + c.triage.crt + '</b><small>CRT</small></div>' +
+          '</div>' +
+        '</div>'
+      : '<div class="vitals"><p class="vitals-empty">Triase belum diisi.</p></div>';
+
+    box.innerHTML =
+      '<div class="hero-head">' +
+        '<span class="live"><span class="live-dot"></span>Sedang dilayani</span>' +
+        '<div class="hero-tags">' +
+          (c.urgent ? '<span class="badge badge-danger-outline">' + icon('triangle-alert', 'ic ic-sm') + 'Darurat</span>' : '') +
+          badgeFor(c.status) +
+          '<span class="hero-room">' + icon('door-open', 'ic ic-sm') + ' ' + c.room + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="hero-grid">' +
+        '<div class="hero-number-wrap">' +
+          '<p class="hero-label">Nomor antrean</p>' +
+          '<p class="hero-number tabular">' + pad(c.no) + '</p>' +
+          '<p class="hero-since tabular">Check-in ' + c.checkedIn + ' · menunggu ' + c.wait + ' mnt</p>' +
+        '</div>' +
+        '<div class="hero-info">' +
+          '<p class="hero-name">' + escapeHtml(c.name) + '<span>' + petBits.join(' · ') + '</span></p>' +
+          '<p class="hero-owner">' + escapeHtml(c.owner) + (c.phone ? ' · <a href="https://wa.me/' + c.phone.replace(/\s/g, '') + '" target="_blank" rel="noreferrer">' + c.phone + '</a>' : '') + '</p>' +
+          '<p class="hero-complaint">“' + escapeHtml(c.complaint) + '”</p>' +
+          '<div class="hero-meta">' +
+            '<span>' + icon('stethoscope', 'ic ic-sm') + c.doctor + '</span>' +
+            '<span>' + icon('play', 'ic ic-sm') + 'Mulai ' + c.started + '</span>' +
+            '<span class="wait ' + waitClass(c.wait) + '">' + icon('clock', 'ic ic-sm') + 'Menunggu ' + c.wait + ' mnt</span>' +
+          '</div>' +
+          vitals +
+        '</div>' +
+      '</div>' +
+      '<div class="hero-note">' +
+        (c.allergy ? '<span class="flag flag-danger">' + icon('triangle-alert', 'ic ic-sm') + 'Alergi: ' + escapeHtml(c.allergy) + '</span>' : '') +
+        '<span class="flag">' + icon('clipboard-list', 'ic ic-sm') + escapeHtml(c.service || 'Konsultasi umum') + '</span>' +
+        '<span class="flag">' + icon('wallet', 'ic ic-sm') + escapeHtml(c.payment || 'Belum ditagih') + '</span>' +
+      '</div>' +
+      '<div class="hero-actions">' +
+        '<button class="btn" type="button" data-action="finish">' + icon('circle-check') + 'Selesai periksa</button>' +
+        '<button class="btn btn-outline" type="button" data-triage="current">' + icon('heart-pulse') + 'Triase</button>' +
+        '<button class="btn btn-outline" type="button" onclick="toast(\'Membuka rekam medis ' + escapeHtml(c.name) + '\')">' + icon('file-text') + 'Rekam medis</button>' +
+        '<button class="btn btn-ghost-danger push" type="button" data-action="cancel">' + icon('x') + 'Batalkan</button>' +
+      '</div>';
+  }
+
+  /* ── Render: antrean berikutnya ────────────────────────── */
+  function nextFiltered() {
+    return state.waiting.filter(function (w) {
+      var statusOk = activeFilter === 'all' || w.status === activeFilter;
+      var hay = (w.name + ' ' + w.owner + ' ' + w.doctor + ' ' + w.species).toLowerCase();
+      return statusOk && (!query || hay.indexOf(query) !== -1);
+    });
+  }
+
+  function renderNext() {
+    var list = document.getElementById('nextList');
+    var rows = nextFiltered();
+    var counts = { all: state.waiting.length, checked_in: 0, triaged: 0, awaiting_payment: 0 };
+    state.waiting.forEach(function (w) { if (counts[w.status] != null) counts[w.status]++; });
+
+    document.getElementById('nextCount').textContent = state.waiting.length;
+    Object.keys(counts).forEach(function (k) {
+      var el = document.getElementById('c-' + k);
+      if (el) el.textContent = counts[k];
+    });
+
+    document.getElementById('nextEmpty').hidden = rows.length !== 0;
+    list.innerHTML = rows.map(function (w) {
+      return '<li><div class="next-row' + (w.urgent ? ' is-urgent' : '') + '">' +
+        '<span class="next-no tabular">' + pad(w.no) + '</span>' +
+        '<div class="next-body">' +
+          '<div class="next-line">' +
+            '<p class="next-name">' + escapeHtml(w.name) + '</p>' +
+            '<span class="next-species">' + w.species + '</span>' +
+            (w.urgent ? '<span class="badge badge-danger-outline">Darurat</span>' : '') +
+            badgeFor(w.status) +
+          '</div>' +
+          '<p class="next-meta">' + escapeHtml(w.owner) + ' · ' + escapeHtml(w.doctor) + '</p>' +
+          '<div class="next-foot">' +
+            '<span class="wait ' + waitClass(w.wait) + '">' + icon('clock', 'ic ic-sm') + w.wait + ' mnt</span>' +
+            (w.triage ? '<span class="badge badge-outline">Triase ' + w.triage.at + '</span>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="next-actions">' +
+          '<button class="btn btn-sm" type="button" data-call="' + w.no + '">' + icon('megaphone', 'ic ic-sm') + 'Panggil</button>' +
+          '<button class="btn btn-outline btn-sm" type="button" data-triage="' + w.no + '">' + icon('heart-pulse', 'ic ic-sm') + 'Triase</button>' +
+        '</div>' +
+      '</div></li>';
+    }).join('');
+  }
+
+  /* ── Render: riwayat ───────────────────────────────────── */
+  function renderHistory() {
+    var rows = state.history.slice(0, 6);
+    document.getElementById('historyBody').innerHTML = rows.map(function (h) {
+      return '<tr>' +
+        '<td class="t-no tabular">' + pad(h.no) + '</td>' +
+        '<td><span class="t-name">' + escapeHtml(h.name) + '</span><span class="t-sub">' + h.species + (h.urgent ? ' · darurat' : '') + '</span></td>' +
+        '<td class="col-owner">' + escapeHtml(h.owner) + '</td>' +
+        '<td class="col-doctor">' + escapeHtml(h.doctor) + '</td>' +
+        '<td>' + badgeFor(h.status) + '</td>' +
+        '<td class="tabular">' + h.done + '</td>' +
+        '<td class="t-actions"><button class="btn btn-ghost btn-sm" type="button" aria-label="Rekam medis ' + escapeHtml(h.name) + '" onclick="toast(\'Membuka rekam medis ' + escapeHtml(h.name) + '\')">' + icon('file-text', 'ic ic-sm') + '<span class="btn-label">Rekam medis</span></button></td>' +
+      '</tr>';
+    }).join('');
+
+    document.getElementById('historyFoot').innerHTML =
+      '<span class="tabular">Menampilkan ' + rows.length + ' dari ' + state.history.length + ' riwayat hari ini</span>' +
+      '<button class="link" type="button" style="border:0;background:none;padding:0" onclick="toast(\'Membuka seluruh riwayat\')">Lihat semua</button>';
+  }
+
+  function renderAll() {
+    renderStats();
+    renderBookings();
+    renderHero();
+    renderNext();
+    renderHistory();
+    refreshIcons();
+  }
+
+  /* ── Aksi ──────────────────────────────────────────────── */
+  function callNext(no) {
+    var idx = -1;
+    if (typeof no === 'number') {
+      idx = state.waiting.findIndex(function (w) { return w.no === no; });
+    } else {
+      idx = state.waiting.findIndex(function (w) { return w.status === 'triaged'; });
+      if (idx === -1) idx = 0;
+    }
+    if (idx === -1) return;
+    var row = state.waiting.splice(idx, 1)[0];
+    if (state.current) {
+      var prev = state.current;
+      prev.status = 'checked_in';
+      prev.triage = prev.triage || null;
+      state.waiting.unshift(prev);
+    }
+    row.status = 'in_exam';
+    row.started = nowTime();
+    row.checkedIn = row.checkedIn || row.started;
+    row.wait = row.wait || 0;
+    row.room = row.room || 'Ruang Tindakan 1';
+    state.current = row;
+    renderAll();
+    toast(row.name + ' dipanggil ke ' + row.room);
+  }
+
+  function finishCurrent() {
+    if (!state.current) return;
+    var c = state.current;
+    c.status = 'completed';
+    c.done = nowTime();
+    state.history.unshift(c);
+    state.current = null;
+    renderAll();
+    toast('Kunjungan ' + c.name + ' selesai');
+  }
+
+  function cancelCurrent() {
+    if (!state.current) return;
+    var c = state.current;
+    c.status = 'cancelled';
+    c.done = nowTime();
+    state.history.unshift(c);
+    state.current = null;
+    renderAll();
+    toast('Kunjungan ' + c.name + ' dibatalkan');
+  }
+
+  function checkInBooking(i) {
+    var b = state.bookings[i];
+    if (!b) return;
+    var maxNo = state.history.reduce(function (m, h) { return Math.max(m, h.no); }, 0);
+    state.waiting.forEach(function (w) { maxNo = Math.max(maxNo, w.no); });
+    if (state.current) maxNo = Math.max(maxNo, state.current.no);
+    state.waiting.push({
+      no: maxNo + 1, name: b.pet, species: b.species, owner: b.owner, phone: '',
+      doctor: b.doctor, complaint: 'Kunjungan booking', status: 'checked_in', wait: 0,
+      urgent: false, triage: null
+    });
+    state.bookings.splice(i, 1);
+    renderAll();
+    toast(b.pet + ' masuk antrean nomor ' + pad(maxNo + 1));
+  }
+
+  function openWalkIn() {
+    toast('Sheet “Tambah pasien” dibuka (walk-in / booking)');
+  }
+
+  /* ── Sheet triase ──────────────────────────────────────── */
+  var wrap = document.getElementById('sheetWrap');
+
+  function findTarget(key) {
+    if (key === 'current') return state.current;
+    var no = Number(key);
+    return state.waiting.find(function (w) { return w.no === no; }) || null;
+  }
+
+  function openSheet(key) {
+    var t = findTarget(key);
+    if (!t) return;
+    sheetTarget = key;
+    document.getElementById('sheetTitle').textContent = 'Triase — ' + t.name;
+    document.getElementById('f-temp').value = t.triage ? t.triage.temp : '';
+    document.getElementById('f-hr').value = t.triage ? t.triage.hr : '';
+    document.getElementById('f-rr').value = t.triage ? t.triage.rr : '';
+    document.getElementById('f-weight').value = t.weight ? t.weight.replace(' kg', '') : '';
+    document.getElementById('f-crt').value = t.triage ? t.triage.crt : '';
+    document.getElementById('f-bcs').value = '';
+    document.getElementById('f-mm').value = '';
+    document.getElementById('f-pain').value = '';
+    document.getElementById('f-note').value = '';
+    document.getElementById('f-priority').checked = !!t.urgent;
+    wrap.classList.add('open');
+    setTimeout(function () { document.getElementById('f-temp').focus(); }, 80);
+  }
+
+  function closeSheet() {
+    wrap.classList.remove('open');
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  function saveTriage() {
+    var t = findTarget(sheetTarget);
+    if (t) {
+      t.triage = {
+        temp: document.getElementById('f-temp').value || '—',
+        hr: document.getElementById('f-hr').value || '—',
+        rr: document.getElementById('f-rr').value || '—',
+        crt: document.getElementById('f-crt').value || '—',
+        at: nowTime()
+      };
+      if (t.status === 'checked_in') t.status = 'triaged';
+      t.urgent = t.urgent || document.getElementById('f-priority').checked;
+    }
+    closeSheet();
+    renderAll();
+    toast('Triase disimpan');
+  }
+
+  /* ── Event global ──────────────────────────────────────── */
+  document.addEventListener('click', function (e) {
+    var el;
+
+    el = e.target.closest('[data-call]');
+    if (el) { callNext(Number(el.dataset.call)); return; }
+
+    el = e.target.closest('[data-checkin]');
+    if (el) { checkInBooking(Number(el.dataset.checkin)); return; }
+
+    el = e.target.closest('[data-action]');
+    if (el) {
+      if (el.dataset.action === 'finish') finishCurrent();
+      if (el.dataset.action === 'cancel') cancelCurrent();
+      if (el.dataset.action === 'call-next') callNext();
+      return;
+    }
+
+    el = e.target.closest('[data-triage]');
+    if (el) {
+      lastFocus = el;
+      openSheet(el.dataset.triage);
+    }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && wrap.classList.contains('open')) closeSheet();
+  });
+
+  document.querySelectorAll('.chip').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      document.querySelectorAll('.chip').forEach(function (c) { c.classList.remove('active'); });
+      chip.classList.add('active');
+      activeFilter = chip.dataset.filter;
+      renderNext();
+      refreshIcons();
+    });
+  });
+
+  document.getElementById('q').addEventListener('input', function (e) {
+    query = e.target.value.toLowerCase().trim();
+    renderNext();
+    refreshIcons();
+  });
+
+  function resetFilter() {
+    activeFilter = 'all';
+    query = '';
+    document.getElementById('q').value = '';
+    document.querySelectorAll('.chip').forEach(function (c) {
+      c.classList.toggle('active', c.dataset.filter === 'all');
+    });
+    renderNext();
+    refreshIcons();
+  }
+
+  /* ── Toast ─────────────────────────────────────────────── */
+  var toastEl = document.getElementById('toast');
+  var toastTimer;
+  function toast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 2200);
+  }
+
+  renderAll();
+</script>
+</body>
+</html>

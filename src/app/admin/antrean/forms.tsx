@@ -203,6 +203,32 @@ export function BookingCheckInForm({ bookings }: { bookings: ConfirmedVisitRow[]
   );
 }
 
+/** Check-in cepat satu booking, dipakai di banner antrean. */
+export function QuickCheckIn({ visitId, petName }: { visitId: string; petName: string }) {
+  const [state, action, pending] = useActionState(checkInAction, INITIAL);
+
+  return (
+    <form action={action} className="flex items-center gap-2">
+      <input type="hidden" name="mode" value="booking" />
+      <input type="hidden" name="visit_id" value={visitId} />
+      <Button
+        type="submit"
+        size="sm"
+        variant="outline"
+        disabled={pending}
+        aria-label={`Check-in ${petName}`}
+      >
+        {pending ? "…" : "Check-in"}
+      </Button>
+      {state.message && !state.ok && (
+        <span role="alert" className="text-destructive text-xs">
+          {state.message}
+        </span>
+      )}
+    </form>
+  );
+}
+
 /** Form triase: tanda vital + prioritas, lalu pindah ke triaged. */
 export function TriageForm({
   visitId,
@@ -261,17 +287,24 @@ export function TransitionForm({
   visitId,
   transitions,
   priority,
+  size = "sm",
+  className,
 }: {
   visitId: string;
   transitions: VisitStatus[];
   priority: boolean;
+  size?: "sm" | "default";
+  className?: string;
 }) {
   const [state, action, pending] = useActionState(transitionVisitAction, INITIAL);
 
   if (transitions.length === 0) return null;
 
   return (
-    <form action={action} className="flex w-full flex-wrap items-center gap-2 xl:justify-end">
+    <form
+      action={action}
+      className={cn("flex w-full flex-wrap items-center gap-2", className)}
+    >
       <input type="hidden" name="visit_id" value={visitId} />
       {[...transitions]
         .sort((a, b) => Number(a === "cancelled") - Number(b === "cancelled"))
@@ -281,16 +314,20 @@ export function TransitionForm({
           type="submit"
           name="to"
           value={to}
-          size="sm"
+          size={size}
           variant={to === "cancelled" ? "ghost" : index === 0 ? "default" : "outline"}
-          className={to === "cancelled" ? "text-muted-foreground hover:text-destructive" : undefined}
+          className={
+            to === "cancelled"
+              ? "text-muted-foreground hover:text-destructive ml-auto"
+              : undefined
+          }
           disabled={pending}
         >
           {to === "triaged" ? "Panggil" : to === "in_exam" && priority ? "Periksa darurat" : TRANSITION_LABEL[to]}
         </Button>
       ))}
       {state.message && !state.ok && (
-        <p role="alert" className="text-destructive w-full text-xs xl:text-right">
+        <p role="alert" className="text-destructive w-full text-xs">
           {state.message}
         </p>
       )}
