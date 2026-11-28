@@ -233,7 +233,7 @@ mentah sesudah: `docs/PERFORMA-BASELINE.json`; angka sebelum disimpan di
 | 4 | font: buang Geist | `7407afd` |
 | 5 | dashboard: "Perlu perhatian" → `<Suspense>` + skeleton | `b229360` |
 | 6 | simple-icons: verifikasi tree-shake (tanpa ubah impor) | `23985f7` |
-| 7 | migrasi indeks FK + gabung policy permissive | **belum** — perlu konfirmasi |
+| 7 | migrasi indeks FK + gabung policy permissive | `0042`–`0045` (M4.13) |
 
 ### Penyimpangan dari usulan
 
@@ -249,8 +249,8 @@ mentah sesudah: `docs/PERFORMA-BASELINE.json`; angka sebelum disimpan di
    per ikon (subpath `icons/*` berisi .svg mentah); barrel sudah tree-shake
    via `sideEffects: false` — terverifikasi: chunk klien memuat tepat 6 ikon
    yang dipakai. Alasan dicatat di `src/components/brand-icon.tsx`.
-4. **Item 7** sengaja belum dikerjakan (migrasi DB + uji RLS penuh butuh
-   konfirmasi).
+4. **Item 7** dikerjakan di M4.13 setelah konfirmasi: 35 indeks FK +
+   pemecahan 31 policy permissive. Hasil dan risiko di `PROGRESS.md` M4.13.
 
 ### Risiko yang tersisa
 
