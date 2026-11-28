@@ -29,7 +29,7 @@ webhook belum berlaku (lihat R-05).
 | T-01 | **Tinggi** | Tidak ada security header/CSP; `X-Powered-By` bocor | **Diperbaiki** |
 | T-02 | **Tinggi** | Rate limit booking publik bisa dilewati lewat RPC langsung | **Diperbaiki** (0040) |
 | S-01 | Sedang | `shadcn` (CLI) ada di `dependencies`; 4 advisory moderat | **Diperbaiki** |
-| S-02 | Sedang | Leaked-password protection Supabase belum aktif | Tindakan manual (dashboard) |
+| S-02 | Sedang | Leaked-password protection Supabase belum aktif | Diterima — fitur Pro-only |
 | S-03 | Sedang | Login/logout tidak diaudit; tidak ada lockout aplikasi | **Diperbaiki sebagian** (`7b0f283`) |
 | S-04 | Sedang | `audit_logs.ip` / `user_agent` tidak pernah diisi | **Diperbaiki** |
 | S-05 | Sedang | UI unggah gambar menerima SVG | **Diperbaiki** (permukaan laten) |
@@ -309,8 +309,21 @@ ikut terpasang di runtime produksi.
 **Bukti** Security Advisor live: `auth_leaked_password_protection` (WARN) —
 "Leaked password protection is currently disabled". Tidak dapat diubah dari kode.
 
-**Perbaikan (manual):** Dashboard → Authentication → Policies → aktifkan
-*Prevent use of leaked passwords*. Verifikasi: Advisor bersih.
+**Perbaikan:** Dashboard → Authentication → Attack Protection → *Prevent use of
+leaked passwords*.
+
+**Status: tidak dapat diaktifkan pada paket Free** — dashboard menolak dengan
+"Configuring leaked password protection via HaveIBeenPwned.org is available on
+Pro Plans and up". Opsi:
+
+1. Upgrade project ke Pro, lalu aktifkan toggle tersebut.
+2. Tetap Free: terima risiko dan perkuat kebijakan sandi (minimal 12 karakter
+   di **Authentication → Password requirements**), atau tambahkan pemeriksaan
+   HIBP k-anonymity di `signUpAction` (SHA-1 prefix 5 karakter, tanpa Pro).
+3. Biarkan Advisor menampilkan peringatan ini; dicatat sebagai risiko diterima.
+
+Password bocor baru berbahaya bila dipakai ulang; login staf produksi sebaiknya
+memakai sandi unik dari password manager.
 
 ---
 
@@ -488,7 +501,8 @@ unik untuk idempotensi, dan menolak replay.
 
 ## Tindakan manual yang tidak bisa diselesaikan dari kode
 
-1. Aktifkan **Prevent use of leaked passwords** (S-02).
+1. **Prevent use of leaked passwords** (S-02) hanya tersedia di paket Pro; pada
+   Free dicatat sebagai risiko diterima (lihat S-02).
 2. Pastikan **Confirm email** aktif untuk produksi, atau pasang SMTP sendiri.
    Setelah 0041, akun klien yang mendaftar dengan nomor milik pemilik lama
    **tidak** otomatis mendapat akses; staf harus menautkan dari halaman pemilik
