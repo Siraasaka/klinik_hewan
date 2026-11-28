@@ -972,6 +972,11 @@ cek `action`/`hostname` di `createBookingAction`, reset token sekali pakai, CSP
 `src/components/turnstile.tsx`, `src/app/booking/actions.ts`,
 `src/app/masuk/actions.ts`.
 
+Verifikasi: `npm run check` hijau (309 test / 25 file; 42/42 SQL) dan
+`npm run build` hijau. Widget ter-render di `/booking` (Playwright) dan token
+uji dihasilkan dengan test key. Siteverify dengan secret asli belum diuji —
+menunggu `TURNSTILE_SECRET_KEY` diisi.
+
 Temuan yang sengaja diterima/ditunda: sisa S-03 (login gagal/lockout), R-03
 (`pg_trgm` di public), R-04 (view SECURITY DEFINER), R-05 (webhook belum ada),
 R-06 (deny-all limiter). Alasan ada di laporan.
