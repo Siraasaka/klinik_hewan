@@ -10,13 +10,24 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 const PATH = "/masuk";
 
+import { writeAudit } from "@/lib/auth/audit";
+
 /**
- * Menentukan tujuan setelah login berhasil. Dipanggil dari form login
- * (client) setelah sesi Supabase tersimpan di cookie; server membaca cookie
- * itu dan memilih dashboard staf atau portal klien berdasarkan peran.
+ * Menentukan tujuan setelah login berhasil sekaligus mencatat audit login.
+ * Dipanggil dari form login (client) setelah sesi Supabase tersimpan di cookie;
+ * server membaca cookie itu dan memilih dashboard staf atau portal klien.
  */
 export async function resolveLanding(next: string | null): Promise<string> {
   const session = await getSession();
+  if (session) {
+    await writeAudit({
+      actorId: session.userId,
+      actorRole: session.staff?.role ?? "client",
+      action: "auth.login",
+      entityType: "auth",
+      entityId: session.userId,
+    });
+  }
   return landingPath(session, next);
 }
 
@@ -46,9 +57,25 @@ const signUpSchema = z.object({
     .max(72, "Kata sandi maksimal 72 karakter"),
 });
 
+/** Pesan aman untuk pengguna; null berarti pesan mentah tidak dikenali. */
+function signUpMessage(rawMessage: string): string | null {
+  const raw = rawMessage.toLowerCase();
+  if (raw.includes("already registered")) return "Email sudah terdaftar. Silakan masuk.";
+  if (raw.includes("rate limit")) {
+    return "Batas pengiriman email tercapai. Coba lagi nanti, atau minta admin mengaktifkan akun Anda.";
+  }
+  if (raw.includes("signups not allowed") || raw.includes("signup is disabled")) {
+    return "Pendaftaran mandiri dinonaktifkan. Hubungi klinik.";
+  }
+  if (raw.includes("invalid") && raw.includes("email")) {
+    return "Email tidak valid. Gunakan alamat email yang aktif.";
+  }
+  return null;
+}
+
 /**
  * Pendaftaran klien mandiri. Akun auth dibuat lewat Supabase; trigger
- * `app.handle_new_client()` (migrasi 0014) membuat/menautkan baris `owners`
+ * `app.handle_new_client()` (migrasi 0014/0041) membuat/menautkan baris `owners`
  * berdasarkan metadata `account_type = 'client'`.
  */
 export async function signUpAction(
@@ -86,17 +113,12 @@ export async function signUpAction(
   });
 
   if (error) {
-    const raw = error.message.toLowerCase();
-    const message = raw.includes("already registered")
-      ? "Email sudah terdaftar. Silakan masuk."
-      : raw.includes("rate limit")
-        ? "Batas pengiriman email tercapai. Coba lagi nanti, atau minta admin mengaktifkan akun Anda."
-        : raw.includes("signups not allowed") || raw.includes("signup is disabled")
-          ? "Pendaftaran mandiri dinonaktifkan. Hubungi klinik."
-          : raw.includes("invalid") && raw.includes("email")
-            ? "Email tidak valid. Gunakan alamat email yang aktif."
-            : error.message;
-    return fail(PATH, { ok: false, message });
+    const message = signUpMessage(error.message);
+    if (!message) console.error("[signup]", error.message);
+    return fail(PATH, {
+      ok: false,
+      message: message ?? "Pendaftaran gagal. Coba lagi atau hubungi klinik.",
+    });
   }
 
   // Bila konfirmasi email dimatikan, Supabase langsung memberi sesi.
