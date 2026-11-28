@@ -38,6 +38,12 @@ describe("auditRequestMeta", () => {
       auditRequestMeta({ realIp: "", forwardedFor: "", userAgent: "" }),
     ).toEqual({ ip: null, userAgent: null });
   });
+
+  it("mengabaikan nilai yang bukan alamat IP", () => {
+    expect(
+      auditRequestMeta({ realIp: "bukan-ip", forwardedFor: null, userAgent: "ua" }),
+    ).toEqual({ ip: null, userAgent: "ua" });
+  });
 });
 
 describe("writeAudit", () => {

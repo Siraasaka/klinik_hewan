@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { headers } from "next/headers";
 import type { StaffRole } from "@/lib/nav";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
@@ -23,7 +24,10 @@ export function auditRequestMeta(input: {
   userAgent: string | null;
 }): { ip: string | null; userAgent: string | null } {
   const forwarded = input.forwardedFor?.split(",").at(-1)?.trim();
-  const ip = (input.realIp ?? forwarded ?? "").slice(0, 64);
+  // Kolom audit_logs.ip bertipe inet: nilai non-IP akan menggagalkan insert
+  // dan menghilangkan audit, jadi kosongkan bila bukan alamat IP valid.
+  const candidate = (input.realIp ?? forwarded ?? "").slice(0, 64);
+  const ip = isIP(candidate) ? candidate : "";
   return { ip: ip || null, userAgent: input.userAgent?.slice(0, 512) || null };
 }
 
