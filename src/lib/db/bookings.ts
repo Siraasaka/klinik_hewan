@@ -52,7 +52,7 @@ const COLUMNS =
  */
 export async function createBookingRequest(
   input: NewBookingRequest,
-  digests: { ip: string; phone: string },
+  ipDigest: string,
 ): Promise<string> {
   const supabase = getSupabasePublicClient();
   const { data, error } = await supabase.rpc("create_booking", {
@@ -64,8 +64,7 @@ export async function createBookingRequest(
     p_owner_name: input.owner_name,
     p_phone: input.phone,
     p_complaint: input.complaint,
-    p_ip_digest: digests.ip,
-    p_phone_digest: digests.phone,
+    p_ip_digest: ipDigest,
   });
 
   if (error) throw error;
