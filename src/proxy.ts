@@ -55,11 +55,11 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Verifikasi lokal dengan JWKS (ES256). getUser() akan menambah satu
+  // roundtrip Auth pada setiap navigasi /admin dan /portal.
+  const { data } = await supabase.auth.getClaims();
 
-  if (!user) {
+  if (!data?.claims?.sub) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/masuk";
     loginUrl.searchParams.set("next", path);

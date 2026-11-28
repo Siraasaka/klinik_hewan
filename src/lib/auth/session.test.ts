@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSession, isActiveStaff, type StaffProfile } from "./session";
+import { buildSession, hasAuthCookie, isActiveStaff, type StaffProfile } from "./session";
 
 describe("isActiveStaff", () => {
   it("menolak staf yang dinonaktifkan", () => {
@@ -12,8 +12,22 @@ describe("isActiveStaff", () => {
   });
 });
 
-const user = { id: "user-1", email: "staf@klinik.test" };
-const activeStaff: StaffProfile = {
+describe("hasAuthCookie", () => {
+  it("mendeteksi cookie sesi Supabase, termasuk potongan chunk", () => {
+    expect(hasAuthCookie([{ name: "sb-qbohhnodbckqmftepkqw-auth-token.0" }])).toBe(true);
+    expect(hasAuthCookie([{ name: "sb-qbohhnodbckqmftepkqw-auth-token" }])).toBe(true);
+  });
+
+  it("mengabaikan cookie lain dan request tanpa cookie", () => {
+    expect(hasAuthCookie([{ name: "sb-qbohhnodbckqmftepkqw-auth-token-code-verifier" }])).toBe(
+      true,
+    );
+    expect(hasAuthCookie([{ name: "theme" }, { name: "NEXT_LOCALE" }])).toBe(false);
+    expect(hasAuthCookie([])).toBe(false);
+  });
+});
+
+const user = { id: "user-1", email: "staf@klinik.test" };const activeStaff: StaffProfile = {
   id: "user-1",
   full_name: "Siti",
   role: "vet",

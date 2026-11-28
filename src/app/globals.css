@@ -247,22 +247,10 @@ html::-webkit-scrollbar {
 }
 
 /* ── Animasi: satu kali, halus, mati bila pengguna minta kurangi gerak ── */
-@keyframes page-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
 @keyframes reveal-up {
   from {
     opacity: 0;
     transform: translateY(28px) scale(0.98);
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  /* Pindah halaman: isi halaman naik pelan. */
-  .page-in {
-    animation: page-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 }
 
@@ -287,9 +275,6 @@ html::-webkit-scrollbar {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-intro] .page-in {
-    animation: none;
-  }
   [data-intro] .intro-up {
     animation: intro-up 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
     animation-delay: calc(var(--i, 0) * 120ms);

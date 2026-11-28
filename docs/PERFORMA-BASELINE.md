@@ -266,3 +266,31 @@ mentah sesudah: `docs/PERFORMA-BASELINE.json`; angka sebelum disimpan di
 - **Build memuat WIP sesi paralel** (Turnstile booking/masuk) di working
   tree yang sama; halaman yang diukur tidak terpengaruh karena widget hanya
   dirender bila site key diisi.
+
+## Susulan - navigasi klien (28 Nov 2026, `perf/navigation`)
+
+Lighthouse mengukur satu halaman. Keluhan "pindah menu lambat" ternyata bukan
+render awal, melainkan navigasi klien: tidak ada `loading.tsx`, semua halaman
+sesi `instant = false`, dan `template.tsx` menjalankan fade 0,4 dtk pada setiap
+navigasi. Ditambah `getUser()` (roundtrip Auth ±300 ms) di proxy + `getSession()`.
+
+Ukur dengan build produksi, staf login, Chromium lokal:
+
+| Ukur | Sebelum | Sesudah |
+|---|---|---|
+| Klik menu admin → URL berubah | 387-544 ms | 55-156 ms |
+| Landing → `/booking` | 322 ms | 67-79 ms |
+| `/portal/riwayat` isi tampil | ~1420 ms | ~374 ms |
+| `/portal/akun` isi tampil | ~888 ms | ~379 ms |
+
+Perubahan: hapus `template.tsx`; tiga skeleton `loading.tsx`; `getClaims()`
+(JWT lokal via JWKS ES256) ganti `getUser()` di sesi + proxy; skip Auth untuk
+pengunjung anonim `/booking`; query pemilik/hewan, riwayat portal, laporan, dan
+batch kedaluwarsa dijalankan paralel.
+
+Batas: isi halaman berat masih 300-900 ms (`/admin/farmasi` ~880 ms) karena
+tiap tahap query ke Supabase `ap-southeast-1` ±300 ms. Menurunkan angka itu
+butuh region deploy yang sama atau view/RPC gabungan, bukan perubahan frontend.
+
+Catatan: angka di atas bukan Lighthouse; tidak ada LCP/TBT baru karena yang
+berubah adalah latensi navigasi, bukan paint halaman awal.
