@@ -30,11 +30,11 @@ webhook belum berlaku (lihat R-05).
 | T-02 | **Tinggi** | Rate limit booking publik bisa dilewati lewat RPC langsung | **Diperbaiki** (0040) |
 | S-01 | Sedang | `shadcn` (CLI) ada di `dependencies`; 4 advisory moderat | **Diperbaiki** |
 | S-02 | Sedang | Leaked-password protection Supabase belum aktif | Tindakan manual (dashboard) |
-| S-03 | Sedang | Login/logout tidak diaudit; tidak ada lockout aplikasi | Terbuka (tercatat) |
+| S-03 | Sedang | Login/logout tidak diaudit; tidak ada lockout aplikasi | **Diperbaiki sebagian** (`7b0f283`) |
 | S-04 | Sedang | `audit_logs.ip` / `user_agent` tidak pernah diisi | **Diperbaiki** |
 | S-05 | Sedang | UI unggah gambar menerima SVG | **Diperbaiki** (permukaan laten) |
 | R-01 | Rendah | Dua implementasi `cn` (paket `cn` vs `src/lib/utils.ts`) | **Diperbaiki** |
-| R-02 | Rendah | Pesan error mentah Supabase diteruskan ke UI | Terbuka (tercatat) |
+| R-02 | Rendah | Pesan error mentah Supabase diteruskan ke UI | **Diperbaiki** (`7b0f283`) |
 | R-03 | Rendah | `pg_trgm` di schema `public` | Diterima (index bergantung) |
 | R-04 | Rendah | 5 view `SECURITY DEFINER` | Diterima sadar |
 | R-05 | Rendah | Belum ada endpoint webhook; belum ada verifikasi signature | Catatan untuk M3 |
@@ -51,6 +51,7 @@ Commit perbaikan (branch `feat/audit-keamanan-owasp`):
 | `4e23ccb` | T-02 kunci limiter nomor dihitung di database |
 | `d68e85a` | K-01 hentikan penautan otomatis + aksi staf `link_owner_portal` |
 | `3f3d7d5` | S-04 lanjutan: tolak `ip` yang bukan alamat IP (kolom `inet`) |
+| `7b0f283` | S-03 audit login/logout (sebagian) + R-02 pesan error aman |
 
 Tidak ada temuan **Kritis** pada sisi otorisasi data: seluruh 38 tabel `public`
 memiliki RLS aktif dan tidak ditemukan jalur IDOR lintas pemilik yang berhasil
@@ -326,11 +327,19 @@ Tidak ada pembatasan percobaan login di aplikasi; mengandalkan rate limit GoTrue
 **Dampak** Sulit membedakan login gagal beruntun vs normal saat investigasi;
 tidak ada bukti forensik sesi.
 
-**Perbaikan (belum dikerjakan):** catat `auth.login`/`auth.logout` lewat Server
-Action pembungkus (login harus dipindah dari browser ke server agar IP/UA
-tersedia), atau minimal kirim peristiwa ke tabel audit dari klien dengan
-`service_role` — tidak direkomendasikan. Ditunda karena mengubah alur login
-berisiko; dicatat sebagai utang keamanan.
+**Perbaikan (sebagian, commit `7b0f283`):**
+
+- Login sukses: `resolveLanding()` — Server Action yang sudah dipanggil form
+  setelah `signInWithPassword` — menulis `auth.login` dengan `actor_id`,
+  `ip`, dan `user_agent`.
+- Logout: `signOut()` membaca sesi lalu menulis `auth.logout` **sebelum**
+  `supabase.auth.signOut()`, sehingga identitas masih tersedia.
+- RLS diverifikasi live: klien dapat meng-insert audit dengan `actor_id`
+  miliknya; mencoba `actor_id` lain ditolak `42501`.
+- **Sisa:** login gagal belum diaudit dan belum ada lockout aplikasi. Keduanya
+  memerlukan pemindahan `signInWithPassword` dari browser ke Server Action;
+  ditunda karena mengubah alur login berisiko. Rate limit GoTrue tetap menjadi
+  pertahanan brute force saat ini.
 
 ---
 
@@ -411,8 +420,10 @@ fallback; `src/app/masuk/login-form.tsx:197-203` menampilkan
 `signInError.message` apa adanya. Pesan GoTrue/PostgREST dapat membocorkan detail
 internal (nama constraint, kebijakan, dsb.).
 
-**Perbaikan (belum):** petakan ke pesan umum "Gagal masuk. Coba lagi atau
-hubungi admin." dan log detail di server.
+**Perbaikan (commit `7b0f283`):** `signInMessage()` memetakan kredensial salah,
+email belum dikonfirmasi, dan rate limit ke pesan Indonesia; pesan lain menjadi
+"Gagal masuk. Coba lagi atau hubungi admin." dengan detail hanya di `console.error`
+server. Fallback `signUpAction` juga tidak lagi meneruskan `error.message` ke UI.
 
 ---
 

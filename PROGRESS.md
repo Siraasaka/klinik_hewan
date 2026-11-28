@@ -958,9 +958,13 @@ Tindakan manual yang tersisa (tidak bisa dari kode):
 - [ ] Pastikan **Confirm email** aktif / SMTP produksi.
 - [ ] CAPTCHA/WAF di `/booking` untuk risiko sisa T-02 sebelum go-live.
 
-Temuan yang sengaja diterima/ditunda: S-03 (audit login), R-02 (pesan error
-mentah), R-03 (`pg_trgm` di public), R-04 (view SECURITY DEFINER), R-05 (webhook
-belum ada), R-06 (deny-all limiter). Alasan ada di laporan.
+Tindak lanjut (di branch `perf/baseline`, commit `7b0f283`): S-03 audit
+`auth.login`/`auth.logout` (login gagal belum) dan R-02 pesan error login/signup
+dipetakan ke pesan aman.
+
+Temuan yang sengaja diterima/ditunda: sisa S-03 (login gagal/lockout), R-03
+(`pg_trgm` di public), R-04 (view SECURITY DEFINER), R-05 (webhook belum ada),
+R-06 (deny-all limiter). Alasan ada di laporan.
 
 Berikutnya: langkah 2 rencana — baseline performa (Lighthouse + Playwright) untuk
 `/admin`, `/admin/antrean`, `/admin/laporan`, `/admin/kasir`, `/portal`.
