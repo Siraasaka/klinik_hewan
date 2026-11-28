@@ -1,5 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { normalizePhone } from "@/lib/domain/patient";
+import { normalizePhone, PatientError } from "@/lib/domain/patient";
 import type {
   AllergyInput,
   ConditionInput,
@@ -136,6 +136,37 @@ export async function getOwnerDetail(ownerId: string): Promise<OwnerDetail | nul
 
   if (error) throw new Error(`Gagal memuat pemilik: ${error.message}`);
   return (data as OwnerDetail | null) ?? null;
+}
+
+/** Akun login yang tertaut ke pemilik, atau null bila belum ada. */
+export async function getOwnerPortalUserId(ownerId: string): Promise<string | null> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("owner_users")
+    .select("user_id")
+    .eq("owner_id", ownerId)
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw new Error(`Gagal memuat akses portal: ${error.message}`);
+  return (data as { user_id: string } | null)?.user_id ?? null;
+}
+
+// Pesan dari RPC sudah berbahasa Indonesia dan aman ditampilkan.
+const PORTAL_LINK_CODES = new Set(["P0002", "23505", "22023", "42501"]);
+
+export async function linkOwnerPortal(ownerId: string, email: string): Promise<void> {
+  const supabase = await getSupabaseServerClient();
+  const { error } = await supabase.rpc("link_owner_portal", {
+    p_owner_id: ownerId,
+    p_email: email,
+  });
+
+  if (!error) return;
+  if (error.code && PORTAL_LINK_CODES.has(error.code)) {
+    throw new PatientError(error.message);
+  }
+  throw new Error(`Gagal menautkan akun portal: ${error.message}`);
 }
 
 /** Daftar pemilik aktif, termasuk yang belum punya hewan. */

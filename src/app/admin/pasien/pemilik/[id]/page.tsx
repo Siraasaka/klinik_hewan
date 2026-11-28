@@ -25,7 +25,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { requireStaff } from "@/lib/auth/session";
-import { getOwnerWithPets, type PetWithWarnings } from "@/lib/db/patients";
+import { getOwnerPortalUserId, getOwnerWithPets, type PetWithWarnings } from "@/lib/db/patients";
 import {
   ALLERGY_SEVERITY_LABEL,
   idSchema,
@@ -37,7 +37,7 @@ import {
   type PetSpecies,
 } from "@/lib/domain/patient";
 import { archiveOwnerAction, archivePetAction } from "../../actions";
-import { AllergyForm, ConditionForm, OwnerForm, PetForm } from "../../forms";
+import { AllergyForm, ConditionForm, LinkPortalForm, OwnerForm, PetForm } from "../../forms";
 
 export const instant = false;
 
@@ -241,6 +241,10 @@ export default async function PasienDetailPage({
   const { owner, pets } = data;
   const canManageClinical = CLINICAL_ROLES.includes(staff.role);
   const canWriteOwner = ["owner", "admin", "receptionist"].includes(staff.role);
+  const canLinkPortal = ["owner", "admin"].includes(staff.role);
+  const portalLinked = canLinkPortal
+    ? (await getOwnerPortalUserId(owner.id)) !== null
+    : false;
   const severeAllergies = pets.flatMap((pet) =>
     pet.allergies
       .filter((allergy) => allergy.severity === "berat")
@@ -349,6 +353,24 @@ export default async function PasienDetailPage({
           </dl>
         </CardContent>
       </Card>
+
+      {canLinkPortal && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Akses portal klien</CardTitle>
+            <CardDescription>
+              {portalLinked
+                ? "Pemilik ini sudah tertaut ke akun portal."
+                : "Tautkan akun yang sudah didaftarkan klien di halaman masuk. Verifikasi identitas sebelum menautkan."}
+            </CardDescription>
+          </CardHeader>
+          {!portalLinked && (
+            <CardContent>
+              <LinkPortalForm ownerId={owner.id} />
+            </CardContent>
+          )}
+        </Card>
+      )}
 
       <div className="space-y-4">
         <h3 className="font-heading text-lg font-semibold">Hewan</h3>
