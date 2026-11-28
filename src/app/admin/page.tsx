@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { connection } from "next/server";
 import {
   AlertTriangle,
@@ -61,24 +62,17 @@ type AttentionItem = {
 
 export const instant = false;
 
-export default async function AdminDashboardPage() {
-  await connection();
-  const today = todayWib();
-
-  const [queue, invoices, vaccineDue, expiring, bookings, revenue] = await Promise.all([
-    listQueueRows(today),
-    listInvoiceSummaries(),
+/**
+ * Daftar tindak lanjut (vaksin, batch kedaluwarsa, tagihan) dimuat di boundary
+ * sendiri supaya header, KPI, dan antrean terkirim lebih dulu. `min-h` membuat
+ * tinggi kartu sama saat fallback diganti isi (CLS tetap 0).
+ */
+async function AttentionPanel({ pendingBookings }: { pendingBookings: number }) {
+  const [vaccineDue, expiring, invoices] = await Promise.all([
     listVaccineDue(),
     listExpiringBatches(),
-    listBookingRequests(),
-    getRevenueReport({ from: today, to: today }),
+    listInvoiceSummaries(),
   ]);
-
-  const activeQueue = queue.filter((row) =>
-    ACTIVE_QUEUE_STATUSES.includes(row.status as VisitStatus),
-  );
-  const done = queue.filter((row) => row.status === "paid" || row.status === "completed");
-  const urgent = activeQueue.filter((row) => row.priority).length;
 
   const outstanding = invoices.filter(
     (invoice) =>
@@ -89,42 +83,13 @@ export default async function AdminDashboardPage() {
     (sum, invoice) => sum + (invoice.total - invoice.paid_amount),
     0,
   );
-
   const dueSoon = vaccineDue.filter((row) => row.days_until_due <= 7);
-  const pendingBookings = bookings.filter((row) => row.status === "pending");
-
-  const kpis = [
-    {
-      label: "Antrean aktif",
-      value: String(activeQueue.length),
-      hint: urgent > 0 ? `${urgent} pasien darurat` : "Pasien di klinik",
-      icon: Users,
-    },
-    {
-      label: "Selesai hari ini",
-      value: String(done.length),
-      hint: `${queue.length} kunjungan hari ini`,
-      icon: CircleCheck,
-    },
-    {
-      label: "Pendapatan hari ini",
-      value: formatRupiah(revenue.total),
-      hint: "Pembayaran terkonfirmasi",
-      icon: TrendingUp,
-    },
-    {
-      label: "Booking menunggu",
-      value: String(pendingBookings.length),
-      hint: "Perlu dikonfirmasi",
-      icon: CalendarClock,
-    },
-  ];
 
   const attention: AttentionItem[] = [];
-  if (pendingBookings.length > 0) {
+  if (pendingBookings > 0) {
     attention.push({
       icon: CalendarClock,
-      title: `${pendingBookings.length} permintaan booking menunggu`,
+      title: `${pendingBookings} permintaan booking menunggu`,
       detail: "Konfirmasi atau tolak di halaman jadwal",
       href: "/admin/jadwal",
     });
@@ -153,6 +118,111 @@ export default async function AdminDashboardPage() {
       href: "/admin/kasir",
     });
   }
+
+  return (
+    <Card className="min-h-[360px]">
+      <CardHeader>
+        <CardTitle>Perlu perhatian</CardTitle>
+        <CardDescription>Tindak lanjut hari ini</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-1">
+        {attention.length === 0 ? (
+          <p className="text-muted-foreground py-6 text-center text-sm">
+            Tidak ada yang perlu ditindaklanjuti.
+          </p>
+        ) : (
+          attention.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.title}
+                href={item.href}
+                className="hover:bg-muted/60 -mx-2 flex items-start gap-3 rounded-lg px-2 py-3 transition-colors"
+              >
+                <span className="bg-muted grid size-8 shrink-0 place-items-center rounded-lg">
+                  <Icon className="size-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">{item.title}</span>
+                  <span className="text-muted-foreground block text-xs">{item.detail}</span>
+                </span>
+                <ArrowRight className="text-muted-foreground mt-1 size-4 shrink-0" />
+              </Link>
+            );
+          })
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function AttentionSkeleton() {
+  return (
+    <Card className="min-h-[360px]" aria-hidden="true">
+      <CardHeader>
+        <CardTitle>Perlu perhatian</CardTitle>
+        <CardDescription>Tindak lanjut hari ini</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="flex animate-pulse items-center gap-3 py-2">
+            <div className="bg-muted size-8 shrink-0 rounded-lg" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className="bg-muted h-3 w-2/3 rounded" />
+              <div className="bg-muted h-2.5 w-1/2 rounded" />
+            </div>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}
+
+export default async function AdminDashboardPage() {
+  await connection();
+  const today = todayWib();
+
+  // Hanya data lipatan atas yang menahan shell; sisanya streaming (AttentionPanel).
+  const [queue, bookings, revenue] = await Promise.all([
+    listQueueRows(today),
+    listBookingRequests(),
+    getRevenueReport({ from: today, to: today }),
+  ]);
+
+  const activeQueue = queue.filter((row) =>
+    ACTIVE_QUEUE_STATUSES.includes(row.status as VisitStatus),
+  );
+  const done = queue.filter((row) => row.status === "paid" || row.status === "completed");
+  const urgent = activeQueue.filter((row) => row.priority).length;
+
+  const pendingBookings = bookings.filter((row) => row.status === "pending");
+
+  const kpis = [
+    {
+      label: "Antrean aktif",
+      value: String(activeQueue.length),
+      hint: urgent > 0 ? `${urgent} pasien darurat` : "Pasien di klinik",
+      icon: Users,
+    },
+    {
+      label: "Selesai hari ini",
+      value: String(done.length),
+      hint: `${queue.length} kunjungan hari ini`,
+      icon: CircleCheck,
+    },
+    {
+      label: "Pendapatan hari ini",
+      value: formatRupiah(revenue.total),
+      hint: "Pembayaran terkonfirmasi",
+      icon: TrendingUp,
+    },
+    {
+      label: "Booking menunggu",
+      value: String(pendingBookings.length),
+      hint: "Perlu dikonfirmasi",
+      icon: CalendarClock,
+    },
+  ];
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
@@ -256,39 +326,9 @@ export default async function AdminDashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Perlu perhatian</CardTitle>
-            <CardDescription>Tindak lanjut hari ini</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-1">
-            {attention.length === 0 ? (
-              <p className="text-muted-foreground py-6 text-center text-sm">
-                Tidak ada yang perlu ditindaklanjuti.
-              </p>
-            ) : (
-              attention.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <Link
-                    key={item.title}
-                    href={item.href}
-                    className="hover:bg-muted/60 -mx-2 flex items-start gap-3 rounded-lg px-2 py-3 transition-colors"
-                  >
-                    <span className="bg-muted grid size-8 shrink-0 place-items-center rounded-lg">
-                      <Icon className="size-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium">{item.title}</span>
-                      <span className="text-muted-foreground block text-xs">{item.detail}</span>
-                    </span>
-                    <ArrowRight className="text-muted-foreground mt-1 size-4 shrink-0" />
-                  </Link>
-                );
-              })
-            )}
-          </CardContent>
-        </Card>
+        <Suspense fallback={<AttentionSkeleton />}>
+          <AttentionPanel pendingBookings={pendingBookings.length} />
+        </Suspense>
       </div>
     </div>
   );
