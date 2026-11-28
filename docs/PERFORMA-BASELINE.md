@@ -111,6 +111,12 @@ Ukuran chunk terbesar (`.next/static/chunks`, total static 2,6 MB):
    latency Supabase; produksi dari sisi klien jauh lebih lambat dari localhost.
 6. **Tidak ada query lambat terukur**, tapi beban RLS ganda + FK tanpa indeks
    adalah risiko saat data tumbuh.
+7. **`/portal` gagal prerender stabil**: `next start` berkali-kali mencatat
+   `unstable value Date.now()` dari session client Supabase saat render
+   `/portal` dan `/portal/vaksin/[petId]` (sudah tercatat sebagai temuan
+   #6 `AUDIT-UI-AREN.md`). Halaman tetap dilayani (200) tapi error ini
+   mengotori log server dan menghapus peluang ISR; perbaikan: `connection()`
+   atau `Date.now()` di client — jangan sentuh di langkah baseline ini.
 
 ## Usulan perbaikan (berurutan)
 
