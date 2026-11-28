@@ -5,7 +5,8 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export type AuditEntry = {
   actorId: string;
-  actorRole: StaffRole;
+  /** "client" untuk aksi portal; staf memakai perannya. */
+  actorRole: StaffRole | "client";
   action: string;
   entityType: string;
   entityId?: string | null;

@@ -13,6 +13,19 @@ import { resolveLanding, signUpAction } from "./actions";
 
 const INITIAL: FormState = { ok: false };
 
+/** Pesan login yang aman ditampilkan; pesan mentah GoTrue tidak bocor ke UI. */
+function signInMessage(message: string): string {
+  const raw = message.toLowerCase();
+  if (raw.includes("invalid login credentials")) return "Email atau kata sandi salah.";
+  if (raw.includes("email not confirmed")) {
+    return "Email belum dikonfirmasi. Cek kotak masuk Anda, lalu coba lagi.";
+  }
+  if (raw.includes("rate limit") || raw.includes("too many")) {
+    return "Terlalu banyak percobaan. Coba lagi beberapa saat lagi.";
+  }
+  return "Gagal masuk. Coba lagi atau hubungi admin.";
+}
+
 type Mode = "login" | "signup";
 
 function FieldError({ error }: { error?: string[] }) {
@@ -195,18 +208,18 @@ function LoginPanel({
       });
 
       if (signInError) {
-        setError(
-          signInError.message === "Invalid login credentials"
-            ? "Email atau kata sandi salah."
-            : signInError.message,
-        );
+        if (signInError.message !== "Invalid login credentials") {
+          console.error("[login]", signInError.message);
+        }
+        setError(signInMessage(signInError.message));
         return;
       }
 
       router.push(await resolveLanding(next));
       router.refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Gagal masuk.");
+      console.error("[login]", cause);
+      setError("Gagal masuk. Coba lagi atau hubungi admin.");
     } finally {
       setLoading(false);
     }
