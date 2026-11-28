@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { ArrowLeft, CalendarDays, Clock, PawPrint, Stethoscope } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -27,7 +28,7 @@ import {
   todayWib,
 } from "@/lib/domain/scheduling";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
-import { getSession } from "@/lib/auth/session";
+import { getSession, hasAuthCookie } from "@/lib/auth/session";
 import { getOwnerWithPets } from "@/lib/db/patients";
 import { BookingForm, type BookingPrefill } from "./forms";
 
@@ -225,21 +226,25 @@ export default async function BookingPage({
   const availableCount = slots.filter((slot) => slot.available).length;
 
   // Klien yang sudah login: isi nama, nomor, dan daftar hewan otomatis.
+  // Pengunjung anonim (mayoritas) tidak punya cookie sesi; jangan panggil Auth
+  // hanya untuk menemukan bahwa tidak ada sesi (satu roundtrip per kunjungan).
   let prefill: BookingPrefill | undefined;
-  try {
-    const session = await getSession();
-    if (session?.ownerId) {
-      const data = await getOwnerWithPets(session.ownerId);
-      if (data) {
-        prefill = {
-          ownerName: data.owner.full_name,
-          phone: data.owner.phone,
-          pets: data.pets.map((pet) => ({ id: pet.id, name: pet.name, species: pet.species })),
-        };
+  if (hasAuthCookie((await cookies()).getAll())) {
+    try {
+      const session = await getSession();
+      if (session?.ownerId) {
+        const data = await getOwnerWithPets(session.ownerId);
+        if (data) {
+          prefill = {
+            ownerName: data.owner.full_name,
+            phone: data.owner.phone,
+            pets: data.pets.map((pet) => ({ id: pet.id, name: pet.name, species: pet.species })),
+          };
+        }
       }
+    } catch (error) {
+      console.error("[booking.prefill]", error);
     }
-  } catch (error) {
-    console.error("[booking.prefill]", error);
   }
 
   return (

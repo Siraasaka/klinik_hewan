@@ -83,7 +83,7 @@ export default async function PortalSectionPage({
       </div>
 
       {section === "riwayat" ? (
-        <HistoryContent dateTimeFormat={dateTimeFormat} />
+        <HistoryContent ownerId={session.ownerId} dateTimeFormat={dateTimeFormat} />
       ) : section === "tagihan" ? (
         <InvoiceContent />
       ) : section === "booking" ? (
@@ -104,16 +104,20 @@ export default async function PortalSectionPage({
           </CardContent>
         </Card>
       ) : (
-        <AccountContent />
+        <AccountContent ownerId={session.ownerId} />
       )}
     </div>
   );
 }
 
-async function HistoryContent({ dateTimeFormat }: { dateTimeFormat: Intl.DateTimeFormat }) {
-  const [visits, session] = await Promise.all([listPortalVisits(), getSession()]);
-  if (!session?.ownerId) return null;
-  const owner = await getOwnerWithPets(session.ownerId);
+async function HistoryContent({
+  ownerId,
+  dateTimeFormat,
+}: {
+  ownerId: string;
+  dateTimeFormat: Intl.DateTimeFormat;
+}) {
+  const [visits, owner] = await Promise.all([listPortalVisits(), getOwnerWithPets(ownerId)]);
   const vaccinations = (await Promise.all((owner?.pets ?? []).map((pet) => listVaccinations(pet.id)))).flat();
   return (
     <div className="space-y-5">
@@ -227,10 +231,8 @@ async function InvoiceContent() {
   );
 }
 
-async function AccountContent() {
-  const session = await getSession();
-  if (!session?.ownerId) return null;
-  const data = await getOwnerWithPets(session.ownerId);
+async function AccountContent({ ownerId }: { ownerId: string }) {
+  const data = await getOwnerWithPets(ownerId);
   if (!data) return null;
   return (
     <div className="space-y-5">

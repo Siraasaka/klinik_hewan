@@ -23,6 +23,16 @@ export function isActiveStaff(staff: Pick<StaffProfile, "active"> | null): staff
   return staff?.active === true;
 }
 
+/**
+ * Apakah request membawa cookie sesi Supabase. Dipakai halaman publik untuk
+ * melewati panggilan Auth bagi pengunjung anonim (mayoritas).
+ */
+export function hasAuthCookie(cookies: Array<{ name: string }>): boolean {
+  return cookies.some(
+    ({ name }) => name.startsWith("sb-") && name.includes("auth-token"),
+  );
+}
+
 /** Gabungkan hasil user, staf, dan tautan pemilik menjadi satu sesi. */
 export function buildSession(
   user: { id: string; email?: string },
@@ -48,11 +58,12 @@ export const getSession = cache(async function getSession(): Promise<SessionCont
   if (!isSupabaseConfigured()) return null;
 
   const supabase = await getSupabaseServerClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) return null;
+  // getClaims memverifikasi JWT secara lokal dengan JWKS (proyek memakai ES256),
+  // sedangkan getUser selalu memanggil Auth server. Sesi yang hampir kedaluwarsa
+  // tetap disegarkan — proxy yang menyimpan cookie barunya.
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub) return null;
 
   // Satu batch paralel. staff dan owner_users tidak punya FK bersama (keduanya
   // hanya menunjuk auth.users), jadi PostgREST tidak bisa menggabungkannya jadi
@@ -61,18 +72,18 @@ export const getSession = cache(async function getSession(): Promise<SessionCont
     supabase
       .from("staff")
       .select("id, full_name, role, title, active")
-      .eq("id", user.id)
+      .eq("id", claims.sub)
       .eq("active", true)
       .maybeSingle(),
     supabase
       .from("owner_users")
       .select("owner_id")
-      .eq("user_id", user.id)
+      .eq("user_id", claims.sub)
       .maybeSingle(),
   ]);
 
   return buildSession(
-    user,
+    { id: claims.sub, email: typeof claims.email === "string" ? claims.email : undefined },
     staff as StaffProfile | null,
     ownerUser as { owner_id: string } | null,
   );

@@ -114,14 +114,15 @@ export async function listBatches(): Promise<BatchStockRow[]> {
 /** Batch yang kedaluwarsa dalam 60 hari ke depan (view sudah memfilter). */
 export async function listExpiringBatches(): Promise<BatchStockRow[]> {
   const supabase = await getSupabaseServerClient();
-  const { data, error } = await supabase
-    .from("v_expiring_batches")
-    .select("batch_id, drug_id, batch_number, expiry_date, quantity_received, remaining, drug_name")
-    .order("expiry_date", { ascending: true });
+  const [expiring, drugs] = await Promise.all([
+    supabase
+      .from("v_expiring_batches")
+      .select("batch_id, drug_id, batch_number, expiry_date, quantity_received, remaining, drug_name")
+      .order("expiry_date", { ascending: true }),
+    supabase.from("drugs").select("id, unit"),
+  ]);
 
-  if (error) throw new Error(`Gagal memuat batch hampir kedaluwarsa: ${error.message}`);
-
-  const drugs = await supabase.from("drugs").select("id, unit");
+  if (expiring.error) throw new Error(`Gagal memuat batch hampir kedaluwarsa: ${expiring.error.message}`);
   if (drugs.error) throw new Error(`Gagal memuat satuan obat: ${drugs.error.message}`);
   const unitById = new Map(
     ((drugs.data ?? []) as unknown as { id: string; unit: string }[]).map((drug) => [
@@ -130,7 +131,7 @@ export async function listExpiringBatches(): Promise<BatchStockRow[]> {
     ]),
   );
 
-  return ((data ?? []) as unknown as Omit<BatchStockRow, "unit">[]).map((batch) => ({
+  return ((expiring.data ?? []) as unknown as Omit<BatchStockRow, "unit">[]).map((batch) => ({
     ...batch,
     unit: unitById.get(batch.drug_id) ?? "pcs",
   }));

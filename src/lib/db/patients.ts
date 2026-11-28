@@ -262,54 +262,45 @@ export async function listPetsForAdmin(query: string): Promise<PetAdminRow[]> {
 }
 
 export async function getOwnerWithPets(ownerId: string): Promise<OwnerWithPets | null> {
-  const owner = await getOwnerDetail(ownerId);
+  const supabase = await getSupabaseServerClient();
+  // Pemilik dan hewan (beserta alergi/kondisi) dimuat paralel: dulu tiga
+  // roundtrip berurutan ke PostgREST, dipakai portal, booking, dan detail pasien.
+  const [owner, petsResult] = await Promise.all([
+    getOwnerDetail(ownerId),
+    supabase
+      .from("pets")
+      .select(
+        "id, owner_id, name, species, breed, sex, birth_date, weight_kg, color, " +
+          "microchip, notes, archived_at, " +
+          "pet_allergies(id, pet_id, allergen, reaction, severity, active), " +
+          "pet_conditions(id, pet_id, name, diagnosed_on, notes, active)",
+      )
+      .eq("owner_id", ownerId)
+      .is("archived_at", null)
+      .order("name"),
+  ]);
   if (!owner) return null;
 
-  const supabase = await getSupabaseServerClient();
-  const { data: pets, error: petsError } = await supabase
-    .from("pets")
-    .select(
-      "id, owner_id, name, species, breed, sex, birth_date, weight_kg, color, " +
-        "microchip, notes, archived_at",
-    )
-    .eq("owner_id", ownerId)
-    .is("archived_at", null)
-    .order("name");
+  if (petsResult.error) {
+    throw new Error(`Gagal memuat hewan: ${petsResult.error.message}`);
+  }
 
-  if (petsError) throw new Error(`Gagal memuat hewan: ${petsError.message}`);
+  type PetRow = PetRecord & {
+    pet_allergies: PetAllergy[] | null;
+    pet_conditions: PetCondition[] | null;
+  };
 
-  const petRows = (pets ?? []) as unknown as PetRecord[];
-  if (petRows.length === 0) return { owner, pets: [] };
-
-  const petIds = petRows.map((pet) => pet.id);
-  const [{ data: allergies, error: allergyError }, { data: conditions, error: conditionError }] =
-    await Promise.all([
-      supabase
-        .from("pet_allergies")
-        .select("id, pet_id, allergen, reaction, severity, active")
-        .in("pet_id", petIds)
-        .eq("active", true)
-        .order("severity"),
-      supabase
-        .from("pet_conditions")
-        .select("id, pet_id, name, diagnosed_on, notes, active")
-        .in("pet_id", petIds)
-        .eq("active", true)
-        .order("name"),
-    ]);
-
-  if (allergyError) throw new Error(`Gagal memuat alergi: ${allergyError.message}`);
-  if (conditionError) throw new Error(`Gagal memuat kondisi: ${conditionError.message}`);
-
-  const allergyRows = (allergies ?? []) as PetAllergy[];
-  const conditionRows = (conditions ?? []) as PetCondition[];
-
+  const petRows = (petsResult.data ?? []) as unknown as PetRow[];
   return {
     owner,
-    pets: petRows.map((pet) => ({
+    pets: petRows.map(({ pet_allergies, pet_conditions, ...pet }) => ({
       ...pet,
-      allergies: allergyRows.filter((row) => row.pet_id === pet.id),
-      conditions: conditionRows.filter((row) => row.pet_id === pet.id),
+      allergies: (pet_allergies ?? [])
+        .filter((row) => row.active)
+        .sort((a, b) => a.severity.localeCompare(b.severity)),
+      conditions: (pet_conditions ?? [])
+        .filter((row) => row.active)
+        .sort((a, b) => a.name.localeCompare(b.name)),
     })),
   };
 }

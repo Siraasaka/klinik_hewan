@@ -1073,3 +1073,71 @@ alasannya ada di laporan. Item 6 ternyata tidak perlu ubah kode: barrel
 
 Berikutnya: item 7 (migrasi indeks FK + policy) setelah konfirmasi, atau
 langkah fitur berikutnya di `docs/RENCANA-BERIKUTNYA.md`.
+
+---
+
+## M4.12 - Navigasi terasa lambat (28 Nov 2026)
+
+Branch `perf/navigation` (dari `master` @ `d1dfce6`). Keluhan: pindah menu dan
+landing → booking terasa beberapa detik. M4.10/M4.11 mengukur LCP/TBT halaman
+tunggal; masalah ini bukan render awal, melainkan **navigasi klien** — setiap
+klik menunggu server selesai render sebelum ada apa pun di layar.
+
+Penyebab, berurutan menurut dampak:
+
+1. Tidak ada `loading.tsx` di `admin`, `portal`, `booking`; semua halaman
+   `instant = false` (butuh sesi) sehingga tidak ada prefetch parsial.
+2. `src/app/template.tsx` menjalankan animasi `page-in` 0,4 dtk pada **setiap**
+   navigasi, jadi konten baru selalu datang "telat" walau datanya sudah siap.
+3. `getUser()` di `getSession()` dan di `proxy.ts` = satu roundtrip Auth
+   (proyek di `ap-southeast-1`, ~300 ms) pada tiap navigasi.
+4. Query berurutan yang tidak perlu (detail pemilik, riwayat, laporan, batch
+   kedaluwarsa).
+
+Perbaikan:
+
+| # | Perubahan | File |
+|---|---|---|
+| 1 | Hapus `template.tsx` + CSS `.page-in` | `src/app/template.tsx`, `globals.css` |
+| 2 | Skeleton instan untuk tiga area | `admin/loading.tsx`, `portal/loading.tsx`, `booking/loading.tsx` |
+| 3 | `getClaims()` (verifikasi JWT lokal via JWKS ES256) ganti `getUser()`; `hasAuthCookie()` baru | `src/lib/auth/session.ts`, `src/proxy.ts` |
+| 4 | Pengunjung anonim `/booking` tidak memanggil Auth sama sekali | `src/app/booking/page.tsx` |
+| 5 | Pemilik + hewan + alergi/riwayat dalam satu tahap paralel | `src/lib/db/patients.ts` |
+| 6 | Riwayat/akun portal tidak memanggil sesi ulang; owner dimuat paralel dengan kunjungan | `src/app/portal/[section]/page.tsx` |
+| 7 | Filter + laporan pendapatan paralel; batch kedaluwarsa + satuan obat paralel | `admin/laporan/page.tsx`, `lib/db/inventory.ts` |
+
+Hasil (build produksi, server lokal, staf login):
+
+| Ukur | Sebelum | Sesudah |
+|---|---|---|
+| Klik menu admin → URL berubah | 387–544 ms | 55–156 ms (skeleton langsung) |
+| Landing → `/booking` | 322 ms | 67–79 ms |
+| `/portal/riwayat` isi tampil | ~1420 ms | ~374 ms |
+| `/portal/akun` isi tampil | ~888 ms | ~379 ms |
+
+Verifikasi:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 311 test / 25 file; 42/42 SQL valid |
+| `npm run build` | sukses |
+| E2E `portal.spec.ts`, `farmasi.spec.ts` | 2 passed (produksi, `E2E_BASE_URL=:3011`) |
+
+Catatan/risiko:
+
+- Angka diukur dengan data live hampir kosong; isi halaman tetap 300–900 ms
+  pada halaman berat (`/admin/farmasi` ~880 ms) karena tiap tahap query ke
+  Supabase `ap-southeast-1` ±300 ms. Angka klik-to-URL sudah kecil karena
+  skeleton; isi menyusul.
+- `getClaims()` memverifikasi tanda tangan lokal, tetapi sesi yang hampir
+  kedaluwarsa tetap butuh refresh ke Auth. Refresh hanya disimpan bila request
+  melewati proxy — `/booking` dan `/masuk` sengaja dilewati proxy (M4.11), jadi
+  risiko "login ulang setelah idle > 1 jam" dari M4.11 belum berubah.
+- `getClaims()` mengandalkan JWKS ter-cache di proses server; bila Supabase
+  memutar kunci, klaim lama bisa gagal sampai cache JWKS kedaluwarsa (default
+  library). Uji ulang login setelah deploy pertama.
+- Ditolak: memindahkan `writeAudit` `/admin/laporan` ke `after()` — error
+  `used cookies() inside after() while rendering`.
+- Langkah berikutnya yang berdampak paling besar bukan lagi frontend:
+  menaruh deployment di region yang sama dengan Supabase (`ap-southeast-1`),
+  atau menggabungkan query lintas tabel jadi view/RPC.

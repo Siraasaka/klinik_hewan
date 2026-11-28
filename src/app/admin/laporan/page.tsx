@@ -45,8 +45,10 @@ export default async function RevenueReportPage({ searchParams }: { searchParams
   const from = mode === "month" ? `${month}-01` : date;
   const [year, monthNumber] = month.split("-").map(Number);
   const to = mode === "month" ? new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10) : date;
-  const { services, doctors } = await listRevenueFilters();
-  const report = await getRevenueReport({ from, to, serviceId: params.service || undefined, doctorId: params.doctor || undefined, groupBy: "day" });
+  const [{ services, doctors }, report] = await Promise.all([
+    listRevenueFilters(),
+    getRevenueReport({ from, to, serviceId: params.service || undefined, doctorId: params.doctor || undefined, groupBy: "day" }),
+  ]);
   await writeAudit({ actorId: staff.id, actorRole: staff.role, action: "report.revenue.view", entityType: "payments", after: { from, to: report.to, payment_count: report.payments.length, total: report.total, service_id: params.service || null, doctor_id: params.doctor || null, mode } });
 
   const csv = [
