@@ -1187,3 +1187,61 @@ Catatan/risiko:
 
 Berikutnya: region deploy `ap-southeast-1` (butuh akses/plan Vercel) atau
 view/RPC gabungan untuk halaman berat.
+
+---
+
+## M4.14 - Audit performa DB + helper RLS sekali per query (29 Nov 2026)
+
+Audit penuh `pg_stat_statements` dan struktur database; laporan di
+`docs/AUDIT-PERFORMA-DB.md`. Hanya database yang berubah; tidak ada kode
+aplikasi. Diterapkan ke Supabase lewat MCP.
+
+Temuan utama: 139.188 panggilan / 164 s dalam 8 hari, rata-rata 1,18 ms, tidak
+ada query aplikasi di atas 25 ms. ~30% waktu DB habis di introspeksi
+Studio/PostgREST (`pg_available_extensions`, `pg_timezone_names`, schema cache),
+bukan aplikasi.
+
+Dua masalah nyata, keduanya memperburuk secara linear dan sudah diperbaiki:
+
+| Migrasi | Isi |
+|---|---|
+| `0046_rls_initplan_wrap.sql` | 28 policy: `app.has_role()`/`is_staff()`/`current_owner_id()` dibungkus `(select ...)` agar jadi InitPlan, bukan per baris |
+| `0047_perf_indexes.sql` | `invoices (created_at desc)`, `booking_requests (created_at desc)`, `payments (status, paid_at desc)`; buang `payments_status_idx` yang jadi duplikat |
+
+Bukti (data sintetis dalam `ROLLBACK`, role `authenticated`):
+
+| Query | Sebelum | Sesudah |
+|---|---|---|
+| `v_drug_stock` — 1.000 batch / 20.000 pergerakan | 1.969 ms | 18 ms |
+| `v_invoice_summary` limit 100 — 20.000 invoice | 2.005 ms | 2,8 ms |
+
+Verifikasi:
+
+| Cek | Hasil |
+|---|---|
+| Policy memanggil helper per baris | 0 (122/130 memakai `(select app.…)`; 8 sisanya tidak memanggil helper) |
+| Uji RLS `authenticated` | staf & klien melihat jumlah baris yang sama seperti sebelum migrasi |
+| `npm run check` | hijau |
+| Validasi SQL | 47/47 |
+
+Sengaja **tidak** diubah:
+
+- `v_batch_remaining` masih menjumlah seluruh ledger. Tetap benar dan cukup
+  cepat sampai ~100 ribu `stock_movements` (±20 ms pada 20 ribu). Tabel saldo
+  atau trigger saldo menduplikasi kebenaran ledger — tolak sampai ambang itu.
+- `v_patient_directory` (3 subquery berkorelasi): 11,5 ms daftar / 16,2 ms
+  pencarian pada 5.000 hewan. Trigram belum terpakai karena `ilike` lewat view.
+- Indeks `idx_scan = 0` (46, termasuk 35 dari 0042) belum dibuang; tinjau setelah
+  30 hari trafik.
+- Tidak ada tabel redundan yang dihapus.
+
+Catatan/risiko:
+
+- Masih belum ada test RLS otomatis; pemeriksaan izin manual lewat MCP.
+- `ALTER POLICY` berikutnya harus mempertahankan pola `(select …)`; helper yang
+  ditulis langsung akan mengembalikan biaya per baris.
+- `pg_timezone_names` 48 koneksi dingin × 220 ms: perbaikan ada di pooler/region,
+  bukan SQL. Region deploy `ap-southeast-1` masih jadi langkah berikutnya.
+
+Berikutnya: region deploy `ap-southeast-1`, lalu tinjau indeks nol setelah
+trafik nyata.
