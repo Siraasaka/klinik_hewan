@@ -965,3 +965,47 @@ belum ada), R-06 (deny-all limiter). Alasan ada di laporan.
 Berikutnya: langkah 2 rencana — baseline performa (Lighthouse + Playwright) untuk
 `/admin`, `/admin/antrean`, `/admin/laporan`, `/admin/kasir`, `/portal`.
 
+---
+
+## M4.10 - Baseline performa (28 Nov 2026)
+
+Branch `perf/baseline` (dari `feat/audit-keamanan-owasp` @ `0d8fc3d`).
+Laporan lengkap: `docs/PERFORMA-BASELINE.md`; angka mentah
+`docs/PERFORMA-BASELINE.json`; skrip `scripts/perf-baseline.mjs`
+(Lighthouse 12.8 + Playwright, sesi login nyata, build produksi).
+
+- [x] Ukur 5 halaman × 2 viewport (390 mobile + 1440 desktop): LCP, TBT
+  (proksi INP), CLS, TTFB, FCP, jumlah request, ukuran bundle, query.
+- [x] Identifikasi query lewat `pg_stat_statements` + Performance Advisor
+  (`postgres_logs` Supabase tidak mencatat statement duration).
+- [x] Usulan perbaikan berurutan (7 item, dampak × risiko) di laporan.
+
+Temuan utama: CLS 0 semua halaman; LCP 3,1–3,9 dtk throttled (0,9–1,5 dtk
+lokal); TBT 171–345 ms; `/admin/laporan` terberat (JS decoded 958 KB,
+hampir seluruhnya recharts eager, skor desktop 0,63); TTFB server 85–341 ms
+dengan data hampir kosong; tidak ada query aplikasi lambat (mean < 25 ms),
+tapi 35 FK tanpa indeks + 31 tabel dengan policy permissive ganda adalah
+risiko saat data tumbuh.
+
+Perbaikan yang diusulkan (urutan): recharts `next/dynamic` → `getSession()`
+`cache()` + join → proxy lewati path publik → rapikan font (4 keluarga → 3)
+→ Suspense dashboard → impor simple-icons per ikon → migrasi indeks FK/policy
+(perlu konfirmasi sebelum diterapkan).
+
+Verifikasi 28 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau (lihat di bawah) |
+| Ukur ulang | `node scripts/perf-baseline.mjs` setelah build produksi |
+
+Catatan/risiko:
+
+- Baseline diukur dengan data live hampir kosong (4 staf, 1 pemilik, 0
+  invoice) — beban produksi akan lebih besar; angka adalah lantai, bukan
+  plafon.
+- Lighthouse memakai throttling simulasi; TBT dipakai sebagai proksi INP
+  (INP butuh interaksi nyata / data field).
+- `next.config.ts`/CSP tidak disentuh sesuai instruksi.
+
+

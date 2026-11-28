@@ -1,0 +1,316 @@
+{
+  "generatedAt": "2026-11-28T14:42:21.982Z",
+  "base": "http://localhost:3000",
+  "results": [
+    {
+      "path": "/admin",
+      "role": "staff",
+      "viewport": "mobile",
+      "playwright": {
+        "ttfb": 100,
+        "domContentLoaded": 455,
+        "loadEvent": 519,
+        "fcp": 876,
+        "lcp": 876,
+        "cls": 0,
+        "requests": 20,
+        "transferTotalKB": 293,
+        "jsFiles": 11,
+        "jsTransferKB": 170,
+        "jsDecodedKB": 549,
+        "cssTransferKB": 20
+      },
+      "lighthouse": {
+        "score": 0.86,
+        "lcpMs": 3223,
+        "tbtMs": 318,
+        "cls": 0,
+        "ttfbMs": 167,
+        "fcpMs": 1102,
+        "speedIndexMs": 1289,
+        "byteWeightKB": 322,
+        "networkRequests": 22,
+        "finalUrl": "http://localhost:3000/admin"
+      }
+    },
+    {
+      "path": "/admin",
+      "role": "staff",
+      "viewport": "desktop",
+      "playwright": {
+        "ttfb": 190,
+        "domContentLoaded": 581,
+        "loadEvent": 653,
+        "fcp": 1004,
+        "lcp": 1004,
+        "cls": 0,
+        "requests": 42,
+        "transferTotalKB": 322,
+        "jsFiles": 11,
+        "jsTransferKB": 170,
+        "jsDecodedKB": 549,
+        "cssTransferKB": 20
+      },
+      "lighthouse": {
+        "score": 0.67,
+        "lcpMs": 3596,
+        "tbtMs": 266,
+        "cls": 0,
+        "ttfbMs": 98,
+        "fcpMs": 1228,
+        "speedIndexMs": 1341,
+        "byteWeightKB": 367,
+        "networkRequests": 44,
+        "finalUrl": "http://localhost:3000/admin"
+      }
+    },
+    {
+      "path": "/admin/antrean",
+      "role": "staff",
+      "viewport": "mobile",
+      "playwright": {
+        "ttfb": 168,
+        "domContentLoaded": 768,
+        "loadEvent": 838,
+        "fcp": 1196,
+        "lcp": 1196,
+        "cls": 0,
+        "requests": 22,
+        "transferTotalKB": 328,
+        "jsFiles": 12,
+        "jsTransferKB": 204,
+        "jsDecodedKB": 668,
+        "cssTransferKB": 20
+      },
+      "lighthouse": {
+        "score": 0.83,
+        "lcpMs": 3674,
+        "tbtMs": 308,
+        "cls": 0,
+        "ttfbMs": 99,
+        "fcpMs": 1100,
+        "speedIndexMs": 1537,
+        "byteWeightKB": 360,
+        "networkRequests": 24,
+        "finalUrl": "http://localhost:3000/admin/antrean"
+      }
+    },
+    {
+      "path": "/admin/antrean",
+      "role": "staff",
+      "viewport": "desktop",
+      "playwright": {
+        "ttfb": 177,
+        "domContentLoaded": 758,
+        "loadEvent": 838,
+        "fcp": 1200,
+        "lcp": 1200,
+        "cls": 0,
+        "requests": 43,
+        "transferTotalKB": 356,
+        "jsFiles": 12,
+        "jsTransferKB": 204,
+        "jsDecodedKB": 668,
+        "cssTransferKB": 20
+      },
+      "lighthouse": {
+        "score": 0.64,
+        "lcpMs": 3754,
+        "tbtMs": 282,
+        "cls": 0,
+        "ttfbMs": 88,
+        "fcpMs": 1244,
+        "speedIndexMs": 1587,
+        "byteWeightKB": 403,
+        "networkRequests": 45,
+        "finalUrl": "http://localhost:3000/admin/antrean"
+      }
+    },
+    {
+      "path": "/admin/laporan",
+      "role": "staff",
+      "viewport": "mobile",
+      "playwright": {
+        "ttfb": 177,
+        "domContentLoaded": 879,
+        "loadEvent": 994,
+        "fcp": 1312,
+        "lcp": 1312,
+        "cls": 0,
+        "requests": 19,
+        "transferTotalKB": 406,
+        "jsFiles": 12,
+        "jsTransferKB": 286,
+        "jsDecodedKB": 958,
+        "cssTransferKB": 20
+      },
+      "lighthouse": {
+        "score": 0.84,
+        "lcpMs": 3428,
+        "tbtMs": 345,
+        "cls": 0,
+        "ttfbMs": 102,
+        "fcpMs": 1120,
+        "speedIndexMs": 1541,
+        "byteWeightKB": 434,
+        "networkRequests": 22,
+        "finalUrl": "http://localhost:3000/admin/laporan"
+      }
+    },
+    {
+      "path": "/admin/laporan",
+      "role": "staff",
+      "viewport": "desktop",
+      "playwright": {
+        "ttfb": 230,
+        "domContentLoaded": 992,
+        "loadEvent": 1080,
+        "fcp": 1396,
+        "lcp": 1396,
+        "cls": 0,
+        "requests": 43,
+        "transferTotalKB": 437,
+        "jsFiles": 12,
+        "jsTransferKB": 286,
+        "jsDecodedKB": 958,
+        "cssTransferKB": 20
+      },
+      "lighthouse": {
+        "score": 0.63,
+        "lcpMs": 3895,
+        "tbtMs": 291,
+        "cls": 0,
+        "ttfbMs": 96,
+        "fcpMs": 1241,
+        "speedIndexMs": 1678,
+        "byteWeightKB": 483,
+        "networkRequests": 46,
+        "finalUrl": "http://localhost:3000/admin/laporan"
+      }
+    },
+    {
+      "path": "/admin/kasir",
+      "role": "staff",
+      "viewport": "mobile",
+      "playwright": {
+        "ttfb": 341,
+        "domContentLoaded": 1043,
+        "loadEvent": 1116,
+        "fcp": 1488,
+        "lcp": 1488,
+        "cls": 0,
+        "requests": 19,
+        "transferTotalKB": 323,
+        "jsFiles": 12,
+        "jsTransferKB": 203,
+        "jsDecodedKB": 666,
+        "cssTransferKB": 20
+      },
+      "lighthouse": {
+        "score": 0.86,
+        "lcpMs": 3308,
+        "tbtMs": 309,
+        "cls": 0,
+        "ttfbMs": 85,
+        "fcpMs": 1102,
+        "speedIndexMs": 1341,
+        "byteWeightKB": 351,
+        "networkRequests": 22,
+        "finalUrl": "http://localhost:3000/admin/kasir"
+      }
+    },
+    {
+      "path": "/admin/kasir",
+      "role": "staff",
+      "viewport": "desktop",
+      "playwright": {
+        "ttfb": 179,
+        "domContentLoaded": 760,
+        "loadEvent": 829,
+        "fcp": 1212,
+        "lcp": 1212,
+        "cls": 0,
+        "requests": 43,
+        "transferTotalKB": 355,
+        "jsFiles": 12,
+        "jsTransferKB": 203,
+        "jsDecodedKB": 666,
+        "cssTransferKB": 20
+      },
+      "lighthouse": {
+        "score": 0.71,
+        "lcpMs": 3803,
+        "tbtMs": 171,
+        "cls": 0,
+        "ttfbMs": 87,
+        "fcpMs": 1239,
+        "speedIndexMs": 1555,
+        "byteWeightKB": 401,
+        "networkRequests": 46,
+        "finalUrl": "http://localhost:3000/admin/kasir"
+      }
+    },
+    {
+      "path": "/portal",
+      "role": "client",
+      "viewport": "mobile",
+      "playwright": {
+        "ttfb": 105,
+        "domContentLoaded": 851,
+        "loadEvent": 953,
+        "fcp": 1288,
+        "lcp": 1288,
+        "cls": 0,
+        "requests": 25,
+        "transferTotalKB": 281,
+        "jsFiles": 8,
+        "jsTransferKB": 149,
+        "jsDecodedKB": 490,
+        "cssTransferKB": 20
+      },
+      "lighthouse": {
+        "score": 0.86,
+        "lcpMs": 3070,
+        "tbtMs": 328,
+        "cls": 0,
+        "ttfbMs": 89,
+        "fcpMs": 1085,
+        "speedIndexMs": 1777,
+        "byteWeightKB": 312,
+        "networkRequests": 27,
+        "finalUrl": "http://localhost:3000/portal"
+      }
+    },
+    {
+      "path": "/portal",
+      "role": "client",
+      "viewport": "desktop",
+      "playwright": {
+        "ttfb": 87,
+        "domContentLoaded": 919,
+        "loadEvent": 996,
+        "fcp": 1364,
+        "lcp": 1364,
+        "cls": 0,
+        "requests": 25,
+        "transferTotalKB": 281,
+        "jsFiles": 8,
+        "jsTransferKB": 149,
+        "jsDecodedKB": 490,
+        "cssTransferKB": 20
+      },
+      "lighthouse": {
+        "score": 0.64,
+        "lcpMs": 3107,
+        "tbtMs": 337,
+        "cls": 0,
+        "ttfbMs": 81,
+        "fcpMs": 1097,
+        "speedIndexMs": 1585,
+        "byteWeightKB": 312,
+        "networkRequests": 27,
+        "finalUrl": "http://localhost:3000/portal"
+      }
+    }
+  ]
+}
