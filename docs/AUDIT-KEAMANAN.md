@@ -27,7 +27,7 @@ webhook belum berlaku (lihat R-05).
 |---|---|---|---|
 | K-01 | **Kritis** | Signup klien mandiri menautkan akun ke pemilik lama hanya dari nomor telepon | **Diperbaiki** (0041) |
 | T-01 | **Tinggi** | Tidak ada security header/CSP; `X-Powered-By` bocor | **Diperbaiki** |
-| T-02 | **Tinggi** | Rate limit booking publik bisa dilewati lewat RPC langsung | **Diperbaiki** (0040) |
+| T-02 | **Tinggi** | Rate limit booking publik bisa dilewati lewat RPC langsung | **Diperbaiki sebagian** (0040 + Turnstile) |
 | S-01 | Sedang | `shadcn` (CLI) ada di `dependencies`; 4 advisory moderat | **Diperbaiki** |
 | S-02 | Sedang | Leaked-password protection Supabase belum aktif | Diterima — fitur Pro-only |
 | S-03 | Sedang | Login/logout tidak diaudit; tidak ada lockout aplikasi | **Diperbaiki sebagian** (`7b0f283`) |
@@ -271,8 +271,21 @@ Tidak ada kebocoran data, tetapi mengganggu operasional dan biaya.
 3. Parameter `p_phone_digest` dihapus dari signature; HMAC nomor di aplikasi
    dibuang. Secret HMAC tetap dipakai untuk digest IP.
 4. Risiko sisa dicatat: pemanggil langsung masih dapat memalsukan digest IP dan
-   merotasi nomor telepon. Untuk go-live, pasang CAPTCHA/Turnstile atau WAF di
-   depan `/booking` (belum dikerjakan; di luar diff audit).
+   merotasi nomor telepon.
+
+**Mitigasi Tambahan — Turnstile (28 Nov 2026)**
+
+Form `/booking` sekarang memuat widget Turnstile (action `booking`) dan
+`createBookingAction` memanggil siteverify sebelum menyimpan: `success`,
+`action`, dan `hostname` harus cocok. Token sekali pakai; widget di-reset setelah
+kegagalan. Bila widget aktif tetapi `TURNSTILE_SECRET_KEY` belum diisi, server
+**menolak** booking (gagal-tertutup) di produksi.
+
+Batasnya: Turnstile hanya menutup jalur form publik. Pemanggil yang memanggil
+`public.create_booking` langsung lewat PostgREST tetap bisa melewati limiter.
+Penutupan penuh butuh WAF/rate limit di depan PostgREST, atau mencabut `EXECUTE`
+untuk `anon` dan memproksikan booking lewat backend. Karena itu status T-02
+tetap **diperbaiki sebagian**.
 
 **Verifikasi:** `npm run check` hijau; `validate:sql` 42/42. Uji live 4 booking
 berurutan dengan nomor sama: 3 lolos, ke-4 ditolak "Terlalu banyak permintaan
@@ -507,8 +520,11 @@ unik untuk idempotensi, dan menolak replay.
    Setelah 0041, akun klien yang mendaftar dengan nomor milik pemilik lama
    **tidak** otomatis mendapat akses; staf harus menautkan dari halaman pemilik
    setelah memverifikasi identitas.
-3. Untuk go-live: CAPTCHA/WAF di `/booking` (risiko sisa T-02) dan backup/restore
-   drill (sudah tercatat di `docs/GO-LIVE-M4.3.md`).
+3. Turnstile `/booking` sudah ada di kode. Isi
+   `NEXT_PUBLIC_TURNSTILE_SITE_KEY` dan `TURNSTILE_SECRET_KEY` di Vercel, dan
+   pastikan domain widget mencakup `klinik-hewan-blue.vercel.app` + `localhost`.
+   Sisa risiko T-02 (RPC langsung) lihat catatan di atas.
+4. Backup/restore drill (sudah tercatat di `docs/GO-LIVE-M4.3.md`).
 
 ---
 

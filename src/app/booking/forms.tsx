@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Turnstile } from "@/components/turnstile";
 import type { ServiceOption } from "@/lib/db/public-booking";
 import { PET_SPECIES, PET_SPECIES_LABEL, type PetSpecies } from "@/lib/domain/patient";
 import { cn } from "@/lib/utils";
@@ -50,6 +51,8 @@ export function BookingForm({
   prefill?: BookingPrefill;
 }) {
   const [state, action, pending] = useActionState(createBookingAction, INITIAL);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const captchaEnabled = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
   const firstPet = prefill?.pets[0];
   const [petId, setPetId] = useState<string>(firstPet?.id ?? "lain");
   const [petName, setPetName] = useState(firstPet?.name ?? "");
@@ -229,8 +232,14 @@ export function BookingForm({
         <FieldError error={state.errors?.complaint} />
       </div>
 
+      <Turnstile action="booking" onToken={setCaptchaToken} resetSignal={state} />
+
       <div className="">
-        <Button type="submit" disabled={pending} className="w-full sm:w-auto">
+        <Button
+          type="submit"
+          disabled={pending || (captchaEnabled && !captchaToken)}
+          className="w-full sm:w-auto"
+        >
           {pending ? "Mengirim…" : "Kirim permintaan booking"}
         </Button>
         <p className="text-muted-foreground mt-2 text-xs">

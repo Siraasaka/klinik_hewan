@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { fail, fieldErrors, text, type FormState } from "@/lib/action";
@@ -100,6 +101,10 @@ export async function signUpAction(
   const { full_name, phone, email, password } = parsed.data;
   const supabase = await getSupabaseServerClient();
 
+  // Origin runtime (produksi/preview/localhost); Supabase tetap memvalidasinya
+  // terhadap daftar Redirect URLs sebelum mengirim tautan.
+  const origin = (await headers()).get("origin");
+
   const { data, error } = await supabase.auth.signUp({
     email,
     password,
@@ -109,6 +114,7 @@ export async function signUpAction(
         phone,
         account_type: "client",
       },
+      ...(origin ? { emailRedirectTo: `${origin}/masuk` } : {}),
     },
   });
 
