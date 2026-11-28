@@ -24,6 +24,58 @@ export async function listQueueRows(date: string): Promise<QueueRow[]> {
   return (data ?? []) as unknown as QueueRow[];
 }
 
+/** Kunjungan yang sudah keluar dari antrean aktif, untuk tabel riwayat. */
+export type QueueHistoryRow = {
+  id: string;
+  queue_number: number | null;
+  status: string;
+  priority: boolean;
+  finished_at: string | null;
+  pet_name: string;
+  species: string;
+  owner_name: string;
+  doctor_name: string | null;
+};
+
+type HistoryQueryRow = {
+  id: string;
+  queue_number: number | null;
+  status: string;
+  priority: boolean;
+  finished_at: string | null;
+  updated_at: string;
+  pets: { name: string; species: string; owners: { full_name: string } | null } | null;
+  staff: { full_name: string } | null;
+};
+
+/** Riwayat antrean hari ini: kunjungan selesai, dibayar, batal, atau tidak datang. */
+export async function listQueueHistory(date: string): Promise<QueueHistoryRow[]> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("visits")
+    .select(
+      "id, queue_number, status, priority, finished_at, updated_at, " +
+        "pets(name, species, owners(full_name)), staff:doctor_id(full_name)",
+    )
+    .eq("queue_date", date)
+    .in("status", ["completed", "paid", "cancelled", "no_show"])
+    .order("finished_at", { ascending: false, nullsFirst: false });
+
+  if (error) throw new Error(`Gagal memuat riwayat antrean: ${error.message}`);
+
+  return ((data ?? []) as unknown as HistoryQueryRow[]).map((row) => ({
+    id: row.id,
+    queue_number: row.queue_number,
+    status: row.status,
+    priority: row.priority,
+    finished_at: row.finished_at ?? row.updated_at,
+    pet_name: row.pets?.name ?? "—",
+    species: row.pets?.species ?? "",
+    owner_name: row.pets?.owners?.full_name ?? "—",
+    doctor_name: row.staff?.full_name ?? null,
+  }));
+}
+
 export type NewVisit = {
   pet_id: string;
   owner_id: string;

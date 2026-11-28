@@ -872,3 +872,49 @@ Catatan/risiko:
 - Owner role tetap dikenali untuk baca rekam medis, tetapi akun owner sudah
   tidak ada; bila perlu, buat akun owner baru lewat Supabase Auth + baris `staff`.
 
+## M4.8 - Redesign antrean: panel pasien aktif (28 Nov 2026)
+
+Mockup disetujui: `antrean-panel-aktif.html` (pembanding lama: `antrean-opsi-a.html`).
+
+- [x] **`/admin/antrean`** dirombak: 4 kartu statistik ringkas, banner booking
+  siap check-in dengan tombol check-in cepat, panel pasien aktif (nomor antrean
+  besar, pemilik, keluhan, dokter, waktu tunggu), daftar antrean berikutnya di
+  samping, dan tabel riwayat hari ini di bawah.
+- [x] **Panel aktif** = kunjungan `in_exam` (fallback `treatment`). Tombol aksi
+  memakai `availableTransitions`; urutan tombol di panel: selesai periksa →
+  tindakan → batal. Nomor darurat beraksen merah.
+- [x] **Antrean berikutnya** tetap `li[data-queue-number]` (dipakai E2E), dengan
+  pencarian + filter status lewat `searchParams` (server-side, tanpa JS baru).
+- [x] **Riwayat** dari `listQueueHistory()` (`src/lib/db/queue.ts`): kunjungan
+  `completed`/`paid`/`cancelled`/`no_show` hari ini, relasi pemilik lewat
+  `pets.owners` (tidak ada FK langsung `visits.owner_id`), waktu selesai jatuh
+  ke `updated_at` bila `finished_at` kosong.
+- [x] **Check-in cepat** `QuickCheckIn` di banner memakai `checkInAction` yang
+  sama; sheet "Tambah pasien" (walk-in + booking) tetap ada.
+- [x] Triage tetap `<details>` di dalam baris (bukan sheet) agar form dan
+  E2E tetap satu lingkup; label tombol tetap "Tanda vital".
+- [x] E2E `visit-to-receipt.spec.ts` disesuaikan: setelah "Periksa", pasien ada
+  di `[data-testid="active-patient"]`, lalu "Selesai periksa" dari panel.
+
+File kunci: `src/app/admin/antrean/page.tsx`, `forms.tsx`,
+`src/lib/db/queue.ts`, `docs/RENCANA-BERIKUTNYA.md`.
+
+Verifikasi 28 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 294 test / 23 file; 40/40 SQL valid |
+| Render live (admin@klinik.test) | kosong → check-in → triase → periksa → hero tampil; desktop 1440 + mobile 390 |
+| Riwayat | baris `Dibatalkan` tampil dengan waktu dari `updated_at` |
+| Query riwayat | perbaikan relasi `pets.owners` setelah error schema cache |
+
+Catatan:
+
+- Satu kunjungan uji **Luna / Budi Santoso** (nomor 01, dibatalkan) tertinggal di
+  DB live dari verifikasi visual. Tidak mengganggu antrean; bisa dibersihkan
+  saat truncate berikutnya.
+- Tanda vital tidak ditampilkan di panel aktif karena `QueueRow` belum membawa
+  data `vitals`; perlu query tambahan bila ingin ditampilkan.
+- Rencana lanjutan (audit keamanan, performa, onboarding tour) ada di
+  `docs/RENCANA-BERIKUTNYA.md`.
+
