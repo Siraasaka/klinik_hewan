@@ -1141,3 +1141,49 @@ Catatan/risiko:
 - Langkah berikutnya yang berdampak paling besar bukan lagi frontend:
   menaruh deployment di region yang sama dengan Supabase (`ap-southeast-1`),
   atau menggabungkan query lintas tabel jadi view/RPC.
+
+---
+
+## M4.13 - Indeks FK + satu policy per aksi (29 Nov 2026)
+
+Menutup item 7 M4.11 (ditunda karena perlu konfirmasi). Semua perubahan hanya
+di database; tidak ada perubahan kode aplikasi. Diterapkan ke Supabase lewat MCP.
+
+| Migrasi | Isi |
+|---|---|
+| `0042_fk_indexes.sql` | 35 indeks penutup FK: 34 kolom tunggal + komposit `visits (pet_id, owner_id)` |
+| `0043_policy_merge.sql` | 28 policy `for all` dipecah jadi INSERT/UPDATE/DELETE; tiga aksi yang masih ganda digabung (visits INSERT, owners UPDATE, pets UPDATE) |
+| `0044_policy_merge_pets.sql` | tiga tabel terlewat: `pet_weights`, `pet_allergies`, `pet_conditions` |
+| `0045_fix_staff_read.sql` | koreksi SELECT staf pada `owners`/`pets`/`visits` setelah `for all` dipecah |
+
+Alasan: policy `for all` + policy SELECT membuat Postgres mengevaluasi dua policy
+permissive (OR) untuk setiap SELECT, dan `app.has_role()` ikut berjalan dua kali.
+Setelah dipecah, SELECT hanya mengevaluasi satu policy. Semantik izin tidak
+berubah: `using` lama = using UPDATE/DELETE, `with check` lama = with check
+INSERT/UPDATE; untuk SELECT, jalur staf yang dulu dilayani policy `for all`
+dipindahkan ke policy baca (0045).
+
+Verifikasi:
+
+| Cek | Hasil |
+|---|---|
+| Performance Advisor | `unindexed_foreign_keys` **35 → 0**; `multiple_permissive_policies` **31 → 0**; `unused_index` 11 → 46 (indeks baru belum terpakai) |
+| Uji RLS langsung (`set role authenticated`) | admin & resepsionis insert+lalu baca `owners`/`pets`; dokter insert obat; klien ditolak insert `owners` |
+| `npm run check` | hijau; 311 test / 25 file; 45/45 SQL valid |
+| `npm run build` | sukses |
+| E2E produksi `:3011` | `portal`, `farmasi`, `pasien-crud`, `grooming` lulus |
+
+Catatan/risiko:
+
+- E2E penuh tidak hijau karena tiga hal di luar migrasi: `laporan` butuh user
+  `owner@klinik.test` yang tidak ada di DB live; `rawat-inap` memilih baris
+  `Luna` lama (dua stay aktif dari run sebelumnya) sehingga kandang baru tidak
+  terlihat; `visit-to-receipt` tertahan Turnstile di lingkungan ini.
+- `unused_index` naik karena 35 indeks baru belum pernah dipakai. Tinjau setelah
+  ada trafik; buang yang tetap nol agar biaya tulis tidak naik.
+- Policy per tabel kini 3 (INSERT/UPDATE/DELETE) + 1 baca. Perubahan izin tulis
+  berikutnya harus menyentuh tiga policy itu, bukan satu `for all`.
+- Belum ada test RLS otomatis di repo; pemeriksaan di atas manual lewat MCP.
+
+Berikutnya: region deploy `ap-southeast-1` (butuh akses/plan Vercel) atau
+view/RPC gabungan untuk halaman berat.
