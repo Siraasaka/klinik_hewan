@@ -954,7 +954,8 @@ Verifikasi 28 Nov 2026:
 
 Tindakan manual yang tersisa (tidak bisa dari kode):
 
-- [ ] Aktifkan **Prevent use of leaked passwords** di Dashboard Auth (S-02).
+- [ ] Aktifkan **Prevent use of leaked passwords** (butuh paket Pro; pada Free
+  diterima sebagai risiko — lihat S-02 di laporan audit).
 - [ ] Pastikan **Confirm email** aktif / SMTP produksi.
 - [ ] CAPTCHA/WAF di `/booking` untuk risiko sisa T-02 sebelum go-live.
 
