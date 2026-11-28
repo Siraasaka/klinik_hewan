@@ -4,9 +4,13 @@ import { NextResponse, type NextRequest } from "next/server";
 /**
  * Next.js 16 mengganti nama `middleware` menjadi `proxy`.
  *
- * Tugas di sini hanya dua:
+ * Tugas di sini hanya dua, dan HANYA untuk path terlindungi (/admin, /portal):
  *  1. Menyegarkan cookie sesi Supabase.
  *  2. Pemeriksaan optimistis: belum login → /masuk.
+ *
+ * Path publik (/, /booking, /masuk, /api, aset) dilewati tanpa memanggil
+ * Supabase Auth — tidak ada yang perlu dicek di sini, dan halaman publik
+ * memanggil `getSession()` sendiri bila butuh sesi.
  *
  * Tujuan setelah login (staf → /admin, klien → /portal) ditentukan oleh
  * halaman /masuk dan layout admin berdasarkan peran masing-masing. Proxy tidak
@@ -18,6 +22,14 @@ import { NextResponse, type NextRequest } from "next/server";
 const PROTECTED_PREFIXES = ["/admin", "/portal"];
 
 export async function proxy(request: NextRequest) {
+  const path = request.nextUrl.pathname;
+  const isProtected = PROTECTED_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+  );
+
+  // Path publik/aset: lewati Supabase Auth sepenuhnya (0 roundtrip).
+  if (!isProtected) return NextResponse.next();
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -47,12 +59,7 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const path = request.nextUrl.pathname;
-  const isProtected = PROTECTED_PREFIXES.some(
-    (prefix) => path === prefix || path.startsWith(`${prefix}/`),
-  );
-
-  if (!user && isProtected) {
+  if (!user) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/masuk";
     loginUrl.searchParams.set("next", path);
