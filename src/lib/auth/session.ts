@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import type { StaffRole } from "@/lib/nav";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
@@ -22,11 +23,28 @@ export function isActiveStaff(staff: Pick<StaffProfile, "active"> | null): staff
   return staff?.active === true;
 }
 
+/** Gabungkan hasil user, staf, dan tautan pemilik menjadi satu sesi. */
+export function buildSession(
+  user: { id: string; email?: string },
+  staff: StaffProfile | null,
+  ownerLink: { owner_id: string } | null,
+): SessionContext {
+  return {
+    userId: user.id,
+    email: user.email ?? null,
+    staff: isActiveStaff(staff) ? staff : null,
+    ownerId: ownerLink?.owner_id ?? null,
+  };
+}
+
 /**
  * Sesi saat ini. `null` berarti belum login ATAU Supabase belum dikonfigurasi —
  * pemanggil membedakannya lewat `isSupabaseConfigured()`.
+ *
+ * Di-`cache()` per permintaan: layout admin + halaman yang memanggil
+ * `requireStaff()` berbagi satu hasil (dulu 2–3 sesi penuh per render).
  */
-export async function getSession(): Promise<SessionContext | null> {
+export const getSession = cache(async function getSession(): Promise<SessionContext | null> {
   if (!isSupabaseConfigured()) return null;
 
   const supabase = await getSupabaseServerClient();
@@ -36,26 +54,29 @@ export async function getSession(): Promise<SessionContext | null> {
 
   if (!user) return null;
 
-  const { data: staff } = await supabase
-    .from("staff")
-    .select("id, full_name, role, title, active")
-    .eq("id", user.id)
-    .eq("active", true)
-    .maybeSingle();
+  // Satu batch paralel. staff dan owner_users tidak punya FK bersama (keduanya
+  // hanya menunjuk auth.users), jadi PostgREST tidak bisa menggabungkannya jadi
+  // satu request tanpa view/RPC baru — itu bagian dari migrasi (butuh konfirmasi).
+  const [{ data: staff }, { data: ownerUser }] = await Promise.all([
+    supabase
+      .from("staff")
+      .select("id, full_name, role, title, active")
+      .eq("id", user.id)
+      .eq("active", true)
+      .maybeSingle(),
+    supabase
+      .from("owner_users")
+      .select("owner_id")
+      .eq("user_id", user.id)
+      .maybeSingle(),
+  ]);
 
-  const { data: ownerUser } = await supabase
-    .from("owner_users")
-    .select("owner_id")
-    .eq("user_id", user.id)
-    .maybeSingle();
-
-  return {
-    userId: user.id,
-    email: user.email ?? null,
-    staff: isActiveStaff(staff as StaffProfile | null) ? staff : null,
-    ownerId: (ownerUser as { owner_id: string } | null)?.owner_id ?? null,
-  };
-}
+  return buildSession(
+    user,
+    staff as StaffProfile | null,
+    ownerUser as { owner_id: string } | null,
+  );
+});
 
 /** Staf wajib ada untuk halaman admin. */
 export async function requireStaff(): Promise<StaffProfile> {
