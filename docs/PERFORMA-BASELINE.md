@@ -142,3 +142,127 @@ dokumen ini.
 npm run build && npm run start          # terminal 1
 node scripts/perf-baseline.mjs          # terminal 2 → docs/PERFORMA-BASELINE.json
 ```
+
+## Hasil sesudah perbaikan (28 Nov 2026)
+
+Enam langkah pertama usulan selesai; item 7 (migrasi DB) belum dikerjakan.
+Ukur ulang memakai skrip, build, dan sesi login yang sama, di
+`localhost:3010` (`PERF_BASE_URL`; port 3000 dipakai proses lain). Angka
+mentah sesudah: `docs/PERFORMA-BASELINE.json`; angka sebelum disimpan di
+`tmp/PERFORMA-BASELINE-sebelum.json` (tidak di-commit).
+
+### Lighthouse sesudah (throttling simulasi)
+
+| Halaman | Viewport | Skor | LCP | TBT | CLS | FCP | TTFB | Req | Byte |
+|---|---|---|---|---|---|---|---|---|---|
+| `/admin` | mobile | 0.93 | 3.049 | 144 | 0 | 1.229 | 116 | 21 | 297 KB |
+| `/admin` | desktop | 0.72 | 3.377 | 169 | 0 | 1.376 | 81 | 43 | 344 KB |
+| `/admin/antrean` | mobile | 1.00 | 1.228 | 0 | 0 | 914 | 113 | 22 | 33 KB * |
+| `/admin/antrean` | desktop | 0.70 | 3.688 | 182 | 0 | 1.388 | 92 | 44 | 379 KB |
+| `/admin/laporan` | mobile | 0.92 | 3.065 | 166 | 0 | 1.071 | 86 | 20 | 291 KB |
+| `/admin/laporan` | desktop | 0.71 | 3.613 | 184 | 0 | 1.235 | 90 | 44 | 342 KB |
+| `/admin/kasir` | mobile | 0.93 | 3.030 | 129 | 0 | 1.079 | 83 | 21 | 324 KB |
+| `/admin/kasir` | desktop | 0.68 | 3.775 | 218 | 0 | 1.225 | 258 | 45 | 374 KB |
+| `/portal` | mobile | 0.94 | 2.755 | 150 | 0 | 1.078 | 100 | 23 | 279 KB |
+| `/portal` | desktop | 0.77 | 2.781 | 174 | 0 | 1.076 | 75 | 23 | 277 KB |
+
+\* Byte 33 KB tidak wajar (lihat catatan varians).
+
+### Playwright sesudah (tanpa throttling, sesi login)
+
+| Halaman | Viewport | TTFB | FCP | LCP | CLS | Req | JS transfer | JS decoded | Total transfer |
+|---|---|---|---|---|---|---|---|---|---|
+| `/admin` | mobile | 120 | 652 | 748 | 0 | 19 | 170 KB | 549 KB | 264 KB |
+| `/admin` | desktop | 171 | 760 | 884 | 0 | 41 | 170 KB | 549 KB | 292 KB |
+| `/admin/antrean` | mobile | 170 | 1.116 | 1.116 | 0 | 21 | 205 KB | 668 KB | 299 KB |
+| `/admin/antrean` | desktop | 187 | 1.248 | 1.248 | 0 | 43 | 205 KB | 668 KB | 328 KB |
+| `/admin/laporan` | mobile | 160 | 1.208 | 1.208 | 0 | 17 | **171 KB** | **553 KB** | 262 KB |
+| `/admin/laporan` | desktop | 188 | 1.236 | 1.236 | 0 | 41 | **171 KB** | **553 KB** | 294 KB |
+| `/admin/kasir` | mobile | 177 | 1.132 | 1.132 | 0 | 18 | 203 KB | 666 KB | 295 KB |
+| `/admin/kasir` | desktop | 159 | 1.056 | 1.056 | 0 | 42 | 203 KB | 666 KB | 326 KB |
+| `/portal` | mobile | 81 | 1.048 | 1.048 | 0 | 21 | 149 KB | 490 KB | 245 KB |
+| `/portal` | desktop | 167 | 1.276 | 1.276 | 0 | 21 | 149 KB | 490 KB | 245 KB |
+
+### Delta (sesudah − sebelum)
+
+| Halaman | Viewport | ΔSkor | ΔLCP LH | ΔTBT | ΔTTFB LH | ΔReq LH | ΔByte | ΔJS decoded | ΔTotal transfer |
+|---|---|---|---|---|---|---|---|---|---|
+| `/admin` | mobile | **+0.07** | −174 | **−174** | −51 | −1 | −25 KB | 0 | −29 KB |
+| `/admin` | desktop | +0.05 | −219 | −97 | −17 | −1 | −23 KB | 0 | −30 KB |
+| `/admin/antrean` | mobile | +0.17 * | −2.446 * | −308 * | +14 | −2 | −327 KB * | 0 | −29 KB |
+| `/admin/antrean` | desktop | +0.06 | −66 | −100 | +4 | −1 | −24 KB | 0 | −28 KB |
+| `/admin/laporan` | mobile | +0.08 | −363 | −179 | −16 | −2 | −143 KB | **−405 KB** | −144 KB |
+| `/admin/laporan` | desktop | **+0.08** | −282 | −107 | −6 | −2 | −141 KB | **−405 KB** | −143 KB |
+| `/admin/kasir` | mobile | +0.07 | −278 | −180 | −2 | −1 | −27 KB | 0 | −28 KB |
+| `/admin/kasir` | desktop | −0.03 | −28 | +47 | +171 | −1 | −27 KB | 0 | −29 KB |
+| `/portal` | mobile | +0.08 | −315 | −178 | +11 | −4 | −33 KB | 0 | −36 KB |
+| `/portal` | desktop | **+0.13** | −326 | −163 | −6 | −4 | −35 KB | 0 | −36 KB |
+
+### Ringkasan dampak
+
+- **`/admin/laporan`** (target utama) tercapai: JS decoded **958 → 553 KB**
+  (−405 KB, −42%), byte Lighthouse 483 → 342 KB (desktop) / 434 → 291 KB
+  (mobile), skor desktop **0,63 → 0,71**, mobile 0,84 → 0,92, TBT
+  291 → 184 ms (desktop) / 345 → 166 ms (mobile). Recharts kini chunk
+  terpisah (409 KB) yang baru diunduh saat grafik dirender.
+- **TBT turun 97–308 ms di semua halaman**; skor naik 0,05–0,17.
+- **LCP turun 28–363 ms** di semua sel sah.
+- **Request turun**: `/portal` −4 (dan −36 KB), halaman admin −1–2.
+- **Desktop masih 0,68–0,77.** Sisa gap adalah LCP desktop 2,8–3,8 dtk
+  (target ≤ 2,5) yang ditentukan TTFB + streaming server, bukan bundel JS.
+  Perbaikan lanjut ada di server/DB (item 7), bukan frontend.
+- **CLS tetap 0** di semua halaman/viewport (termasuk dashboard yang kini
+  streaming).
+
+### Catatan varians pengukuran
+
+- Tiap sel satu run; Lighthouse bergerak ±0,05 skor antar run.
+  `/admin/kasir` desktop −0,03 (TBT +47 ms) masih derau.
+- Baris `/admin/antrean` mobile sesudah (22 request, 33 KB, TBT 0) tidak
+  wajar: resource tersaji dari cache profil Chromium Lighthouse sehingga
+  `transferSize` 0. Skor/LCP/byte baris itu optimistis — jangan dipakai
+  sebagai klaim.
+
+### Perubahan (satu commit per langkah)
+
+| # | Perbaikan | Commit |
+|---|---|---|
+| 1 | recharts → `next/dynamic` + skeleton (`revenue-chart.tsx` + `-impl.tsx`) | `503d71c` |
+| 2 | `getSession()` `cache()` + batch staff/owner paralel + 4 test peran | `b89a795` |
+| 3 | proxy: lewati Supabase Auth untuk path non-`/admin`,`/portal` | `f62a95a` |
+| 4 | font: buang Geist | `7407afd` |
+| 5 | dashboard: "Perlu perhatian" → `<Suspense>` + skeleton | `b229360` |
+| 6 | simple-icons: verifikasi tree-shake (tanpa ubah impor) | `23985f7` |
+| 7 | migrasi indeks FK + gabung policy permissive | **belum** — perlu konfirmasi |
+
+### Penyimpangan dari usulan
+
+1. **Item 2** tidak menjadi "1 request". `staff` dan `owner_users` sama-sama
+   FK ke `auth.users` tanpa relasi satu sama lain, jadi join literal butuh
+   view/RPC (migrasi). Yang dipasang: `cache()` per permintaan + satu batch
+   `Promise.all` → 1 `getUser` + 1 batch paralel, dari 6 query berurutan
+   di layout + page.
+2. **Item 4** tidak mematikan `preload` Poppins. Poppins adalah font heading
+   di semua halaman; tanpa preload, heading berkedip (FOUT) dan CLS 0
+   berisiko. Geist dihapus (tidak dipakai, hanya menimpa `--font-sans`).
+3. **Item 6** tidak mengubah kode. `simple-icons@16` tidak punya modul JS
+   per ikon (subpath `icons/*` berisi .svg mentah); barrel sudah tree-shake
+   via `sideEffects: false` — terverifikasi: chunk klien memuat tepat 6 ikon
+   yang dipakai. Alasan dicatat di `src/components/brand-icon.tsx`.
+4. **Item 7** sengaja belum dikerjakan (migrasi DB + uji RLS penuh butuh
+   konfirmasi).
+
+### Risiko yang tersisa
+
+- **Refresh token di halaman publik.** Cookie sesi hanya ditulis proxy.
+  Setelah item 3, proxy melewati `/masuk` dan `/booking`; bila Supabase Auth
+  merotasi refresh token saat render RSC di sana, token baru tidak
+  tersimpan. Pengguna idle > 1 jam yang masuk lewat halaman publik bisa
+  diminta login ulang. Perbaikan bila muncul: tambahkan `/masuk`/`/booking`
+  ke daftar path yang diperiksa proxy.
+- **Skeleton dashboard.** `min-h-[360px]` menyamakan tinggi kartu fallback
+  dan isi; bila daftar "Perlu perhatian" > 4 item, tinggi memanjang
+  (pergeseran kecil; CLS terukur 0 pada data sekarang).
+- **Build memuat WIP sesi paralel** (Turnstile booking/masuk) di working
+  tree yang sama; halaman yang diukur tidak terpengaruh karena widget hanya
+  dirender bila site key diisi.

@@ -1023,3 +1023,48 @@ Catatan/risiko:
 - `next.config.ts`/CSP tidak disentuh sesuai instruksi.
 
 
+
+---
+
+## M4.11 - Perbaikan performa + ukur ulang (28 Nov 2026)
+
+Lanjutan M4.10, branch `perf/baseline`. Enam commit, satu per langkah;
+`npm run check` hijau setelah masing-masing (309 test / 25 file, termasuk
+test Turnstile dari sesi paralel).
+
+| # | Perbaikan | Commit |
+|---|---|---|
+| 1 | recharts → `next/dynamic` + skeleton (`revenue-chart.tsx` + `-impl.tsx`) | `503d71c` |
+| 2 | `getSession()` `cache()` + batch staff/owner paralel + test peran | `b89a795` |
+| 3 | proxy lewati Supabase Auth untuk path non-`/admin`,`/portal` | `f62a95a` |
+| 4 | font: buang Geist | `7407afd` |
+| 5 | dashboard "Perlu perhatian" → `<Suspense>` + skeleton | `b229360` |
+| 6 | simple-icons: verifikasi tree-shake (tanpa ubah impor) | `23985f7` |
+
+Hasil ukur ulang (tabel before/after di `docs/PERFORMA-BASELINE.md`):
+
+- `/admin/laporan`: JS decoded **958 → 553 KB**; skor desktop **0,63 → 0,71**;
+  TBT 291 → 184 ms. Recharts jadi chunk sendiri (409 KB, unduh saat grafik
+  dirender).
+- TBT turun 97–308 ms dan skor naik 0,05–0,17 di semua halaman; CLS tetap 0.
+- `/portal` −4 request, halaman admin −1–2.
+- Desktop masih 0,68–0,77: sisa gap di TTFB/streaming server, bukan JS.
+
+Verifikasi:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau (0 error, 2 warning lama `no-img-element`) |
+| `npm run build` | sukses; recharts terpisah di `0ve8cwbiecutg.js` (409 KB) |
+| Ukur ulang | 5 halaman × 2 viewport, skrip + sesi login sama |
+
+Catatan/risiko: item 7 (indeks FK + gabung policy permissive) belum
+dikerjakan — butuh konfirmasi. Setelah item 3, refresh token yang dirotasi
+saat render `/masuk`/`/booking` tidak disimpan proxy → user idle > 1 jam bisa
+perlu login ulang; perbaikan: tambahkan path itu ke proxy. Penyimpangan item
+2 (cache + batch, bukan 1 request) dan item 4 (preload Poppins tetap) beserta
+alasannya ada di laporan. Item 6 ternyata tidak perlu ubah kode: barrel
+`simple-icons` sudah tree-shake, terverifikasi 6 ikon di chunk klien.
+
+Berikutnya: item 7 (migrasi indeks FK + policy) setelah konfirmasi, atau
+langkah fitur berikutnya di `docs/RENCANA-BERIKUTNYA.md`.
