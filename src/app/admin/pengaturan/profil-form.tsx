@@ -287,11 +287,18 @@ function ImageSlot({
         </span>
         <input
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/svg+xml,image/x-icon"
+          accept="image/png,image/jpeg,image/webp"
           className="sr-only"
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (!file) return;
+            // TODO(backend): saat endpoint unggah dibuat, server wajib memeriksa
+            // magic bytes (bukan hanya MIME klien) dan menyajikan berkas dengan
+            // Content-Type aman. SVG sengaja ditolak: bisa memuat script.
+            if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+              setError("Gunakan PNG, JPEG, atau WebP.");
+              return;
+            }
             if (file.size > MAX_BYTES) {
               setError("Maksimal 2 MB.");
               return;

@@ -126,7 +126,7 @@ Migrasi yang sama:
 ```sql
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('clinic-assets', 'clinic-assets', true, 2097152,
-        array['image/png','image/jpeg','image/webp','image/svg+xml','image/x-icon'])
+        array['image/png','image/jpeg','image/webp'])
 on conflict (id) do nothing;
 
 create policy clinic_assets_read on storage.objects
@@ -147,6 +147,11 @@ create policy clinic_assets_delete on storage.objects
   using (bucket_id = 'clinic-assets'
          and public.app.has_role(array['owner','admin']));
 ```
+
+SVG dan ICO sengaja tidak diizinkan: SVG dapat memuat script dan menjadi
+vektor stored XSS saat disajikan dari domain aplikasi. Saat endpoint unggah
+dibuat, server wajib memeriksa magic bytes dan menolak berkas yang bukan
+PNG/JPEG/WebP, bukan hanya percaya MIME dari klien.
 
 Konvensi path:
 
