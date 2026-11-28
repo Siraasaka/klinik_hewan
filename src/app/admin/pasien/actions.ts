@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { z } from "zod";
 import { fail, fieldErrors, type FormState, guardStaff, isDuplicate, text } from "@/lib/action";
 import { writeAudit } from "@/lib/auth/audit";
 import {
@@ -13,6 +14,7 @@ import {
   insertPet,
   getOwnerDetail,
   getPetById,
+  linkOwnerPortal,
   updateOwner,
   updatePet,
 } from "@/lib/db/patients";
@@ -32,6 +34,15 @@ export type PatientFormState = FormState;
 const OWNER_WRITERS: StaffRole[] = ["owner", "admin", "receptionist"];
 const ALL_STAFF: StaffRole[] = ["owner", "admin", "receptionist", "vet", "paramedic"];
 const CLINICAL_WRITERS: StaffRole[] = ["owner", "admin", "vet", "paramedic"];
+
+const portalEmailSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .min(1, "Email wajib diisi")
+    .max(160, "Email maksimal 160 karakter")
+    .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Format email tidak valid"),
+});
 
 export async function createOwnerAction(
   _prev: PatientFormState,
@@ -148,6 +159,51 @@ export async function updateOwnerAction(
 
   revalidatePath(listPath);
   revalidatePath(ownerPath);
+  redirect(path);
+}
+
+export async function linkOwnerPortalAction(
+  ownerId: string,
+  _prev: PatientFormState,
+  formData: FormData,
+): Promise<PatientFormState> {
+  const path = `/admin/pasien/pemilik/${ownerId}`;
+  const g = await guardStaff(["owner", "admin"], path);
+  if ("error" in g) return g.error;
+
+  if (!idSchema.safeParse(ownerId).success) {
+    return fail(path, { ok: false, message: "Pemilik tidak valid." });
+  }
+
+  const parsed = portalEmailSchema.safeParse({ email: text(formData, "email") });
+  if (!parsed.success) {
+    return fail(path, {
+      ok: false,
+      message: "Periksa email akun portal.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  try {
+    await linkOwnerPortal(ownerId, parsed.data.email);
+  } catch (error) {
+    if (error instanceof PatientError) {
+      return fail(path, { ok: false, message: error.message });
+    }
+    console.error("[owner.link_portal]", error);
+    return fail(path, { ok: false, message: "Gagal menautkan akun portal. Coba lagi." });
+  }
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "owner.link_portal",
+    entityType: "owner_users",
+    entityId: ownerId,
+    after: { owner_id: ownerId, email: parsed.data.email },
+  });
+
+  revalidatePath(path);
   redirect(path);
 }
 

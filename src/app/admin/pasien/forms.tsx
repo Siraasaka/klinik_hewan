@@ -21,6 +21,7 @@ import {
   addConditionAction,
   createOwnerAction,
   createPetAction,
+  linkOwnerPortalAction,
   updateOwnerAction,
   updatePetAction,
   type PatientFormState,
@@ -169,6 +170,29 @@ export function OwnerForm({
       <div className="sm:col-span-2">
         <Submit pending={pending}>{owner ? "Simpan perubahan" : "Simpan pemilik"}</Submit>
       </div>
+    </form>
+  );
+}
+
+export function LinkPortalForm({ ownerId }: { ownerId: string }) {
+  const [state, formAction, pending] = useActionState(
+    linkOwnerPortalAction.bind(null, ownerId),
+    INITIAL,
+  );
+
+  return (
+    <form action={formAction} className="space-y-3">
+      <FormAlert state={state} />
+      <TextInput
+        name="email"
+        label="Email akun portal"
+        type="email"
+        required
+        autoComplete="email"
+        placeholder="nama@email.com"
+        error={state.errors?.email}
+      />
+      <Submit pending={pending}>Tautkan akun</Submit>
     </form>
   );
 }
