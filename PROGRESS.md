@@ -21,10 +21,12 @@ Memori antar sesi. Update di akhir setiap fase, sebelum sesi ditutup.
 ### Database live
 
 - Project ref: `qbohhnodbckqmftepkqw` (`https://qbohhnodbckqmftepkqw.supabase.co`)
-- 39 migrasi terpasang (0001 … 0039); entri MCP terakhir `medical_record_read`
-  untuk file `0039_medical_record_read.sql`.
-- Data live setelah pembersihan 28 Nov 2026: `staff=4`, `owners=1`, `pets=2`,
-  `drugs=5`, `services=9`, `kennels=5`; transaksi, stok, dan audit = 0.
+- 41 migrasi file terpasang (0001 … 0041); entri MCP terakhir
+  `0041_client_portal_link`, sebelumnya `0040_booking_rate_limit_key`.
+- Data live setelah audit keamanan 28 Nov 2026: `staff=4`, `owners=2`
+  (Budi Santoso + satu baris uji `test`), `owner_users=1`, `pets=2`,
+  `booking_requests=0`, `notification_outbox=0`, `visits=1` (kunjungan uji Luna
+  yang dibatalkan), `audit_logs=8` (riwayat sebelum audit).
 - `NEXT_PUBLIC_SUPABASE_URL` + anon key ada di `.env.local` (gitignored).
 
 Hasil verifikasi (21 Nov 2026):
@@ -917,4 +919,49 @@ Catatan:
   data `vitals`; perlu query tambahan bila ingin ditampilkan.
 - Rencana lanjutan (audit keamanan, performa, onboarding tour) ada di
   `docs/RENCANA-BERIKUTNYA.md`.
+
+---
+
+## M4.9 - Audit keamanan OWASP (28 Nov 2026)
+
+Branch `feat/audit-keamanan-owasp` (dari `feat/antrean-panel-aktif` @ `8735eee`).
+Laporan lengkap: `docs/AUDIT-KEAMANAN.md` (14 temuan, peringkat + bukti + status).
+
+Temuan yang diperbaiki (commit terpisah):
+
+| ID | Tingkat | Perbaikan | Commit |
+|---|---|---|---|
+| K-01 | Kritis | Signup hanya menautkan pemilik yang baru dibuat; staf owner/admin menautkan akun lewat `link_owner_portal` | `d68e85a` |
+| T-01 | Tinggi | Security header + CSP Report-Only + `poweredByHeader: false` | `7760f37` |
+| T-02 | Tinggi | Digest nomor limiter booking dihitung di RPC, tidak lagi dari pemanggil | `4e23ccb` |
+| S-01 | Sedang | `shadcn` → devDependencies (`npm audit --omit=dev` = 0) | `7f6ee95` |
+| S-04 | Sedang | `audit_logs.ip`/`user_agent` diisi dari header + validasi `net.isIP` | `70d0937`, `3f3d7d5` |
+| S-05 | Sedang | Unggahan gambar hanya PNG/JPEG/WebP; spec ikut diperbarui | `d881149` |
+| R-01 | Rendah | 14 komponen `ui/*` memakai `@/lib/utils`, paket `cn` dihapus | `7f6ee95` |
+
+Migrasi live: `0040_booking_rate_limit_key`, `0041_client_portal_link`.
+
+Verifikasi 28 Nov 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 298 test / 24 file; 42/42 SQL valid |
+| `npm audit --omit=dev` | 0 vulnerability (sebelum 4 moderat) |
+| `curl -I /` | CSP Report-Only, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy; tanpa `X-Powered-By` |
+| T-02 live | 3 booking nomor sama lolos, ke-4 ditolak walau digest IP dirotasi; 0 baris sisa |
+| K-01 live | signup nomor baru → 1 link; nomor lama → 0 link + audit `linked=false`; admin link → 1 link; klien/anon ditolak |
+| K-01 live | tautkan ulang `23505`, email tak terdaftar `P0002`, akun staf `22023`, klien `42501`, anon tanpa execute |
+
+Tindakan manual yang tersisa (tidak bisa dari kode):
+
+- [ ] Aktifkan **Prevent use of leaked passwords** di Dashboard Auth (S-02).
+- [ ] Pastikan **Confirm email** aktif / SMTP produksi.
+- [ ] CAPTCHA/WAF di `/booking` untuk risiko sisa T-02 sebelum go-live.
+
+Temuan yang sengaja diterima/ditunda: S-03 (audit login), R-02 (pesan error
+mentah), R-03 (`pg_trgm` di public), R-04 (view SECURITY DEFINER), R-05 (webhook
+belum ada), R-06 (deny-all limiter). Alasan ada di laporan.
+
+Berikutnya: langkah 2 rencana — baseline performa (Lighthouse + Playwright) untuk
+`/admin`, `/admin/antrean`, `/admin/laporan`, `/admin/kasir`, `/portal`.
 
