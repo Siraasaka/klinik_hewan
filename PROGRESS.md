@@ -957,11 +957,20 @@ Tindakan manual yang tersisa (tidak bisa dari kode):
 - [ ] Aktifkan **Prevent use of leaked passwords** (butuh paket Pro; pada Free
   diterima sebagai risiko — lihat S-02 di laporan audit).
 - [ ] Pastikan **Confirm email** aktif / SMTP produksi.
-- [ ] CAPTCHA/WAF di `/booking` untuk risiko sisa T-02 sebelum go-live.
+- [x] Turnstile di `/booking` (widget + siteverify, action `booking`); tinggal
+  isi `NEXT_PUBLIC_TURNSTILE_SITE_KEY` + `TURNSTILE_SECRET_KEY` di Vercel.
+  Bypass lewat RPC langsung tetap menjadi risiko sisa T-02.
 
 Tindak lanjut (di branch `perf/baseline`, commit `7b0f283`): S-03 audit
 `auth.login`/`auth.logout` (login gagal belum) dan R-02 pesan error login/signup
 dipetakan ke pesan aman.
+
+Tindak lanjut Turnstile (28 Nov 2026): widget di form booking, siteverify +
+cek `action`/`hostname` di `createBookingAction`, reset token sekali pakai, CSP
+`challenges.cloudflare.com`, dan `emailRedirectTo` ke `<origin>/masuk` pada
+`signUpAction`. File kunci: `src/lib/security/turnstile.ts`,
+`src/components/turnstile.tsx`, `src/app/booking/actions.ts`,
+`src/app/masuk/actions.ts`.
 
 Temuan yang sengaja diterima/ditunda: sisa S-03 (login gagal/lockout), R-03
 (`pg_trgm` di public), R-04 (view SECURITY DEFINER), R-05 (webhook belum ada),

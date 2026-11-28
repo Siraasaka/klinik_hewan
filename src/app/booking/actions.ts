@@ -1,6 +1,6 @@
 "use server";
 
-import { fieldErrors } from "@/lib/action";
+import { fieldErrors, text } from "@/lib/action";
 import { createBookingRequest } from "@/lib/db/bookings";
 import {
   listPublicBookedSlots,
@@ -19,6 +19,7 @@ import {
 } from "@/lib/domain/scheduling";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { bookingRateLimitDigest } from "@/lib/db/booking-rate-limit";
+import { verifyTurnstile } from "@/lib/security/turnstile";
 import { headers } from "next/headers";
 
 export type BookingFormState = {
@@ -101,6 +102,23 @@ export async function createBookingAction(
   } catch (error) {
     console.error("[booking.rate-limit]", error);
     return { ok: false, message: "Booking sedang tidak tersedia. Silakan coba lagi nanti." };
+  }
+
+  const hostname = (requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host"))
+    ?.split(",")[0]
+    ?.trim()
+    .split(":")[0];
+
+  const captchaOk = await verifyTurnstile({
+    token: text(formData, "cf-turnstile-response") || null,
+    hostname,
+    remoteIp: clientIp,
+  });
+  if (!captchaOk) {
+    return {
+      ok: false,
+      message: "Verifikasi keamanan gagal. Muat ulang halaman lalu coba lagi.",
+    };
   }
 
   let start: string;
