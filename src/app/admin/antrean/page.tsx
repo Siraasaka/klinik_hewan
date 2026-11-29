@@ -402,7 +402,7 @@ export default async function AntreanPage({
 
   const [rows, confirmed, owners, doctors, services, history] = await Promise.all([
     listQueueRows(date),
-    listConfirmedVisits(),
+    listConfirmedVisits(date),
     listOwnerPetOptions(),
     listDoctors(),
     listActiveVisitServices(),
