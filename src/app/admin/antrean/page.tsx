@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { requireStaff } from "@/lib/auth/session";
 import { listOwnerPetOptions } from "@/lib/db/patients";
 import { listDoctors } from "@/lib/db/public-booking";
+import { listActiveVisitServices } from "@/lib/db/services";
 import {
   listConfirmedVisits,
   listQueueHistory,
@@ -39,7 +40,7 @@ import { todayWib } from "@/lib/domain/scheduling";
 import type { VisitStatus } from "@/lib/domain/visit-status";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { BookingCheckInForm, QuickCheckIn, TriageForm, TransitionForm, WalkInForm } from "./forms";
+import { CheckInForm, QuickCheckIn, TriageForm, TransitionForm } from "./forms";
 
 export const instant = false;
 
@@ -399,11 +400,12 @@ export default async function AntreanPage({
   const date = todayWib();
   const { q = "", status = "all" } = await searchParams;
 
-  const [rows, confirmed, owners, doctors, history] = await Promise.all([
+  const [rows, confirmed, owners, doctors, services, history] = await Promise.all([
     listQueueRows(date),
     listConfirmedVisits(),
     listOwnerPetOptions(),
     listDoctors(),
+    listActiveVisitServices(),
     listQueueHistory(date),
   ]);
 
@@ -437,24 +439,12 @@ export default async function AntreanPage({
     <div className="mx-auto w-full max-w-6xl space-y-5">
       <PageHeader title="Antrean" eyebrow={longDate(date)}>
         <FormSheet label="Tambah pasien" title="Tambah pasien ke antrean">
-          <div className="rounded-lg border">
-            <p className="px-4 py-3 text-sm font-medium">Datang langsung (walk-in)</p>
-            <div className="border-t px-4 py-4">
-              <WalkInForm owners={owners} doctors={doctors} />
-            </div>
-          </div>
-          <details className="rounded-lg border">
-            <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium">
-              <span className="inline-flex items-center gap-2">
-                <Inbox className="size-4" />
-                Dari booking terkonfirmasi
-                {confirmed.length > 0 && <Badge>{confirmed.length}</Badge>}
-              </span>
-            </summary>
-            <div className="border-t px-4 py-4">
-              <BookingCheckInForm bookings={confirmed} />
-            </div>
-          </details>
+          <CheckInForm
+            owners={owners}
+            doctors={doctors}
+            services={services}
+            bookings={confirmed}
+          />
         </FormSheet>
       </PageHeader>
 
@@ -517,7 +507,11 @@ export default async function AntreanPage({
                     {visit.client_name} · {visit.doctor_name ?? "Dokter belum ditentukan"}
                   </p>
                 </div>
-                <QuickCheckIn visitId={visit.id} petName={visit.pet_name} />
+                {visit.service_id ? (
+                  <QuickCheckIn visitId={visit.id} petName={visit.pet_name} />
+                ) : (
+                  <span className="text-muted-foreground text-[11px]">Pilih layanan di form</span>
+                )}
               </div>
             ))}
           </div>

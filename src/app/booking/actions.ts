@@ -73,6 +73,7 @@ export async function createBookingAction(
     species: formData.get("species"),
     client_name: formData.get("client_name"),
     phone: formData.get("phone"),
+    email: formData.get("email"),
     complaint: formData.get("complaint"),
   });
 
@@ -156,6 +157,7 @@ export async function createBookingAction(
         species: input.species,
         client_name: input.client_name,
         phone: input.phone,
+        email: input.email,
         complaint: input.complaint,
       },
       ipDigest,

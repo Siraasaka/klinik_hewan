@@ -30,19 +30,33 @@ describe("validasi klien", () => {
     const parsed = ownerSchema.parse({
       full_name: "Budi Santoso",
       phone: "0812 3456 7890",
-      email: "",
+      email: "budi@email.com",
       address: "",
       notes: "",
     });
     expect(parsed.phone).toBe("6281234567890");
-    expect(parsed.email).toBeNull();
+    expect(parsed.email).toBe("budi@email.com");
+  });
+
+  it("mewajibkan email", () => {
+    const result = ownerSchema.safeParse({
+      full_name: "Budi Santoso",
+      phone: "08123456789",
+      email: "",
+      address: "",
+      notes: "",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.flatten().fieldErrors.email?.[0]).toMatch(/wajib/i);
+    }
   });
 
   it("menolak nama kosong", () => {
     const result = ownerSchema.safeParse({
       full_name: "   ",
       phone: "08123456789",
-      email: "",
+      email: "siti@email.com",
       address: "",
       notes: "",
     });

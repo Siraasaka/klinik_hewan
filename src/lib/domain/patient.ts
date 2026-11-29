@@ -92,13 +92,13 @@ function optionalDate(message: string, notFuture = false) {
     );
 }
 
-const emailSchema = z
+export const emailSchema = z
   .string()
   .trim()
+  .min(1, "Email wajib diisi")
   .max(160, "Email maksimal 160 karakter")
-  .transform((value) => (value === "" ? null : value))
   .refine(
-    (value) => value === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
+    (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value),
     "Format email tidak valid",
   );
 

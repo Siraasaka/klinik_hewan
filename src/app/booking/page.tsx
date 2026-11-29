@@ -238,6 +238,7 @@ export default async function BookingPage({
           prefill = {
             ownerName: data.owner.full_name,
             phone: data.owner.phone,
+            email: data.owner.email ?? "",
             pets: data.pets.map((pet) => ({ id: pet.id, name: pet.name, species: pet.species })),
           };
         }

@@ -1,10 +1,15 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { fail, fieldErrors, type FormState, guardStaff, text } from "@/lib/action";
+import { fail, fieldErrors, type FormState, guardStaff, isDuplicate, text } from "@/lib/action";
 import { writeAudit } from "@/lib/auth/audit";
 import { getActiveInvoiceByVisit } from "@/lib/db/billing";
-import { getPetById } from "@/lib/db/patients";
+import {
+  getOwnerDetail,
+  getPetById,
+  insertOwner,
+  insertPet,
+} from "@/lib/db/patients";
 import {
   assignQueueNumber,
   createWalkInVisit,
@@ -13,9 +18,10 @@ import {
   updateVisit,
 } from "@/lib/db/queue";
 import {
-  assertPetBelongsToOwner,
   idSchema,
+  ownerSchema,
   PatientError,
+  petSchema,
 } from "@/lib/domain/patient";
 import {
   assertPriorityRequired,
@@ -55,6 +61,7 @@ export async function checkInAction(
   const mode = text(formData, "mode");
   const complaint = text(formData, "chief_complaint").trim().slice(0, 300) || null;
   const priority = text(formData, "priority") === "true";
+  const serviceId = optionalUuid(text(formData, "service_id"));
 
   try {
     assertPriorityRequired(complaint, priority);
@@ -82,6 +89,14 @@ export async function checkInAction(
     }
 
     const queueDate = todayWib();
+    if (!visit.service_id && !serviceId) {
+      return fail(PATH, {
+        ok: false,
+        message: "Booking ini belum punya layanan. Pilih layanan sebelum check-in.",
+        errors: { service_id: ["Layanan wajib dipilih."] },
+      });
+    }
+
     try {
       const number = await assignQueueNumber(visitId, queueDate);
       await updateVisit(visitId, {
@@ -89,6 +104,7 @@ export async function checkInAction(
         checked_in_at: new Date().toISOString(),
         priority: priority || visit.priority,
         ...(complaint ? { chief_complaint: complaint } : {}),
+        ...(!visit.service_id && serviceId ? { service_id: serviceId } : {}),
       });
 
       await writeAudit({
@@ -108,31 +124,141 @@ export async function checkInAction(
     }
   }
 
-  // Walk-in
-  const [ownerId = "", petId = ""] = text(formData, "pair").split("|");
+  // Walk-in: hewan terdaftar, atau klien + hewan baru dalam satu langkah.
+  const petChoice = text(formData, "pet_id");
   const doctorId = optionalUuid(text(formData, "doctor_id"));
 
-  if (!idSchema.safeParse(ownerId).success || !idSchema.safeParse(petId).success) {
-    return fail(PATH, { ok: false, message: "Pilih klien dan hewan lebih dulu." });
+  if (!serviceId) {
+    return fail(PATH, {
+      ok: false,
+      message: "Pilih layanan kunjungan lebih dulu.",
+      errors: { service_id: ["Layanan wajib dipilih."] },
+    });
   }
 
-  let pet;
-  try {
-    pet = await getPetById(petId);
-    if (!pet) return fail(PATH, { ok: false, message: "Hewan tidak ditemukan." });
-    assertPetBelongsToOwner(pet.client_id, ownerId);
-  } catch (error) {
-    if (error instanceof PatientError) return fail(PATH, { ok: false, message: error.message });
-    console.error("[visit.create] pet", error);
-    return fail(PATH, { ok: false, message: "Gagal memeriksa data hewan. Coba lagi." });
+  let clientId: string;
+  let petId: string;
+
+  if (petChoice === "__new__") {
+    if (text(formData, "owner_mode") === "new") {
+      const parsedOwner = ownerSchema.safeParse({
+        full_name: text(formData, "full_name"),
+        phone: text(formData, "phone"),
+        email: text(formData, "email"),
+        address: text(formData, "address"),
+        notes: "",
+      });
+
+      if (!parsedOwner.success) {
+        return fail(PATH, {
+          ok: false,
+          message: "Periksa data klien.",
+          errors: fieldErrors(parsedOwner.error),
+        });
+      }
+
+      try {
+        clientId = await insertOwner(parsedOwner.data);
+      } catch (error) {
+        if (isDuplicate(error)) {
+          return fail(PATH, {
+            ok: false,
+            message: "Nomor WhatsApp sudah terdaftar.",
+            errors: { phone: ["Nomor ini sudah dipakai klien lain."] },
+          });
+        }
+        console.error("[visit.create] client", error);
+        return fail(PATH, { ok: false, message: "Gagal menyimpan klien. Coba lagi." });
+      }
+
+      await writeAudit({
+        actorId: g.staff.id,
+        actorRole: g.staff.role,
+        action: "client.create",
+        entityType: "clients",
+        entityId: clientId,
+        after: { full_name: parsedOwner.data.full_name, phone: parsedOwner.data.phone },
+      });
+    } else {
+      clientId = text(formData, "owner_id");
+      const owner = idSchema.safeParse(clientId).success
+        ? await getOwnerDetail(clientId)
+        : null;
+      if (!owner) {
+        return fail(PATH, {
+          ok: false,
+          message: "Pilih klien yang sudah terdaftar.",
+          errors: { owner_id: ["Klien tidak ditemukan."] },
+        });
+      }
+    }
+
+    const parsedPet = petSchema.safeParse({
+      name: text(formData, "pet_name"),
+      species: text(formData, "species"),
+      breed: text(formData, "breed"),
+      sex: text(formData, "sex"),
+      birth_date: text(formData, "birth_date"),
+      weight_kg: text(formData, "weight_kg"),
+      color: "",
+      microchip: "",
+      notes: "",
+    });
+
+    if (!parsedPet.success) {
+      return fail(PATH, {
+        ok: false,
+        message: "Periksa data hewan.",
+        errors: fieldErrors(parsedPet.error),
+      });
+    }
+
+    try {
+      petId = await insertPet(clientId, parsedPet.data);
+    } catch (error) {
+      console.error("[visit.create] pet", error);
+      return fail(PATH, { ok: false, message: "Gagal menyimpan hewan. Coba lagi." });
+    }
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "pet.create",
+      entityType: "pets",
+      entityId: petId,
+      after: {
+        client_id: clientId,
+        name: parsedPet.data.name,
+        species: parsedPet.data.species,
+      },
+    });
+  } else {
+    if (!idSchema.safeParse(petChoice).success) {
+      return fail(PATH, {
+        ok: false,
+        message: "Pilih hewan yang sudah terdaftar, atau tambah hewan baru.",
+        errors: { pet_id: ["Hewan wajib dipilih."] },
+      });
+    }
+
+    try {
+      const pet = await getPetById(petChoice);
+      if (!pet) return fail(PATH, { ok: false, message: "Hewan tidak ditemukan." });
+      petId = pet.id;
+      clientId = pet.client_id;
+    } catch (error) {
+      if (error instanceof PatientError) return fail(PATH, { ok: false, message: error.message });
+      console.error("[visit.create] pet", error);
+      return fail(PATH, { ok: false, message: "Gagal memeriksa data hewan. Coba lagi." });
+    }
   }
 
   try {
     const visitId = await createWalkInVisit({
       pet_id: petId,
-      client_id: ownerId,
+      client_id: clientId,
       doctor_id: doctorId,
-      service_id: null,
+      service_id: serviceId,
       source: "walk_in",
       status: "checked_in",
       scheduled_at: null,
@@ -149,7 +275,12 @@ export async function checkInAction(
       action: "visit.create",
       entityType: "visits",
       entityId: visitId,
-      after: { source: "walk_in", priority, chief_complaint: complaint },
+      after: {
+        source: "walk_in",
+        service_id: serviceId,
+        priority,
+        chief_complaint: complaint,
+      },
     });
 
     revalidatePath(PATH);
