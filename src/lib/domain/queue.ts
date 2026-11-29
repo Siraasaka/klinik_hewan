@@ -45,6 +45,20 @@ export function sortQueue(rows: readonly QueueRow[]): QueueRow[] {
 }
 
 /**
+ * Satu slot panel "Sedang dilayani": yang sedang diperiksa didahulukan,
+ * baru pasien yang sudah dipanggil menunggu triase. Pasien lain tetap
+ * tampil sebagai baris di antrean berikutnya — panel bukan ruangan fisik,
+ * jadi tidak ada data yang berpindah ke riwayat.
+ */
+export function selectActiveQueueRow(rows: readonly QueueRow[]): QueueRow | null {
+  for (const status of ["in_exam", "treatment", "triaged"] as const) {
+    const row = rows.find((candidate) => candidate.status === status);
+    if (row) return row;
+  }
+  return null;
+}
+
+/**
  * Keluhan yang memaksa prioritas true. Pencocokan longgar (substring,
  * case-insensitive) agar staf tidak perlu tahu kata kunci tepat.
  */

@@ -5,6 +5,7 @@ import {
   assertPriorityRequired,
   availableTransitions,
   requiresPriority,
+  selectActiveQueueRow,
   sortQueue,
   triageSchema,
 } from "./queue";
@@ -44,6 +45,30 @@ describe("queue ordering", () => {
       row({ queue_number: 3 }),
     ]);
     expect(sorted.map((r) => r.queue_number)).toEqual([1, 3, 5]);
+  });
+});
+
+describe("panel aktif", () => {
+  it("mendahulukan yang sedang diperiksa", () => {
+    const active = selectActiveQueueRow([
+      row({ id: "v2", status: "triaged" }),
+      row({ id: "v1", status: "in_exam" }),
+      row({ id: "v3", status: "treatment" }),
+    ]);
+    expect(active?.id).toBe("v1");
+  });
+
+  it("menampilkan pasien triaged bila tidak ada yang diperiksa", () => {
+    const active = selectActiveQueueRow([
+      row({ id: "v1", status: "checked_in" }),
+      row({ id: "v2", status: "triaged" }),
+    ]);
+    expect(active?.id).toBe("v2");
+  });
+
+  it("kosong bila belum ada yang dipanggil", () => {
+    expect(selectActiveQueueRow([row({ status: "checked_in" })])).toBeNull();
+    expect(selectActiveQueueRow([])).toBeNull();
   });
 });
 

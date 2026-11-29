@@ -4,8 +4,9 @@ import { expect, test, type Browser, type Page } from "playwright/test";
  * E2E satu pasien dari booking publik sampai struk.
  *
  * Alur yang diuji lewat UI sungguhan (bukan API):
- *   booking publik → konfirmasi staf → check-in → triase → periksa
- *   → SOAP → resep → approve dosis → dispense → invoice → bayar → struk 58/80/A5.
+ *   booking publik → konfirmasi staf → check-in → panggil → triase di panel
+ *   → periksa → SOAP → resep → approve dosis → dispense → invoice → bayar
+ *   → struk 58/80/A5.
  *
  * Fixture memakai identitas unik tiap run. Ini mencegah booking/kunjungan stale
  * dari run sebelumnya mengubah hasil test; data klinis tetap append-only.
@@ -140,7 +141,7 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   expect(queueLabel).toMatch(/^\d{2}$/);
   await receptionist.context().close();
 
-  // ── 4. Dokter: triase → periksa → SOAP → resep → dispense ─────────────────
+  // ── 4. Dokter: panggil → triase di panel → periksa → SOAP → resep ─────────
   const vet = await login(browser, "dokter@klinik.test");
 
   // Pastikan stok Amoxicillin cukup; run berulang menghabiskan batch seed.
@@ -169,22 +170,29 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
     .filter({ hasText: queueLabel })
     .filter({ hasText: PET_NAME });
   await expect(vetRow).toBeVisible();
-  await vetRow.getByText(/tanda vital/i).click();
 
-  await vetRow.getByLabel(/Suhu/).fill("38.5");
-  await vetRow.getByLabel(/Denyut/).fill("120");
-  await vetRow.getByLabel(/Napas/).fill("30");
-  await vetRow.getByLabel(/Berat/).fill("4.2");
-  await vetRow.getByLabel(/BCS/).fill("5");
-  await vetRow.getByLabel(/CRT/).fill("1.5");
-  await vetRow.getByLabel(/Membran mukosa/).fill("pink");
-  await vetRow.getByRole("button", { name: "Simpan & panggil" }).click();
+  // Baris antrean hanya memanggil; triase (tanda vital) diisi di panel
+  // "Sedang dilayani" setelah pasien dipanggil.
+  await vetRow.getByRole("button", { name: "Panggil", exact: true }).click();
+  const activePanel = vet.getByTestId("active-patient");
+  await expect(activePanel.getByText(PET_NAME)).toBeVisible({ timeout: 30_000 });
+
+  await activePanel.getByLabel(/Suhu/).fill("38.5");
+  await activePanel.getByLabel(/Denyut/).fill("120");
+  await activePanel.getByLabel(/Napas/).fill("30");
+  await activePanel.getByLabel(/Berat/).fill("4.2");
+  await activePanel.getByLabel(/BCS/).fill("5");
+  await activePanel.getByLabel(/CRT/).fill("1.5");
+  await activePanel.getByLabel(/Membran mukosa/).fill("pink");
+  await activePanel.getByRole("button", { name: "Simpan tanda vital" }).click();
   await expect(vet.getByText("Triase disimpan. Pasien siap diperiksa.")).toBeVisible({
     timeout: 30_000,
   });
 
-  await vetRow.getByRole("button", { name: "Periksa", exact: true }).click();
-  await expect(vetRow.getByText("Diperiksa", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await activePanel.getByRole("button", { name: "Periksa", exact: true }).click();
+  await expect(activePanel.getByText("Diperiksa", { exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
 
   // Rekam medis SOAP
   await vet.goto("/admin/medis");
@@ -232,9 +240,9 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   // Selesai periksa → menunggu bayar. Pasien in_exam tampil di panel aktif,
   // bukan lagi di daftar antrean berikutnya.
   await vet.goto("/admin/antrean");
-  const activePanel = vet.getByTestId("active-patient");
-  await expect(activePanel.getByText(PET_NAME)).toBeVisible();
-  await activePanel.getByRole("button", { name: "Selesai periksa" }).click();
+  const returnedPanel = vet.getByTestId("active-patient");
+  await expect(returnedPanel.getByText(PET_NAME)).toBeVisible();
+  await returnedPanel.getByRole("button", { name: "Selesai periksa" }).click();
   await expect(
     vet
       .locator("li[data-queue-number]")
