@@ -2,9 +2,9 @@ import { connection } from "next/server";
 import Link from "next/link";
 import {
   AlertTriangle,
+  CalendarCheck,
   CheckCircle2,
   Clock,
-  HeartPulse,
   History,
   Inbox,
   ListOrdered,
@@ -24,6 +24,7 @@ import { listOwnerPetOptions } from "@/lib/db/patients";
 import { listDoctors } from "@/lib/db/public-booking";
 import { listActiveVisitServices } from "@/lib/db/services";
 import {
+  countPendingBookings,
   listConfirmedVisits,
   listQueueHistory,
   listQueueRows,
@@ -33,6 +34,7 @@ import { PET_SPECIES_LABEL, type PetSpecies } from "@/lib/domain/patient";
 import {
   availableTransitions,
   requiresPriority,
+  selectActiveQueueRow,
   sortQueue,
   type QueueRow,
 } from "@/lib/domain/queue";
@@ -164,7 +166,8 @@ function ActivePanel({
       >
         <p className="font-heading text-muted-foreground text-5xl font-bold tracking-tighter">--</p>
         <p className="text-muted-foreground mt-2 max-w-xs text-sm">
-          Belum ada pasien di ruang periksa. Isi tanda vital pasien di daftar berikutnya untuk memanggilnya.
+          Belum ada pasien yang dipanggil. Tekan “Panggil” pada antrean
+          berikutnya, lalu isi tanda vitalnya di panel ini.
         </p>
       </Card>
     );
@@ -172,9 +175,10 @@ function ActivePanel({
 
   const status = row.status as VisitStatus;
   const minutes = waitMinutes(row.checked_in_at);
-  const transitions = availableTransitions(status, role, row.priority)
-    .filter((to) => !(canTriage && to === "triaged"))
-    .sort((a, b) => (PANEL_ORDER[a] ?? 50) - (PANEL_ORDER[b] ?? 50));
+  const transitions = availableTransitions(status, role, row.priority).sort(
+    (a, b) => (PANEL_ORDER[a] ?? 50) - (PANEL_ORDER[b] ?? 50),
+  );
+  const showTriage = canTriage && status === "triaged";
 
   return (
     <Card
@@ -248,6 +252,19 @@ function ActivePanel({
         </div>
       </div>
 
+      {/* Triase di panel: pasien sudah dipanggil, jadi tanda vital diisi di sini. */}
+      {showTriage && (
+        <div className="border-t">
+          <p className="text-muted-foreground px-5 pt-3 text-[11px] font-semibold tracking-widest uppercase">
+            Tanda vital
+          </p>
+          <TriageForm
+            visitId={row.id}
+            suggestedPriority={requiresPriority(row.chief_complaint)}
+          />
+        </div>
+      )}
+
       {transitions.length > 0 && (
         <div className="mt-auto border-t px-5 py-3">
           <TransitionForm
@@ -262,21 +279,12 @@ function ActivePanel({
   );
 }
 
-function QueueRowItem({
-  row,
-  role,
-  canTriage,
-}: {
-  row: QueueRow;
-  role: StaffRole;
-  canTriage: boolean;
-}) {
+function QueueRowItem({ row, role }: { row: QueueRow; role: StaffRole }) {
   const status = row.status as VisitStatus;
   const minutes = waitMinutes(row.checked_in_at);
-  const transitions = availableTransitions(status, role, row.priority).filter(
-    (to) => !(canTriage && to === "triaged"),
-  );
-  const showTriage = canTriage && status === "checked_in";
+  // Baris antrean berikutnya tidak lagi mengisi triase: aksinya memanggil
+  // (plus batal / lompat darurat), tanda vital diisi di panel "Sedang dilayani".
+  const transitions = availableTransitions(status, role, row.priority);
 
   return (
     <li
@@ -311,21 +319,7 @@ function QueueRowItem({
           <p className="text-muted-foreground truncate text-xs">
             {row.client_name} · {row.doctor_name ?? "Dokter belum ditentukan"}
           </p>
-          <div className="mt-2 space-y-2">
-            {showTriage && (
-              <details className="bg-muted/40 rounded-lg border">
-                <summary className="text-muted-foreground flex h-8 cursor-pointer list-none items-center gap-1.5 px-2.5 text-xs font-medium">
-                  <HeartPulse className="size-3.5" />
-                  Isi tanda vital &amp; panggil
-                </summary>
-                <div className="border-t">
-                  <TriageForm
-                    visitId={row.id}
-                    suggestedPriority={requiresPriority(row.chief_complaint)}
-                  />
-                </div>
-              </details>
-            )}
+          <div className="mt-2">
             <TransitionForm visitId={row.id} transitions={transitions} priority={row.priority} />
           </div>
         </div>
@@ -400,20 +394,19 @@ export default async function AntreanPage({
   const date = todayWib();
   const { q = "", status = "all" } = await searchParams;
 
-  const [rows, confirmed, owners, doctors, services, history] = await Promise.all([
-    listQueueRows(date),
-    listConfirmedVisits(date),
-    listOwnerPetOptions(),
-    listDoctors(),
-    listActiveVisitServices(),
-    listQueueHistory(date),
-  ]);
+  const [rows, confirmed, owners, doctors, services, history, pendingBookings] =
+    await Promise.all([
+      listQueueRows(date),
+      listConfirmedVisits(date),
+      listOwnerPetOptions(),
+      listDoctors(),
+      listActiveVisitServices(),
+      listQueueHistory(date),
+      countPendingBookings(date),
+    ]);
 
   const sorted = sortQueue(rows);
-  const current =
-    sorted.find((row) => row.status === "in_exam") ??
-    sorted.find((row) => row.status === "treatment") ??
-    null;
+  const current = selectActiveQueueRow(sorted);
   const waiting = sorted.filter((row) => row.id !== current?.id);
   const canTriage = CLINICAL_ROLES.includes(staff.role);
 
@@ -461,10 +454,10 @@ export default async function AntreanPage({
           tone={waiting.some((row) => row.priority) ? "bg-danger/10 text-danger" : undefined}
         />
         <StatCard
-          icon={<Stethoscope className="size-4" />}
-          label="Sedang diperiksa"
-          value={current ? 1 : 0}
-          hint={current ? current.pet_name : "Ruang periksa kosong"}
+          icon={<CalendarCheck className="size-4" />}
+          label="Booking belum datang"
+          value={pendingBookings}
+          hint={pendingBookings > 0 ? "Menunggu check-in" : "Belum ada booking"}
         />
         <StatCard
           icon={<CheckCircle2 className="size-4" />}
@@ -577,7 +570,7 @@ export default async function AntreanPage({
           ) : (
             <ul className="divide-y border-t">
               {visibleWaiting.map((row) => (
-                <QueueRowItem key={row.id} row={row} role={staff.role} canTriage={canTriage} />
+                <QueueRowItem key={row.id} row={row} role={staff.role} />
               ))}
             </ul>
           )}

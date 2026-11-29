@@ -76,6 +76,28 @@ export async function listQueueHistory(date: string): Promise<QueueHistoryRow[]>
   }));
 }
 
+/**
+ * Jumlah booking hari ini yang belum datang: kunjungan `booked`/`confirmed`
+ * dengan jadwal pada tanggal WIB `date`.
+ *
+ * `scheduled_at` adalah timestamptz (disimpan UTC), sedangkan "hari ini"
+ * dihitung dalam WIB — jadi rentangnya dibangun dari tengah malam WIB.
+ * Walk-in tidak dihitung karena `scheduled_at`-nya null.
+ */
+export async function countPendingBookings(date: string): Promise<number> {
+  const supabase = await getSupabaseServerClient();
+
+  const { count, error } = await supabase
+    .from("visits")
+    .select("id", { count: "exact", head: true })
+    .in("status", ["booked", "confirmed"])
+    .gte("scheduled_at", `${date}T00:00:00+07:00`)
+    .lt("scheduled_at", `${addDays(date, 1)}T00:00:00+07:00`);
+
+  if (error) throw new Error(`Gagal memuat booking hari ini: ${error.message}`);
+  return count ?? 0;
+}
+
 export type NewVisit = {
   pet_id: string;
   client_id: string;

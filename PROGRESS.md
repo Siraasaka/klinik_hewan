@@ -1310,3 +1310,35 @@ berikutnya.
 Tanpa migrasi. Verifikasi: `npm run check` hijau (330 test / 29 file,
 56/56 SQL valid). Catatan: booking hari kemarin yang belum check-in tidak
 ditampilkan; tinjau bila klinik butuh jalur check-in terlambat.
+
+## M4.17 - Fase 1 antrean: kartu booking + triase di panel (30 Nov 2026)
+
+Branch `feat/antrean-fase1-triase-panel` (belum di-merge, tanpa migrasi).
+
+- **Kartu statistik ke-2** diganti "Booking belum datang": jumlah kunjungan
+  `booked`/`confirmed` yang jadwalnya jatuh pada tanggal WIB hari ini
+  (`countPendingBookings` di `src/lib/db/queue.ts`). Bukan lagi `current ? 1 : 0`.
+- **Triase pindah ke panel "Sedang dilayani"**: `selectActiveQueueRow`
+  (`src/lib/domain/queue.ts`) memilih `in_exam` -> `treatment` -> `triaged`, jadi
+  pasien yang baru dipanggil tampil di panel lengkap dengan form tanda vital.
+  Tombol form berubah jadi "Simpan tanda vital" (tidak lagi memanggil).
+- **Antrean berikutnya** tidak lagi punya blok `<details>` triase. Aksi baris:
+  Panggil + Batal; pasien prioritas tetap boleh lompat "Periksa darurat".
+- Konsekuensi: pasien `triaged` yang tampil di panel keluar dari daftar antrean;
+  pasien `triaged` kedua tetap di daftar dengan tombol Periksa + Batal.
+
+Verifikasi: `npm run typecheck` dan `npm run lint` bersih (2 warning lama di
+`portal/tagihan`), `npm run test` 333 test / 29 file hijau. E2E
+`visit-to-receipt` disesuaikan ke alur panggil -> triase di panel -> periksa,
+tapi belum dijalankan (butuh DB + dev server).
+
+Berikutnya (rencana yang sudah disepakati):
+
+- **Fase 2**: tombol Mulai periksa / Lanjut ke tindakan / Selesai periksa pindah
+  ke halaman periksa (`/admin/medis?visit_id=`), antrean berhenti menampilkan
+  tombol klinis.
+- **Fase 3**: menu Rekam medis (tanpa `visit_id`) jadi arsip semua rekam medis +
+  pencarian.
+- **Fase 4**: baris layanan non-klinis (grooming/penitipan/rawat inap/vaksin) -
+  badge kategori, tanpa triase, tombol pindah ke modulnya dengan prefill;
+  kunjungan ditutup dengan alasan "Dipindahkan ke modul ...", tampil di Riwayat.

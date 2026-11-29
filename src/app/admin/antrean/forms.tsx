@@ -522,7 +522,7 @@ export function QuickCheckIn({ visitId, petName }: { visitId: string; petName: s
   );
 }
 
-/** Form triase: tanda vital + prioritas, lalu pindah ke triaged. */
+/** Form triase: tanda vital + prioritas. Dipakai di panel pasien yang sudah dipanggil. */
 export function TriageForm({
   visitId,
   suggestedPriority,
@@ -568,7 +568,7 @@ export function TriageForm({
       </div>
       <div className="sm:col-span-3">
         <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Menyimpan…" : "Simpan & panggil"}
+          {pending ? "Menyimpan…" : "Simpan tanda vital"}
         </Button>
       </div>
     </form>
