@@ -1,4 +1,5 @@
 import type { PriceRow, ServiceCategory, ServiceInput } from "@/lib/domain/service";
+import { todayWib } from "@/lib/domain/scheduling";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export type ServiceWithPrices = ServiceInput & {
@@ -24,6 +25,27 @@ export async function listServicesWithPrices(): Promise<ServiceWithPrices[]> {
     description: row.description ?? "",
     prices: (row.prices ?? []).map((p) => ({ ...p, price: Number(p.price) })),
   })) as ServiceWithPrices[];
+}
+
+/** Pilihan layanan untuk check-in antrean; tarif yang berlaku hari ini. */
+export type VisitServiceOption = {
+  id: string;
+  name: string;
+  price: number | null;
+};
+
+export async function listActiveVisitServices(): Promise<VisitServiceOption[]> {
+  const today = todayWib();
+  return (await listServicesWithPrices())
+    .filter((service) => service.active)
+    .map((service) => ({
+      id: service.id,
+      name: service.name,
+      price:
+        service.prices.find(
+          (p) => p.valid_from <= today && (p.valid_to === null || p.valid_to >= today),
+        )?.price ?? null,
+    }));
 }
 
 export async function getServiceWithPrices(id: string): Promise<ServiceWithPrices | null> {

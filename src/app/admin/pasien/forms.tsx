@@ -153,8 +153,10 @@ export function OwnerForm({
       />
       <TextInput
         name="email"
-        label="Email (opsional)"
+        label="Email"
         type="email"
+        required
+        autoComplete="email"
         defaultValue={owner?.email ?? ""}
         error={state.errors?.email}
       />

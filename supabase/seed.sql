@@ -80,11 +80,11 @@ values (
 )
 on conflict (id) do nothing;
 
--- ── Pemilik & hewan ─────────────────────────────────────────────────────────
+-- ── Klien & hewan ───────────────────────────────────────────────────────────
 
 insert into public.clients (id, full_name, phone, email, address) values
   ('aaaaaaaa-1111-4111-8111-111111111111', 'Budi Santoso', '6281234567890', 'klien@klinik.test', 'Jl. Melati No. 7, Jakarta'),
-  ('aaaaaaaa-2222-4222-8222-222222222222', 'Siti Rahmawati', '6281298765432', null, 'Jl. Kenanga No. 12, Jakarta')
+  ('aaaaaaaa-2222-4222-8222-222222222222', 'Siti Rahmawati', '6281298765432', 'siti@klinik.test', 'Jl. Kenanga No. 12, Jakarta')
 on conflict (id) do nothing;
 
 insert into public.client_users (user_id, client_id) values

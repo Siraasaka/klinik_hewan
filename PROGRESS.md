@@ -1245,3 +1245,54 @@ Catatan/risiko:
 
 Berikutnya: region deploy `ap-southeast-1`, lalu tinjau indeks nol setelah
 trafik nyata.
+
+---
+
+## M4.15 - Check-in walk-in satu langkah + email wajib (29 Nov 2026)
+
+Basis pindah ke `origin/backend/aren-auth-pegawai-klien` (`de10e8b`, fast-forward
+`master`): `owners` → `clients`, `owner_users` → `client_users`,
+`owner_id` → `client_id`, peran staf `owner` dihapus. Semua kode baru memakai
+nama klien; tipe TS `Owner*` dipertahankan agar diff kecil.
+
+Perubahan fitur:
+
+- **Antrean walk-in satu langkah.** Form "Tambah pasien" memilih hewan lama
+  atau `＋ Tambah hewan baru / lainnya…`; hewan baru bisa ditautkan ke klien
+  terdaftar atau klien baru (nama, WhatsApp, email, alamat). Klien/hewan baru
+  disimpan lewat `insertOwner` → `insertPet` → `createWalkInVisit`, lengkap
+  dengan audit `client.create` / `pet.create`.
+- **Layanan wajib.** Walk-in wajib memilih layanan; booking hanya wajib memilih
+  layanan bila `visits.service_id` masih kosong. Tombol check-in cepat
+  disembunyikan untuk booking tanpa layanan. Invoice tidak lagi bisa kosong.
+- **Email wajib.** `clients.email` NOT NULL + backfill placeholder
+  `noemail+<id>@placeholder.local`; `booking_requests.email` baru; form klien,
+  walk-in, dan booking publik mewajibkan email. `link_client_portal` mengganti
+  placeholder dengan email akun portal.
+- **Booking publik** mengirim email ke `create_booking` (10 argumen);
+  `confirm_booking` membuat klien dengan email dari request.
+
+Migrasi: `0056_client_email_walkin.sql` diterapkan ke Supabase lewat MCP
+(`clients.email` NOT NULL, `booking_requests.email` NOT NULL, `create_booking`
+10 argumen, `v_confirmed_visits` + `service_id`/`service_name`).
+
+Verifikasi:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 330 test / 29 file; 56/56 SQL valid |
+| E2E `pasien-crud` | lulus (form klien wajib email) |
+| Smoke UI antrean | kartu Walk in/Booked di atas form; walk-in baru menampilkan field hewan/klien/layanan; toggle klien baru memunculkan email wajib |
+| Live DB | `clients.email` NOT NULL, 0 kosong, 4 placeholder; `create_booking` 10 argumen; view 13 kolom |
+
+Catatan:
+
+- `git stash` `wip: antrean walk-in + email wajib (base master)` disimpan sebagai
+  cadangan; migrasi lama `0048_owner_email_walkin.sql` dihapus (bentrok nomor).
+- Belum ada test otomatis untuk aksi check-in; jalur gagal ditutup validasi
+  domain + pesan form. Tambah test aksi bila logika makin bercabang.
+- Email klien tidak unik (data lama punya email ganda); format hanya divalidasi
+  aplikasi/RPC booking, bukan constraint DB.
+
+Berikutnya: commit pekerjaan di atas `de10e8b`, lalu lanjutkan milestone
+berikutnya.

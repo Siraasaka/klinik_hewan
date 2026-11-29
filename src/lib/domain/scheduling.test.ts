@@ -272,6 +272,7 @@ describe("validasi form booking publik", () => {
     species: "kucing",
     client_name: "Budi Santoso",
     phone: "0812 3456 7890",
+    email: "budi@email.com",
     complaint: "Muntah sejak semalam",
   };
 
@@ -295,6 +296,20 @@ describe("validasi form booking publik", () => {
       expect(errors.phone?.[0]).toMatch(/tidak valid/i);
       expect(errors.species?.[0]).toBe("Spesies tidak valid");
       expect(errors.time?.[0]).toBe("Jam tidak valid");
+    }
+  });
+
+  it("mewajibkan email dan menolak format salah", () => {
+    const empty = bookingRequestSchema.safeParse({ ...valid, email: "" });
+    expect(empty.success).toBe(false);
+    if (!empty.success) {
+      expect(empty.error.flatten().fieldErrors.email?.[0]).toMatch(/wajib/i);
+    }
+
+    const bad = bookingRequestSchema.safeParse({ ...valid, email: "bukan-email" });
+    expect(bad.success).toBe(false);
+    if (!bad.success) {
+      expect(bad.error.flatten().fieldErrors.email?.[0]).toBe("Format email tidak valid");
     }
   });
 

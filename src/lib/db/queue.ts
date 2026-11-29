@@ -212,6 +212,8 @@ export type ConfirmedVisitRow = {
   client_name: string;
   client_phone: string;
   doctor_name: string | null;
+  service_id: string | null;
+  service_name: string | null;
 };
 
 /** Kunjungan berstatus confirmed yang siap di-check-in hari ini. */
@@ -221,7 +223,7 @@ export async function listConfirmedVisits(): Promise<ConfirmedVisitRow[]> {
     .from("v_confirmed_visits")
     .select(
       "id, scheduled_at, chief_complaint, priority, pet_id, client_id, pet_name, " +
-        "species, client_name, client_phone, doctor_name",
+        "species, client_name, client_phone, doctor_name, service_id, service_name",
     )
     .order("scheduled_at");
 
@@ -238,13 +240,14 @@ export type VisitSummary = {
   pet_id: string;
   client_id: string;
   chief_complaint: string | null;
+  service_id: string | null;
 };
 
 export async function getVisit(id: string): Promise<VisitSummary | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
     .from("visits")
-    .select("id, status, priority, doctor_id, pet_id, client_id, chief_complaint")
+    .select("id, status, priority, doctor_id, pet_id, client_id, chief_complaint, service_id")
     .eq("id", id)
     .maybeSingle();
 

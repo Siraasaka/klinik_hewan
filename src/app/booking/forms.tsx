@@ -19,6 +19,7 @@ const INITIAL: BookingFormState = { ok: false };
 export type BookingPrefill = {
   ownerName: string;
   phone: string;
+  email: string;
   pets: Array<{ id: string; name: string; species: string }>;
 };
 
@@ -195,6 +196,21 @@ export function BookingForm({
           aria-invalid={Boolean(state.errors?.phone?.length)}
         />
         <FieldError error={state.errors?.phone} />
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="booking-email">Email</Label>
+        <Input
+          id="booking-email"
+          name="email"
+          type="email"
+          required
+          defaultValue={prefill?.email}
+          autoComplete="email"
+          placeholder="nama@email.com"
+          aria-invalid={Boolean(state.errors?.email?.length)}
+        />
+        <FieldError error={state.errors?.email} />
       </div>
 
       {services.length > 0 && (

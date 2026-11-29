@@ -21,6 +21,7 @@ export type BookingRequestRow = {
   species: string;
   client_name: string;
   phone: string;
+  email: string;
   complaint: string | null;
   status: BookingStatus;
   visit_id: string | null;
@@ -38,12 +39,13 @@ export type NewBookingRequest = {
   species: string;
   client_name: string;
   phone: string;
+  email: string;
   complaint: string | null;
 };
 
 const COLUMNS =
   "id, reference, doctor_id, service_id, scheduled_at, scheduled_end_at, pet_name, " +
-  "species, client_name, phone, complaint, status, visit_id, decision_note, decided_at, created_at";
+  "species, client_name, phone, email, complaint, status, visit_id, decision_note, decided_at, created_at";
 
 /**
  * Satu-satunya jalur insert booking publik. Anon tidak punya INSERT langsung
@@ -63,6 +65,7 @@ export async function createBookingRequest(
     p_species: input.species,
     p_client_name: input.client_name,
     p_phone: input.phone,
+    p_email: input.email,
     p_complaint: input.complaint,
     p_ip_digest: ipDigest,
   });

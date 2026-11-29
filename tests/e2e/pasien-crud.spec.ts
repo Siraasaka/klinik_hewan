@@ -8,6 +8,7 @@ const RUN_ID = String(Date.now()).slice(-8);
 const OWNER = `E2E CRUD Owner ${RUN_ID}`;
 const OWNER_EDIT = `E2E CRUD Owner Edit ${RUN_ID}`;
 const PHONE = `62813${RUN_ID}`;
+const EMAIL = `e2e${RUN_ID}@klinik.test`;
 const PET = `E2E CRUD Pet ${RUN_ID}`;
 
 test("pasien CRUD: klien + hewan lalu arsip klien", async ({ page }) => {
@@ -25,6 +26,7 @@ test("pasien CRUD: klien + hewan lalu arsip klien", async ({ page }) => {
   await expect(ownerDialog).toBeVisible();
   await ownerDialog.locator("#full_name").fill(OWNER);
   await ownerDialog.locator("#phone").fill(PHONE);
+  await ownerDialog.locator("#email").fill(EMAIL);
   await ownerDialog.getByRole("button", { name: "Simpan klien" }).click();
   await expect(ownerDialog).toBeHidden({ timeout: 30_000 });
 
