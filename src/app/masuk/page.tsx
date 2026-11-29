@@ -56,17 +56,17 @@ export default async function LoginPage({
 
   return (
     <main className="grid min-h-dvh md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className="flex flex-col justify-center px-6 py-12 sm:px-12">
+      <div className="relative flex flex-col justify-center px-6 py-20 sm:px-12">
+        <Link
+          href="/"
+          aria-label="Kembali ke beranda"
+          title="Kembali ke beranda"
+          className="bg-card text-foreground/70 hover:text-primary absolute top-4 left-4 grid size-10 place-items-center rounded-xl ring-1 ring-foreground/10 transition-[translate,color] hover:-translate-x-0.5 sm:top-6 sm:left-6"
+        >
+          <ArrowLeft className="size-4" />
+        </Link>
         <div className="mx-auto w-full max-w-sm">
           <div className="mb-10 flex items-center gap-3">
-            <Link
-              href="/"
-              aria-label="Kembali ke beranda"
-              title="Kembali ke beranda"
-              className="bg-card text-foreground/70 hover:text-primary grid size-9 place-items-center rounded-xl ring-1 ring-foreground/10 transition-[translate,color] hover:-translate-x-0.5"
-            >
-              <ArrowLeft className="size-4" />
-            </Link>
             <Link href="/" className="inline-flex items-center gap-2">
               <span className="bg-primary text-primary-foreground grid size-9 place-items-center rounded-xl">
                 <PawPrint className="size-5" />
@@ -77,7 +77,7 @@ export default async function LoginPage({
 
           <h1 className={cn(cute.className, "text-4xl font-semibold")}>Halo, selamat datang</h1>
           <p className="text-muted-foreground mt-2 mb-8">
-            Masuk untuk staf klinik dan pemilik hewan.
+            Masuk untuk staf klinik dan klien.
           </p>
 
           <Suspense fallback={<div className="h-64" />}>

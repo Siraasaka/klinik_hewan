@@ -16,16 +16,16 @@ export function NewPetSheet({ owners }: { owners: OwnerListRow[] }) {
     <FormSheet
       label="Tambah hewan"
       title="Tambah hewan"
-      description="Pilih pemilik, lalu isi data hewan."
+      description="Pilih klien, lalu isi data hewan."
     >
       {owners.length === 0 ? (
         <p className="text-muted-foreground text-sm">
-          Belum ada pemilik. Tambahkan pemilik dulu di submenu Pemilik.
+          Belum ada klien. Tambahkan klien dulu di submenu Klien.
         </p>
       ) : (
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="owner-select">Pemilik</Label>
+            <Label htmlFor="owner-select">Klien</Label>
             <select
               id="owner-select"
               value={ownerId}
@@ -61,7 +61,7 @@ export function EditPetSheet({ pet }: { pet: PetRecord }) {
       size="sm"
     >
       <PetForm
-        ownerId={pet.owner_id}
+        ownerId={pet.client_id}
         pet={pet}
         redirectTo="/admin/pasien/hewan"
       />

@@ -15,7 +15,7 @@ export async function listQueueRows(date: string): Promise<QueueRow[]> {
     .from("v_visit_queue")
     .select(
       "id, queue_number, queue_date, status, priority, chief_complaint, checked_in_at, " +
-        "pet_name, species, owner_name, owner_phone, doctor_name",
+        "pet_name, species, client_name, client_phone, doctor_name",
     )
     .eq("queue_date", date)
     .order("queue_number");
@@ -33,7 +33,7 @@ export type QueueHistoryRow = {
   finished_at: string | null;
   pet_name: string;
   species: string;
-  owner_name: string;
+  client_name: string;
   doctor_name: string | null;
 };
 
@@ -44,7 +44,7 @@ type HistoryQueryRow = {
   priority: boolean;
   finished_at: string | null;
   updated_at: string;
-  pets: { name: string; species: string; owners: { full_name: string } | null } | null;
+  pets: { name: string; species: string; clients: { full_name: string } | null } | null;
   staff: { full_name: string } | null;
 };
 
@@ -55,7 +55,7 @@ export async function listQueueHistory(date: string): Promise<QueueHistoryRow[]>
     .from("visits")
     .select(
       "id, queue_number, status, priority, finished_at, updated_at, " +
-        "pets(name, species, owners(full_name)), staff:doctor_id(full_name)",
+        "pets(name, species, clients(full_name)), staff:doctor_id(full_name)",
     )
     .eq("queue_date", date)
     .in("status", ["completed", "paid", "cancelled", "no_show"])
@@ -71,14 +71,14 @@ export async function listQueueHistory(date: string): Promise<QueueHistoryRow[]>
     finished_at: row.finished_at ?? row.updated_at,
     pet_name: row.pets?.name ?? "—",
     species: row.pets?.species ?? "",
-    owner_name: row.pets?.owners?.full_name ?? "—",
+    client_name: row.pets?.clients?.full_name ?? "—",
     doctor_name: row.staff?.full_name ?? null,
   }));
 }
 
 export type NewVisit = {
   pet_id: string;
-  owner_id: string;
+  client_id: string;
   doctor_id: string | null;
   service_id: string | null;
   source: "internal" | "public" | "walk_in";
@@ -206,11 +206,11 @@ export type ConfirmedVisitRow = {
   chief_complaint: string | null;
   priority: boolean;
   pet_id: string;
-  owner_id: string;
+  client_id: string;
   pet_name: string;
   species: string;
-  owner_name: string;
-  owner_phone: string;
+  client_name: string;
+  client_phone: string;
   doctor_name: string | null;
 };
 
@@ -220,8 +220,8 @@ export async function listConfirmedVisits(): Promise<ConfirmedVisitRow[]> {
   const { data, error } = await supabase
     .from("v_confirmed_visits")
     .select(
-      "id, scheduled_at, chief_complaint, priority, pet_id, owner_id, pet_name, " +
-        "species, owner_name, owner_phone, doctor_name",
+      "id, scheduled_at, chief_complaint, priority, pet_id, client_id, pet_name, " +
+        "species, client_name, client_phone, doctor_name",
     )
     .order("scheduled_at");
 
@@ -236,7 +236,7 @@ export type VisitSummary = {
   priority: boolean;
   doctor_id: string | null;
   pet_id: string;
-  owner_id: string;
+  client_id: string;
   chief_complaint: string | null;
 };
 
@@ -244,7 +244,7 @@ export async function getVisit(id: string): Promise<VisitSummary | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
     .from("visits")
-    .select("id, status, priority, doctor_id, pet_id, owner_id, chief_complaint")
+    .select("id, status, priority, doctor_id, pet_id, client_id, chief_complaint")
     .eq("id", id)
     .maybeSingle();
 

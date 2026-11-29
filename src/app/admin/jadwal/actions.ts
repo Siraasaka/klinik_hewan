@@ -19,8 +19,8 @@ import { scheduleRuleSchema, timeOffSchema } from "@/lib/domain/scheduling";
 import type { StaffRole } from "@/lib/nav";
 
 const PATH = "/admin/jadwal";
-const SCHEDULE_WRITERS: StaffRole[] = ["owner", "admin"];
-const BOOKING_WRITERS: StaffRole[] = ["owner", "admin", "receptionist"];
+const SCHEDULE_WRITERS: StaffRole[] = ["admin"];
+const BOOKING_WRITERS: StaffRole[] = ["admin", "receptionist"];
 
 export async function createScheduleAction(
   _prev: FormState,
@@ -220,7 +220,7 @@ export async function decideBookingAction(
       revalidatePath("/admin/antrean");
       return {
         ok: true,
-        message: "Booking dikonfirmasi dan kunjungan dibuat. Hubungi pemilik lewat WhatsApp.",
+        message: "Booking dikonfirmasi dan kunjungan dibuat. Hubungi klien lewat WhatsApp.",
       };
     } catch (error) {
       console.error("[booking.confirm]", error);

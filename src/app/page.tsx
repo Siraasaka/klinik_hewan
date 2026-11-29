@@ -25,7 +25,8 @@ import { BrandIcon } from "@/components/brand-icon";
 import { FaqChat } from "@/components/faq-chat";
 import { RevealOnScroll } from "@/components/reveal-on-scroll";
 import { Button } from "@/components/ui/button";
-import { CLINIC_INFO, SOCIAL_LABEL } from "@/lib/clinic-info";
+import { clinicInfoFromProfile, SOCIAL_LABEL } from "@/lib/clinic-info";
+import { getPublicClinic } from "@/lib/db/clinic";
 import { cn } from "@/lib/utils";
 
 // Font bulat khusus landing supaya terasa ramah.
@@ -74,7 +75,7 @@ const SERVICES: Array<{
   {
     icon: BedDouble,
     title: "Rawat inap & penitipan",
-    body: "Hewan dirawat atau dititipkan. Kabar harian dikirim ke pemilik.",
+    body: "Hewan dirawat atau dititipkan. Kabar harian dikirim ke klien.",
     tone: "bg-pastel-butter",
     iconTone: "text-[oklch(0.5_0.11_80)]",
     span: "sm:col-span-2 lg:col-span-3",
@@ -151,7 +152,11 @@ function Sticker({
   );
 }
 
-export default function Home() {
+export default async function Home() {
+  const profile = await getPublicClinic();
+  const CLINIC_INFO = clinicInfoFromProfile(profile);
+  // Foto dari Pengaturan (Storage); tanpa itu pakai foto bawaan yang di-blur.
+  const customHero = profile?.landing_photo_url?.startsWith("https://") ? profile.landing_photo_url : null;
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip">
       <RevealOnScroll />
@@ -270,10 +275,11 @@ export default function Home() {
           >
             <div className="bg-pastel-mint relative aspect-[16/10] rounded-[2.5rem] p-3 md:aspect-[5/4]">
               <Image
-                src={heroPhoto}
-                alt="Dokter hewan memeriksa anjing dachshund"
+                src={customHero ?? heroPhoto}
+                alt={customHero ? "Foto klinik" : "Dokter hewan memeriksa anjing dachshund"}
                 priority
-                placeholder="blur"
+                placeholder={customHero ? "empty" : "blur"}
+                {...(customHero ? { width: 1040, height: 832 } : {})}
                 sizes="(min-width: 768px) 520px, 100vw"
                 className="size-full rounded-[2rem] object-cover object-[50%_55%]"
               />

@@ -39,7 +39,7 @@ test("portal klien: beranda, riwayat, kartu vaksin, tagihan", async ({ page }) =
     await expect(page.getByText(/Belum ada tagihan/i).first()).toBeVisible();
   }
 
-  // Hewan milik pemilik lain tidak boleh terbuka lewat URL langsung (RLS).
+  // Hewan milik klien lain tidak boleh terbuka lewat URL langsung (RLS).
   await page.goto("/portal/vaksin/bbbbbbbb-3333-4333-8333-333333333333");
   await expect(page.getByRole("heading", { name: /Kartu vaksin/ })).toHaveCount(0);
 

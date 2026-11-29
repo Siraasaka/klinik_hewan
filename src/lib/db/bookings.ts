@@ -19,7 +19,7 @@ export type BookingRequestRow = {
   scheduled_end_at: string;
   pet_name: string;
   species: string;
-  owner_name: string;
+  client_name: string;
   phone: string;
   complaint: string | null;
   status: BookingStatus;
@@ -36,14 +36,14 @@ export type NewBookingRequest = {
   scheduled_end_at: string;
   pet_name: string;
   species: string;
-  owner_name: string;
+  client_name: string;
   phone: string;
   complaint: string | null;
 };
 
 const COLUMNS =
   "id, reference, doctor_id, service_id, scheduled_at, scheduled_end_at, pet_name, " +
-  "species, owner_name, phone, complaint, status, visit_id, decision_note, decided_at, created_at";
+  "species, client_name, phone, complaint, status, visit_id, decision_note, decided_at, created_at";
 
 /**
  * Satu-satunya jalur insert booking publik. Anon tidak punya INSERT langsung
@@ -61,7 +61,7 @@ export async function createBookingRequest(
     p_scheduled_at: input.scheduled_at,
     p_pet_name: input.pet_name,
     p_species: input.species,
-    p_owner_name: input.owner_name,
+    p_client_name: input.client_name,
     p_phone: input.phone,
     p_complaint: input.complaint,
     p_ip_digest: ipDigest,
@@ -131,6 +131,6 @@ export async function confirmBooking(
   });
 
   if (error) throw error;
-  const result = data as { visit_id: string; owner_id: string; pet_id: string };
-  return { visitId: result.visit_id, ownerId: result.owner_id, petId: result.pet_id };
+  const result = data as { visit_id: string; client_id: string; pet_id: string };
+  return { visitId: result.visit_id, ownerId: result.client_id, petId: result.pet_id };
 }

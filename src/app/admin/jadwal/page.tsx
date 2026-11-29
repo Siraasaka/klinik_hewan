@@ -63,7 +63,7 @@ function BookingRows({
       <TableHeader>
         <TableRow>
           <TableHead className="pl-6">Waktu</TableHead>
-          <TableHead>Hewan & pemilik</TableHead>
+          <TableHead>Hewan & klien</TableHead>
           <TableHead className="hidden md:table-cell">Keluhan</TableHead>
           <TableHead className="pr-6 text-right">Keputusan</TableHead>
         </TableRow>
@@ -83,7 +83,7 @@ function BookingRows({
                 </span>
               </p>
               <p className="text-muted-foreground text-xs">
-                {row.owner_name} · <span className="tabular-nums">{row.phone}</span>
+                {row.client_name} · <span className="tabular-nums">{row.phone}</span>
               </p>
             </TableCell>
             <TableCell className="text-muted-foreground hidden max-w-56 align-top text-xs md:table-cell">
@@ -114,7 +114,7 @@ export default async function JadwalPage() {
     listBookingRequests(),
   ]);
 
-  const canManage = staff.role === "owner" || staff.role === "admin";
+  const canManage = staff.role === "admin";
   const canDecide = canManage || staff.role === "receptionist";
 
   const names = new Map(doctors.map((doctor) => [doctor.id, doctor.full_name]));
@@ -159,7 +159,7 @@ export default async function JadwalPage() {
               {pending.length > 0 && <Badge>{pending.length}</Badge>}
             </CardTitle>
             <CardDescription>
-              Hubungi pemilik lewat WhatsApp, lalu pilih Konfirmasi atau Tolak.
+              Hubungi klien lewat WhatsApp, lalu pilih Konfirmasi atau Tolak.
             </CardDescription>
           </CardHeader>
           <CardContent className="px-0">
@@ -298,7 +298,7 @@ export default async function JadwalPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-6">Waktu</TableHead>
-                  <TableHead>Hewan & pemilik</TableHead>
+                  <TableHead>Hewan & klien</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="pr-6 text-right">Catatan</TableHead>
                 </TableRow>
@@ -312,7 +312,7 @@ export default async function JadwalPage() {
                     </TableCell>
                     <TableCell>
                       {row.pet_name}
-                      <p className="text-muted-foreground text-xs">{row.owner_name}</p>
+                      <p className="text-muted-foreground text-xs">{row.client_name}</p>
                     </TableCell>
                     <TableCell>
                       <Badge variant={row.status === "confirmed" ? "secondary" : "outline"}>

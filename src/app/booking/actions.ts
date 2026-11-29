@@ -71,7 +71,7 @@ export async function createBookingAction(
     time: formData.get("time"),
     pet_name: formData.get("pet_name"),
     species: formData.get("species"),
-    owner_name: formData.get("owner_name"),
+    client_name: formData.get("client_name"),
     phone: formData.get("phone"),
     complaint: formData.get("complaint"),
   });
@@ -154,7 +154,7 @@ export async function createBookingAction(
         scheduled_end_at: end,
         pet_name: input.pet_name,
         species: input.species,
-        owner_name: input.owner_name,
+        client_name: input.client_name,
         phone: input.phone,
         complaint: input.complaint,
       },

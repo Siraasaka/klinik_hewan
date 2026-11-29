@@ -22,36 +22,32 @@ describe("visibleNav", () => {
 
   it("menyembunyikan rekam medis dari resepsionis saja", () => {
     expect(hrefs("receptionist")).not.toContain("/admin/medis");
-    expect(hrefs("owner")).toContain("/admin/medis");
     expect(hrefs("admin")).toContain("/admin/medis");
     expect(hrefs("vet")).toContain("/admin/medis");
     expect(hrefs("paramedic")).toContain("/admin/medis");
   });
 
-  it("memberi owner dan admin seluruh menu", () => {
+  it("memberi admin seluruh menu", () => {
     const all = ADMIN_NAV.flatMap((group) => group.items.map((item) => item.href)).filter(
       (href): href is string => Boolean(href),
     );
-    expect(hrefs("owner").sort()).toEqual([...all].sort());
     expect(hrefs("admin").sort()).toEqual([...all].sort());
   });
 
-  it("menampilkan audit log hanya untuk owner dan admin", () => {
-    expect(hrefs("owner")).toContain("/admin/audit-log");
+  it("menampilkan audit log hanya untuk admin", () => {
     expect(hrefs("admin")).toContain("/admin/audit-log");
     for (const role of ["receptionist", "vet", "paramedic"] as const) {
       expect(hrefs(role)).not.toContain("/admin/audit-log");
     }
   });
 
-  it("menampilkan laporan hanya untuk owner dan admin", () => {
-    expect(hrefs("owner")).toContain("/admin/laporan");
+  it("menampilkan laporan hanya untuk admin", () => {
     expect(hrefs("admin")).toContain("/admin/laporan");
     expect(hrefs("receptionist")).not.toContain("/admin/laporan");
   });
 
   it("tidak menyisakan grup kosong", () => {
-    for (const role of ["owner", "admin", "receptionist", "vet", "paramedic"] as const) {
+    for (const role of ["admin", "receptionist", "vet", "paramedic"] as const) {
       for (const group of visibleNav(role)) {
         expect(group.items.length).toBeGreaterThan(0);
       }
@@ -66,8 +62,8 @@ describe("findNavItem", () => {
   });
 
   it("memakai item terpanjang untuk halaman anak", () => {
-    expect(findNavItem("/admin/pasien/pemilik")?.label).toBe("Pemilik");
-    expect(findNavItem("/admin/pasien/pemilik/abc")?.label).toBe("Pemilik");
+    expect(findNavItem("/admin/pasien/klien")?.label).toBe("Klien");
+    expect(findNavItem("/admin/pasien/klien/abc")?.label).toBe("Klien");
     expect(findNavItem("/admin/pasien/hewan/abc")?.label).toBe("Hewan");
   });
 });
@@ -79,7 +75,7 @@ describe("submenu pasien", () => {
     );
     expect(pasien?.href).toBeUndefined();
     expect(pasien?.children?.map((child) => child.href)).toEqual([
-      "/admin/pasien/pemilik",
+      "/admin/pasien/klien",
       "/admin/pasien/hewan",
     ]);
   });

@@ -47,7 +47,7 @@ import { PetEditSheet } from "./edit-sheet";
 
 export const instant = false;
 
-const HISTORY_ROLES: readonly StaffRole[] = ["owner", "admin", "vet", "paramedic"];
+const HISTORY_ROLES: readonly StaffRole[] = ["admin", "vet", "paramedic"];
 const dateFmt = new Intl.DateTimeFormat("id-ID", {
   dateStyle: "medium",
   timeZone: "Asia/Jakarta",
@@ -177,7 +177,7 @@ export default async function PetDetailPage({
   const pet = await getPetById(id);
   if (!pet) notFound();
 
-  const data = await getOwnerWithPets(pet.owner_id);
+  const data = await getOwnerWithPets(pet.client_id);
   if (!data) notFound();
 
   const petData: PetWithWarnings = data.pets.find((entry) => entry.id === id) ?? {
@@ -218,7 +218,7 @@ export default async function PetDetailPage({
   );
   const showUnavailable =
     historyUnavailable ||
-    (["owner", "admin"].includes(staff.role) && recordCount === 0);
+    (["admin"].includes(staff.role) && recordCount === 0);
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
@@ -299,9 +299,9 @@ export default async function PetDetailPage({
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Pemilik</CardTitle>
+            <CardTitle className="text-base">Klien</CardTitle>
             <CardDescription>
-              Semua riwayat medis menempel pada hewan, bukan pemilik.
+              Semua riwayat medis menempel pada hewan, bukan klien.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
@@ -323,8 +323,8 @@ export default async function PetDetailPage({
               </p>
             )}
             <Button variant="outline" size="sm" asChild>
-              <Link href={`/admin/pasien/pemilik/${owner.id}`}>
-                Buka detail pemilik
+              <Link href={`/admin/pasien/klien/${owner.id}`}>
+                Buka detail klien
                 <ArrowRight className="size-4" />
               </Link>
             </Button>

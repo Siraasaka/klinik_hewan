@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Check, Copy, HeartPulse, Pencil, ShieldCheck, Stethoscope, UserRound } from "lucide-react";
+import { useState, useTransition } from "react";
+import { HeartPulse, MailCheck, Pencil, ShieldCheck, Stethoscope, UserRound } from "lucide-react";
 import { FormSheet } from "@/components/form-sheet";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -11,10 +11,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import type { StaffRow } from "./dummy";
+import type { StaffRow } from "@/lib/db/staff";
+import {
+  inviteStaffAction,
+  resendInviteAction,
+  sendStaffPasswordResetAction,
+  setStaffActiveAction,
+  updateStaffAction,
+} from "./actions";
 
-// Owner dan admin digabung di UI (spec §4.6): keduanya tampil "Admin".
-type CreatableRole = Exclude<StaffRole, "owner">;
+type CreatableRole = StaffRole;
 
 const ROLES: Array<{ value: CreatableRole; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { value: "vet", label: "Dokter", icon: Stethoscope },
@@ -24,7 +30,6 @@ const ROLES: Array<{ value: CreatableRole; label: string; icon: React.ComponentT
 ];
 
 const ROLE_LABEL: Record<StaffRole, string> = {
-  owner: "Admin",
   admin: "Admin",
   vet: "Dokter",
   receptionist: "Resepsionis",
@@ -32,7 +37,6 @@ const ROLE_LABEL: Record<StaffRole, string> = {
 };
 
 const ROLE_TONE: Record<StaffRole, string> = {
-  owner: "bg-pastel-lilac text-[oklch(0.42_0.13_300)]",
   admin: "bg-pastel-lilac text-[oklch(0.42_0.13_300)]",
   vet: "bg-pastel-mint text-primary",
   receptionist: "bg-pastel-sky text-[oklch(0.42_0.12_240)]",
@@ -41,7 +45,9 @@ const ROLE_TONE: Record<StaffRole, string> = {
 
 const dateFormat = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-const displayName = (s: StaffRow) => (s.title ? `${s.title} ${s.full_name}` : s.full_name);
+// Sebagian data lama sudah menulis gelar di nama ("drh. Sari"); jangan dobel.
+const displayName = (s: StaffRow) =>
+  s.title && !s.full_name.toLowerCase().startsWith(s.title.toLowerCase()) ? `${s.title} ${s.full_name}` : s.full_name;
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -49,26 +55,24 @@ const initials = (name: string) =>
     .map((w) => w[0]?.toUpperCase())
     .join("");
 
-/** TODO(backend): password sementara dibuat di server (spec §4.3), bukan di browser. */
-function tempPassword(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (b) => chars[b % chars.length]).join("");
-}
+const first = (errors: Record<string, string[]> | undefined) =>
+  Object.fromEntries(Object.entries(errors ?? {}).map(([k, v]) => [k, v[0]]));
 
-export function PegawaiList({ initial, selfId }: { initial: StaffRow[]; selfId: string }) {
-  // TODO(backend): ganti state lokal dengan server action (createStaffAction, dll.).
-  const [rows, setRows] = useState(initial);
-  const update = (id: string, patch: Partial<StaffRow>) =>
-    setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+export function PegawaiList({
+  initial: rows,
+  pendingIds,
+  selfId,
+}: {
+  initial: StaffRow[];
+  pendingIds: string[];
+  selfId: string;
+}) {
+  const pending = new Set(pendingIds);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <PageHeader title="Pegawai">
-        <CreateStaffSheet
-          emails={rows.map((r) => r.email.toLowerCase())}
-          onCreate={(row) => setRows((rs) => [...rs, row])}
-        />
+        <InviteStaffSheet />
       </PageHeader>
 
       <Card>
@@ -99,7 +103,9 @@ export function PegawaiList({ initial, selfId }: { initial: StaffRow[]; selfId: 
                   {dateFormat.format(new Date(`${row.created_at}T00:00:00Z`))}
                 </span>
                 <span className="flex w-28 justify-start">
-                  {row.active ? (
+                  {pending.has(row.id) ? (
+                    <Badge variant="outline">Belum gabung</Badge>
+                  ) : row.active ? (
                     <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", ROLE_TONE[row.role])}>
                       {ROLE_LABEL[row.role]}
                     </span>
@@ -107,7 +113,7 @@ export function PegawaiList({ initial, selfId }: { initial: StaffRow[]; selfId: 
                     <Badge variant="outline">Nonaktif</Badge>
                   )}
                 </span>
-                <EditStaffSheet row={row} self={row.id === selfId} onSave={(patch) => update(row.id, patch)} />
+                <EditStaffSheet row={row} self={row.id === selfId} pending={pending.has(row.id)} />
               </li>
             ))}
           </ul>
@@ -168,36 +174,30 @@ function TextField({
   );
 }
 
-function CreateStaffSheet({ emails, onCreate }: { emails: string[]; onCreate: (row: StaffRow) => void }) {
+function Notice({ state }: { state: { ok: boolean; message: string } | null }) {
+  if (!state) return null;
+  return (
+    <p role="status" className={cn("text-sm", state.ok ? "text-success" : "text-destructive")}>
+      {state.message}
+    </p>
+  );
+}
+
+function InviteStaffSheet() {
   const [open, setOpen] = useState(false);
   const [role, setRole] = useState<CreatableRole>("vet");
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [created, setCreated] = useState<{ email: string; password: string } | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [pending, start] = useTransition();
 
   function submit(form: FormData) {
-    const full_name = String(form.get("full_name") ?? "").trim();
-    const email = String(form.get("email") ?? "").trim();
-    const phone = String(form.get("phone") ?? "").trim();
-    const title = String(form.get("title") ?? "").trim();
-    const next: Record<string, string> = {};
-    if (!full_name) next.full_name = "Wajib diisi.";
-    if (!/^\S+@\S+\.\S+$/.test(email)) next.email = "Email tidak valid.";
-    else if (emails.includes(email.toLowerCase())) next.email = "Email sudah dipakai.";
-    if (role === "vet" && !title) next.title = "Wajib untuk dokter.";
-    setErrors(next);
-    if (Object.keys(next).length > 0) return;
-
-    onCreate({
-      id: crypto.randomUUID(),
-      full_name,
-      email,
-      phone,
-      role,
-      title: role === "vet" ? title : null,
-      active: true,
-      created_at: new Date().toISOString().slice(0, 10),
+    start(async () => {
+      const res = await inviteStaffAction(form);
+      setErrors(first(res.errors));
+      setMessage(res.ok ? null : (res.message ?? null));
+      if (res.ok) setSentTo(String(form.get("email")));
     });
-    setCreated({ email, password: tempPassword() });
   }
 
   return (
@@ -206,95 +206,69 @@ function CreateStaffSheet({ emails, onCreate }: { emails: string[]; onCreate: (r
       onOpenChange={(v) => {
         setOpen(v);
         if (!v) {
-          setCreated(null);
+          setSentTo(null);
           setErrors({});
+          setMessage(null);
           setRole("vet");
         }
       }}
       label="Tambah pegawai"
-      title={created ? "Akun dibuat" : "Tambah pegawai"}
+      title={sentTo ? "Undangan terkirim" : "Tambah pegawai"}
     >
-      {created ? (
-        <PasswordCard email={created.email} password={created.password} onDone={() => setOpen(false)} />
+      {sentTo ? (
+        <div className="space-y-5">
+          <div className="bg-muted/60 flex items-start gap-3 rounded-xl p-4">
+            <MailCheck className="text-primary mt-0.5 size-5 shrink-0" />
+            <p className="text-sm">
+              Undangan dikirim ke <span className="font-medium break-all">{sentTo}</span>. Pegawai klik{" "}
+              <span className="font-medium">Gabung</span> di email lalu membuat sandi sendiri.
+            </p>
+          </div>
+          <Button type="button" onClick={() => setOpen(false)}>
+            Selesai
+          </Button>
+        </div>
       ) : (
         <form action={submit} className="space-y-4">
           <RolePicker value={role} onChange={setRole} />
           <TextField id="full_name" label="Nama lengkap" autoComplete="off" error={errors.full_name} />
-          {role === "vet" && <TextField id="title" label="Gelar" placeholder="drh." error={errors.title} />}
           <TextField id="email" label="Email" type="email" autoComplete="off" error={errors.email} />
-          <TextField id="phone" label="Telepon (opsional)" inputMode="tel" />
-          <Button type="submit">Buat akun</Button>
+          {message && (
+            <p role="alert" className="text-destructive text-sm">
+              {message}
+            </p>
+          )}
+          <Button type="submit" disabled={pending}>
+            {pending ? "Mengirim…" : "Kirim undangan"}
+          </Button>
         </form>
       )}
     </FormSheet>
   );
 }
 
-function PasswordCard({ email, password, onDone }: { email: string; password: string; onDone: () => void }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="space-y-5">
-      <div className="bg-muted/60 space-y-3 rounded-xl p-4">
-        <div>
-          <p className="text-muted-foreground text-xs">Email</p>
-          <p className="font-medium break-all">{email}</p>
-        </div>
-        <div>
-          <p className="text-muted-foreground text-xs">Password sementara</p>
-          <div className="mt-1 flex items-center gap-2">
-            <code className="bg-card flex-1 rounded-lg border px-3 py-2 font-mono text-base tracking-wide break-all">
-              {password}
-            </code>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={async () => {
-                await navigator.clipboard.writeText(`Email: ${email}\nPassword: ${password}`);
-                setCopied(true);
-              }}
-            >
-              {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
-              {copied ? "Tersalin" : "Salin"}
-            </Button>
-          </div>
-        </div>
-      </div>
-      <p className="text-warning text-sm font-medium">Password ini hanya tampil sekali.</p>
-      <Button type="button" onClick={onDone}>
-        Selesai
-      </Button>
-    </div>
-  );
-}
-
-function EditStaffSheet({
-  row,
-  self,
-  onSave,
-}: {
-  row: StaffRow;
-  self: boolean;
-  onSave: (patch: Partial<StaffRow>) => void;
-}) {
+function EditStaffSheet({ row, self, pending: invitePending }: { row: StaffRow; self: boolean; pending: boolean }) {
   const [open, setOpen] = useState(false);
-  const [role, setRole] = useState<CreatableRole>(row.role === "owner" ? "admin" : row.role);
+  const [role, setRole] = useState<CreatableRole>(row.role);
   const [error, setError] = useState<string | null>(null);
-  const [reset, setReset] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; message: string } | null>(null);
+  const [pending, start] = useTransition();
 
   function submit(form: FormData) {
-    const full_name = String(form.get("full_name") ?? "").trim();
-    const title = String(form.get("title") ?? "").trim();
-    if (!full_name) return setError("Nama wajib diisi.");
-    if (role === "vet" && !title) return setError("Gelar wajib untuk dokter.");
-    onSave({
-      full_name,
-      phone: String(form.get("phone") ?? "").trim(),
-      title: role === "vet" ? title : null,
-      // Pemilik (owner) tetap owner di DB; peran sendiri tidak bisa diubah.
-      role: self || row.role === "owner" ? row.role : role,
+    if (!form.get("role")) form.set("role", role);
+    start(async () => {
+      const res = await updateStaffAction(row.id, form);
+      const errs = first(res.errors);
+      setError(res.ok ? null : (Object.values(errs)[0] ?? res.message ?? "Gagal menyimpan."));
+      if (res.ok) setOpen(false);
     });
-    setOpen(false);
   }
+
+  const email = (action: (id: string) => Promise<{ ok: boolean; message?: string }>) =>
+    start(async () => {
+      const res = await action(row.id);
+      setNotice({ ok: res.ok, message: res.message ?? (res.ok ? "Terkirim." : "Gagal.") });
+    });
 
   return (
     <FormSheet
@@ -302,9 +276,9 @@ function EditStaffSheet({
       onOpenChange={(v) => {
         setOpen(v);
         if (v) {
-          setRole(row.role === "owner" ? "admin" : row.role);
+          setRole(row.role);
           setError(null);
-          setReset(null);
+          setNotice(null);
         }
       }}
       label="Ubah"
@@ -315,10 +289,10 @@ function EditStaffSheet({
     >
       <div className="space-y-8">
         <form action={submit} className="space-y-4">
-          {!self && row.role !== "owner" && <RolePicker value={role} onChange={setRole} />}
+          {!self && <RolePicker value={role} onChange={setRole} />}
           <TextField id="full_name" label="Nama lengkap" defaultValue={row.full_name} />
-          {role === "vet" && <TextField id="title" label="Gelar" defaultValue={row.title ?? ""} />}
-          <TextField id="phone" label="Telepon" inputMode="tel" defaultValue={row.phone} />
+          {role === "vet" && <TextField id="title" label="Gelar (opsional)" placeholder="drh." defaultValue={row.title ?? ""} />}
+          <TextField id="phone" label="Telepon (opsional)" inputMode="tel" defaultValue={row.phone} />
           <div className="space-y-1.5">
             <Label htmlFor={`email-${row.id}`}>Email</Label>
             <Input id={`email-${row.id}`} value={row.email} readOnly disabled />
@@ -328,26 +302,35 @@ function EditStaffSheet({
               {error}
             </p>
           )}
-          <Button type="submit">Simpan</Button>
+          <Button type="submit" disabled={pending}>
+            {pending ? "Menyimpan…" : "Simpan"}
+          </Button>
         </form>
 
-        <div className="space-y-4 border-t pt-6">
-          {reset ? (
-            <PasswordCard email={row.email} password={reset} onDone={() => setReset(null)} />
+        <div className="space-y-3 border-t pt-6">
+          {invitePending ? (
+            <Button type="button" variant="outline" disabled={pending} onClick={() => email(resendInviteAction)}>
+              Kirim ulang undangan
+            </Button>
           ) : (
-            <Button type="button" variant="outline" onClick={() => setReset(tempPassword())}>
-              Buat password sementara baru
+            <Button type="button" variant="outline" disabled={pending} onClick={() => email(sendStaffPasswordResetAction)}>
+              Kirim email ubah sandi
             </Button>
           )}
+          <Notice state={notice} />
           {!self && (
             <Button
               type="button"
               variant={row.active ? "destructive" : "outline"}
               className="block"
-              onClick={() => {
-                onSave({ active: !row.active });
-                setOpen(false);
-              }}
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  const res = await setStaffActiveAction(row.id, !row.active);
+                  if (res.ok) setOpen(false);
+                  else setError(res.message ?? "Gagal mengubah status.");
+                })
+              }
             >
               {row.active ? "Nonaktifkan akun" : "Aktifkan kembali"}
             </Button>

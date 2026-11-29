@@ -3,8 +3,8 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 export type VaccineProgram = { id: string; code: string; name: string; species: string | null; booster_interval_days: number | null };
 export type VaccineDue = { pet_id: string; program_id: string; program_name: string; administered_on: string; next_due_on: string; days_until_due: number };
 export type VaccinationRow = { id: string; pet_id: string; program_id: string; program_name: string; administered_on: string; next_due_on: string | null; certificate_number: string | null; notes: string | null; administered_by_name: string | null };
-export type PetOption = { id: string; name: string; species: string; owner_name: string };
-export type VaccinationCard = { pet: { id: string; name: string; species: string; owner_name: string }; vaccinations: VaccinationRow[] };
+export type PetOption = { id: string; name: string; species: string; client_name: string };
+export type VaccinationCard = { pet: { id: string; name: string; species: string; client_name: string }; vaccinations: VaccinationRow[] };
 
 export async function listVaccinePrograms() {
   const { data, error } = await (await getSupabaseServerClient()).from("vaccine_programs").select("id, code, name, species, booster_interval_days").eq("active", true).order("name");
@@ -21,9 +21,9 @@ export async function listVaccineDue() {
 
 export async function listPetsForVaccination() {
   const supabase = await getSupabaseServerClient();
-  const { data, error } = await supabase.from("v_patient_directory").select("pet_id, pet_name, species, owner_name").is("archived_at", null).order("pet_name").limit(200);
+  const { data, error } = await supabase.from("v_patient_directory").select("pet_id, pet_name, species, client_name").is("archived_at", null).order("pet_name").limit(200);
   if (error) throw new Error(`Gagal memuat hewan: ${error.message}`);
-  return (data ?? []).map((row) => ({ id: row.pet_id as string, name: row.pet_name as string, species: row.species as string, owner_name: row.owner_name as string }));
+  return (data ?? []).map((row) => ({ id: row.pet_id as string, name: row.pet_name as string, species: row.species as string, client_name: row.client_name as string }));
 }
 
 export async function listVaccinations(petId?: string) {
@@ -38,13 +38,13 @@ export async function listVaccinations(petId?: string) {
 export async function getVaccinationCard(petId: string): Promise<VaccinationCard | null> {
   const supabase = await getSupabaseServerClient();
   const [{ data: pet, error: petError }, vaccinations] = await Promise.all([
-    supabase.from("pets").select("id, name, species, owners(full_name)").eq("id", petId).maybeSingle(),
+    supabase.from("pets").select("id, name, species, clients(full_name)").eq("id", petId).maybeSingle(),
     listVaccinations(petId),
   ]);
   if (petError) throw new Error(`Gagal memuat hewan: ${petError.message}`);
   if (!pet) return null;
-  const owner = Array.isArray(pet.owners) ? pet.owners[0] : pet.owners;
-  return { pet: { id: pet.id as string, name: pet.name as string, species: pet.species as string, owner_name: owner?.full_name ?? "-" }, vaccinations };
+  const owner = Array.isArray(pet.clients) ? pet.clients[0] : pet.clients;
+  return { pet: { id: pet.id as string, name: pet.name as string, species: pet.species as string, client_name: owner?.full_name ?? "-" }, vaccinations };
 }
 
 export async function insertVaccination(input: Record<string, unknown>, administeredBy: string) {

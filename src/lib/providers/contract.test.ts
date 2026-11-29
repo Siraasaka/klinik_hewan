@@ -49,7 +49,7 @@ describe.each<[string, () => NotificationProvider]>([
   it("mengirim template dengan variabel", async () => {
     const provider = make();
     const result = await provider.sendTemplate("6281234567890", "booking_confirmed", {
-      owner_name: "Budi",
+      client_name: "Budi",
     });
 
     expect(result.providerMessageId).toBeTruthy();

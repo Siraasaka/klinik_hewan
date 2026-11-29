@@ -33,17 +33,17 @@ export function hasAuthCookie(cookies: Array<{ name: string }>): boolean {
   );
 }
 
-/** Gabungkan hasil user, staf, dan tautan pemilik menjadi satu sesi. */
+/** Gabungkan hasil user, staf, dan tautan klien menjadi satu sesi. */
 export function buildSession(
   user: { id: string; email?: string },
   staff: StaffProfile | null,
-  ownerLink: { owner_id: string } | null,
+  ownerLink: { client_id: string } | null,
 ): SessionContext {
   return {
     userId: user.id,
     email: user.email ?? null,
     staff: isActiveStaff(staff) ? staff : null,
-    ownerId: ownerLink?.owner_id ?? null,
+    ownerId: ownerLink?.client_id ?? null,
   };
 }
 
@@ -65,7 +65,7 @@ export const getSession = cache(async function getSession(): Promise<SessionCont
   const claims = data?.claims;
   if (!claims?.sub) return null;
 
-  // Satu batch paralel. staff dan owner_users tidak punya FK bersama (keduanya
+  // Satu batch paralel. staff dan client_users tidak punya FK bersama (keduanya
   // hanya menunjuk auth.users), jadi PostgREST tidak bisa menggabungkannya jadi
   // satu request tanpa view/RPC baru — itu bagian dari migrasi (butuh konfirmasi).
   const [{ data: staff }, { data: ownerUser }] = await Promise.all([
@@ -76,8 +76,8 @@ export const getSession = cache(async function getSession(): Promise<SessionCont
       .eq("active", true)
       .maybeSingle(),
     supabase
-      .from("owner_users")
-      .select("owner_id")
+      .from("client_users")
+      .select("client_id")
       .eq("user_id", claims.sub)
       .maybeSingle(),
   ]);
@@ -85,7 +85,7 @@ export const getSession = cache(async function getSession(): Promise<SessionCont
   return buildSession(
     { id: claims.sub, email: typeof claims.email === "string" ? claims.email : undefined },
     staff as StaffProfile | null,
-    ownerUser as { owner_id: string } | null,
+    ownerUser as { client_id: string } | null,
   );
 });
 
@@ -113,4 +113,15 @@ export function landingPath(
   const base = session.staff ? "/admin" : "/portal";
   if (next && (next === base || next.startsWith(`${base}/`))) return next;
   return base;
+}
+
+/** Halaman portal: wajib akun klien yang sudah tertaut ke data klien. */
+export async function requirePortalOwner(): Promise<SessionContext & { ownerId: string }> {
+  const session = await getSession();
+  if (!session) redirect("/masuk?next=/portal");
+  if (session.staff) redirect("/admin");
+  // Jangan kirim ke /masuk: /masuk mengembalikan user login ke /portal → loop
+  // (layar berkedip). Akun belum tertaut dapat halaman penjelasan sendiri.
+  if (!session.ownerId) redirect("/portal/belum-tertaut");
+  return { ...session, ownerId: session.ownerId };
 }

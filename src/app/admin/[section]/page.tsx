@@ -35,21 +35,11 @@ const SECTIONS: Record<string, SectionSpec> = {
   },
   "rawat-inap": {
     title: "Rawat inap & penitipan",
-    description: "Kandang, catatan harian, dan kabar untuk pemilik.",
+    description: "Kandang, catatan harian, dan kabar untuk klien.",
     items: [
       "Peta kandang dan status hunian",
       "Catatan makan, obat, dan tanda vital harian",
-      "Kirim kabar harian ke pemilik lewat outbox",
-    ],
-    milestone: "M2",
-  },
-  pengingat: {
-    title: "Pengingat",
-    description: "Antrean pesan WhatsApp dan template.",
-    items: [
-      "Outbox dengan retry dan dead-letter",
-      "Template pesan yang bisa diedit",
-      "Riwayat pengiriman dan status baca",
+      "Kirim kabar harian ke klien lewat outbox",
     ],
     milestone: "M2",
   },

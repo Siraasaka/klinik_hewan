@@ -120,7 +120,7 @@ export function WalkInForm({
   if (owners.length === 0) {
     return (
       <p className="text-muted-foreground text-sm">
-        Belum ada pemilik/hewan terdaftar. Tambahkan lewat menu Pasien lebih dulu.
+        Belum ada klien/hewan terdaftar. Tambahkan lewat menu Pasien lebih dulu.
       </p>
     );
   }
@@ -129,15 +129,15 @@ export function WalkInForm({
     <form action={action} className="grid gap-4 sm:grid-cols-2">
       <input type="hidden" name="mode" value="walk_in" />
       <FormAlert state={state} />
-      <Field label="Pemilik & hewan" htmlFor="walk-pet" className="sm:col-span-2">
+      <Field label="Klien & hewan" htmlFor="walk-pet" className="sm:col-span-2">
         <NativeSelect id="walk-pet" name="pair" required defaultValue="">
           <option value="" disabled>
             Pilih hewan…
           </option>
           {owners.map((row) => (
-            <option key={row.pet_id} value={`${row.owner_id}|${row.pet_id}`}>
+            <option key={row.pet_id} value={`${row.client_id}|${row.pet_id}`}>
               {row.pet_name} ({PET_SPECIES_LABEL[row.species as PetSpecies] ?? row.species}) ·{" "}
-              {row.owner_name}
+              {row.client_name}
             </option>
           ))}
         </NativeSelect>
@@ -182,7 +182,7 @@ export function BookingCheckInForm({ bookings }: { bookings: ConfirmedVisitRow[]
           </option>
           {bookings.map((row) => (
             <option key={row.id} value={row.id}>
-              {row.pet_name} · {row.owner_name}
+              {row.pet_name} · {row.client_name}
               {row.scheduled_at ? ` · ${row.scheduled_at.slice(11, 16)}` : ""}
             </option>
           ))}
@@ -275,7 +275,7 @@ export function TriageForm({
       </div>
       <div className="sm:col-span-3">
         <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Menyimpan…" : "Simpan triase"}
+          {pending ? "Menyimpan…" : "Simpan & panggil"}
         </Button>
       </div>
     </form>

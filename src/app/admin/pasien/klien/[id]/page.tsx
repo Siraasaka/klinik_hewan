@@ -41,7 +41,7 @@ import { AllergyForm, ConditionForm, LinkPortalForm, OwnerForm, PetForm } from "
 
 export const instant = false;
 
-const CLINICAL_ROLES = ["owner", "admin", "vet", "paramedic"];
+const CLINICAL_ROLES = ["admin", "vet", "paramedic"];
 
 function speciesLabel(value: string): string {
   return PET_SPECIES_LABEL[value as PetSpecies] ?? value;
@@ -240,8 +240,8 @@ export default async function PasienDetailPage({
 
   const { owner, pets } = data;
   const canManageClinical = CLINICAL_ROLES.includes(staff.role);
-  const canWriteOwner = ["owner", "admin", "receptionist"].includes(staff.role);
-  const canLinkPortal = ["owner", "admin"].includes(staff.role);
+  const canWriteOwner = ["admin", "receptionist"].includes(staff.role);
+  const canLinkPortal = ["admin"].includes(staff.role);
   const portalLinked = canLinkPortal
     ? (await getOwnerPortalUserId(owner.id)) !== null
     : false;
@@ -255,16 +255,16 @@ export default async function PasienDetailPage({
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <div>
         <Button variant="ghost" size="sm" className="-ml-2 mb-2" asChild>
-          <Link href="/admin/pasien/pemilik">
+          <Link href="/admin/pasien/klien">
             <ArrowLeft className="size-4" />
-            Daftar pemilik
+            Daftar klien
           </Link>
         </Button>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="font-heading text-2xl font-semibold">{owner.full_name}</h1>
             <p className="text-muted-foreground mt-1">
-              {pets.length} hewan terdaftar · pemilik sejak {dateLabel(owner.created_at.slice(0, 10))}
+              {pets.length} hewan terdaftar · klien sejak {dateLabel(owner.created_at.slice(0, 10))}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -277,7 +277,7 @@ export default async function PasienDetailPage({
             {canWriteOwner && (
               <>
                 <FormSheet
-                  label="Ubah pemilik"
+                  label="Ubah klien"
                   title={`Ubah ${owner.full_name}`}
                   variant="outline"
                   icon={<Pencil className="size-4" />}
@@ -316,7 +316,7 @@ export default async function PasienDetailPage({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Data pemilik</CardTitle>
+          <CardTitle className="text-base">Data klien</CardTitle>
         </CardHeader>
         <CardContent>
           <dl className="grid gap-4 text-sm sm:grid-cols-2">
@@ -360,7 +360,7 @@ export default async function PasienDetailPage({
             <CardTitle className="text-base">Akses portal klien</CardTitle>
             <CardDescription>
               {portalLinked
-                ? "Pemilik ini sudah tertaut ke akun portal."
+                ? "Klien ini sudah tertaut ke akun portal."
                 : "Tautkan akun yang sudah didaftarkan klien di halaman masuk. Verifikasi identitas sebelum menautkan."}
             </CardDescription>
           </CardHeader>
@@ -380,7 +380,7 @@ export default async function PasienDetailPage({
               <PawPrint className="text-muted-foreground mx-auto size-8" />
               <p className="mt-3 font-medium">Belum ada hewan</p>
               <p className="text-muted-foreground mt-1 text-sm">
-                Tambahkan hewan pertama untuk pemilik ini.
+                Tambahkan hewan pertama untuk klien ini.
               </p>
             </CardContent>
           </Card>

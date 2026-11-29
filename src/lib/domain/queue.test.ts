@@ -20,8 +20,8 @@ function row(over: Partial<Parameters<typeof sortQueue>[0][number]> = {}) {
     checked_in_at: null,
     pet_name: "Milo",
     species: "kucing",
-    owner_name: "Budi",
-    owner_phone: "6281234567890",
+    client_name: "Budi",
+    client_phone: "6281234567890",
     doctor_name: "drh. Sari",
     ...over,
   };
@@ -84,7 +84,7 @@ describe("available transitions per role", () => {
   });
 
   it("transisi ilegal tidak pernah ditawarkan", () => {
-    expect(availableTransitions("booked", "owner", false)).not.toContain("in_exam");
+    expect(availableTransitions("booked", "admin", false)).not.toContain("in_exam");
   });
 });
 

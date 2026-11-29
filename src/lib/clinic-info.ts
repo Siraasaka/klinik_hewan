@@ -7,6 +7,8 @@
  * Nilai `null` / daftar kosong = tampil sebagai "menyusul".
  */
 
+import type { ClinicProfile } from "@/lib/domain/clinic-profile";
+
 export type SocialPlatform = "instagram" | "tiktok" | "facebook" | "youtube" | "x";
 
 export type SocialLink = {
@@ -40,3 +42,21 @@ export const SOCIAL_LABEL: Record<SocialPlatform, string> = {
   youtube: "YouTube",
   x: "X",
 };
+
+const PLATFORMS = Object.keys(SOCIAL_LABEL) as SocialPlatform[];
+
+/** Profil dari Pengaturan → bentuk yang dibaca landing. Null = pakai bawaan. */
+export function clinicInfoFromProfile(profile: ClinicProfile | null): ClinicInfo {
+  if (!profile) return CLINIC_INFO;
+  return {
+    address: profile.address || null,
+    mapsUrl: profile.maps_url || null,
+    whatsapp: profile.whatsapp || null,
+    socials: profile.socials.flatMap(({ label, url }) => {
+      const platform = PLATFORMS.find((p) => p === label.trim().toLowerCase());
+      if (!platform || !url) return [];
+      const handle = url.replace(/\/+$/, "").split("/").at(-1)?.replace(/^@/, "") ?? "";
+      return [{ platform, handle, url }];
+    }),
+  };
+}

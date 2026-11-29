@@ -3,19 +3,17 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, CircleAlert, QrCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getSession } from "@/lib/auth/session";
+import { requirePortalOwner } from "@/lib/auth/session";
 import { getPortalInvoice, listPortalInvoiceItems } from "@/lib/db/portal";
 import { INVOICE_STATUS_LABEL, type InvoiceStatus, remainingAmount } from "@/lib/domain/billing";
 import { formatRupiah } from "@/lib/domain/money";
 import { getPaymentProvider } from "@/lib/providers/payment";
-import { redirect } from "next/navigation";
 
 
 export const instant = false;
 
 export default async function PortalInvoicePage({ params }: { params: Promise<{ invoiceId: string }> }) {
-  const session = await getSession();
-  if (!session?.ownerId) redirect("/masuk");
+  await requirePortalOwner();
   const { invoiceId } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(invoiceId)) notFound();
 

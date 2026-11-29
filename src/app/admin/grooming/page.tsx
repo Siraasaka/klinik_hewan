@@ -22,7 +22,7 @@ import { GroomingForm, GroomingStatusForm } from "./forms";
 
 export const instant = false;
 
-const writeRoles = ["owner", "admin", "receptionist", "paramedic"];
+const writeRoles = ["admin", "receptionist", "paramedic"];
 
 function formatDateTime(value: string) {
   return new Intl.DateTimeFormat("id-ID", {

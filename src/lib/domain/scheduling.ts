@@ -319,7 +319,7 @@ export const bookingRequestSchema = z.object({
     .min(2, "Nama hewan minimal 2 karakter")
     .max(80, "Nama hewan maksimal 80 karakter"),
   species: z.enum(PET_SPECIES, { message: "Spesies tidak valid" }),
-  owner_name: personName,
+  client_name: personName,
   phone: phoneSchema,
   complaint: optionalText(300),
 });

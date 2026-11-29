@@ -12,7 +12,7 @@ export type InvoiceSummaryRow = {
   number: string;
   status: string;
   visit_id: string | null;
-  owner_id: string;
+  client_id: string;
   pet_id: string | null;
   subtotal: number;
   discount: number;
@@ -22,8 +22,8 @@ export type InvoiceSummaryRow = {
   notes: string | null;
   issued_at: string | null;
   created_at: string;
-  owner_name: string;
-  owner_phone: string;
+  client_name: string;
+  client_phone: string;
   pet_name: string | null;
   species: string | null;
   queue_number: number | null;
@@ -101,8 +101,8 @@ export type RevenueReportOptions = {
 };
 
 const INVOICE_COLUMNS =
-  "id, number, status, visit_id, owner_id, pet_id, subtotal, discount, tax, total, " +
-  "paid_amount, notes, issued_at, created_at, owner_name, owner_phone, pet_name, " +
+  "id, number, status, visit_id, client_id, pet_id, subtotal, discount, tax, total, " +
+  "paid_amount, notes, issued_at, created_at, client_name, client_phone, pet_name, " +
   "species, queue_number, queue_date, visit_status";
 
 /** Daftar invoice, opsional dibatasi tanggal pembuatan (WIB). */

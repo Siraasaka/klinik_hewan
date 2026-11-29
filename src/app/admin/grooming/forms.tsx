@@ -61,7 +61,7 @@ export function GroomingForm({
             <option value="">Pilih hewan</option>
             {pets.map((pet) => (
               <option key={pet.pet_id} value={pet.pet_id}>
-                {pet.pet_name} · {pet.owner_name}
+                {pet.pet_name} · {pet.client_name}
               </option>
             ))}
           </select>

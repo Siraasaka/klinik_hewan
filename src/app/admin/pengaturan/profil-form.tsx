@@ -1,15 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { ImageUp, Link2, Plus, X } from "lucide-react";
 import { BrandIcon } from "@/components/brand-icon";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import type { ClinicProfile, OpeningHour, SocialRow } from "./dummy";
+import type { ClinicProfile, OpeningHour, SocialRow } from "@/lib/domain/clinic-profile";
+import { saveClinicProfileAction, uploadClinicImageAction } from "./actions";
 import { Card, CardContent } from "@/components/ui/card";
-import { Field, SaveButton, Toggle } from "./ui";
+import { Field, Toggle } from "./ui";
 
 // Urutan tampil Senin → Minggu (0 = Minggu, sesuai Date.getDay()).
 const DAYS: Array<{ day: number; label: string }> = [
@@ -42,8 +43,13 @@ export function ProfilForm({ initial }: { initial: ClinicProfile }) {
   const [profile, setProfile] = useState(initial);
   const set = <K extends keyof ClinicProfile>(key: K, value: ClinicProfile[K]) =>
     setProfile((p) => ({ ...p, [key]: value }));
-  // TODO(backend): kirim `profile` ke updateClinicProfile.
-  const save = () => {};
+  const [pending, start] = useTransition();
+  const [status, setStatus] = useState<{ ok: boolean; message: string } | null>(null);
+  const save = () =>
+    start(async () => {
+      const res = await saveClinicProfileAction(profile);
+      setStatus({ ok: res.ok, message: res.message ?? (res.ok ? "Tersimpan" : "Gagal menyimpan.") });
+    });
 
   return (
     <Card>
@@ -97,13 +103,14 @@ export function ProfilForm({ initial }: { initial: ClinicProfile }) {
           <div className="flex flex-wrap items-start gap-4">
             <ImageSlot
               label="Foto landing"
+              slot="landing"
               url={profile.landing_photo_url}
               onChange={(v) => set("landing_photo_url", v)}
               wide
             />
-            <ImageSlot label="Logo" url={profile.logo_url} onChange={(v) => set("logo_url", v)} />
-            <ImageSlot label="Favicon" url={profile.favicon_url} onChange={(v) => set("favicon_url", v)} />
-            <ImageSlot label="Icon aplikasi" url={profile.app_icon_url} onChange={(v) => set("app_icon_url", v)} />
+            <ImageSlot label="Logo" slot="logo" url={profile.logo_url} onChange={(v) => set("logo_url", v)} />
+            <ImageSlot label="Favicon" slot="favicon" url={profile.favicon_url} onChange={(v) => set("favicon_url", v)} />
+            <ImageSlot label="Icon aplikasi" slot="app-icon" url={profile.app_icon_url} onChange={(v) => set("app_icon_url", v)} />
           </div>
         </Row>
 
@@ -119,7 +126,16 @@ export function ProfilForm({ initial }: { initial: ClinicProfile }) {
         </Row>
 
         <div className="px-6 pt-5">
-          <SaveButton onSave={save} />
+          <div className="flex items-center gap-3 pt-1">
+            <Button type="button" onClick={save} disabled={pending}>
+              {pending ? "Menyimpan…" : "Simpan"}
+            </Button>
+            {status && (
+              <span role="status" className={cn("text-sm", status.ok ? "text-success" : "text-destructive")}>
+                {status.message}
+              </span>
+            )}
+          </div>
         </div>
       </CardContent>
     </Card>
@@ -257,16 +273,19 @@ function Socials({ value, onChange }: { value: SocialRow[]; onChange: (v: Social
 
 function ImageSlot({
   label,
+  slot,
   url,
   onChange,
   wide,
 }: {
   label: string;
+  slot: string;
   url: string | null;
   onChange: (url: string | null) => void;
   wide?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
+  const [uploading, start] = useTransition();
   return (
     <div className={cn("space-y-2", wide ? "w-44" : "w-28")}>
       <p className="text-sm font-medium">{label}</p>
@@ -277,13 +296,13 @@ function ImageSlot({
         )}
       >
         {url ? (
-          // eslint-disable-next-line @next/next/no-img-element -- pratinjau lokal (blob:) tidak bisa lewat next/image
+          // eslint-disable-next-line @next/next/no-img-element -- pratinjau kecil dari Storage, tidak perlu optimasi
           <img src={url} alt="" className={cn("size-full", wide ? "object-cover" : "object-contain p-4")} />
         ) : (
           <ImageUp className="text-muted-foreground size-6" />
         )}
         <span className="bg-card/90 group-hover:text-primary absolute right-2 bottom-2 rounded-md px-2 py-1 text-xs font-medium shadow-sm">
-          {url ? "Ganti" : "Unggah"}
+          {uploading ? "Mengunggah…" : url ? "Ganti" : "Unggah"}
         </span>
         <input
           type="file"
@@ -292,9 +311,7 @@ function ImageSlot({
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (!file) return;
-            // TODO(backend): saat endpoint unggah dibuat, server wajib memeriksa
-            // magic bytes (bukan hanya MIME klien) dan menyajikan berkas dengan
-            // Content-Type aman. SVG sengaja ditolak: bisa memuat script.
+            // Cek cepat di browser; server tetap memeriksa magic bytes. SVG ditolak.
             if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
               setError("Gunakan PNG, JPEG, atau WebP.");
               return;
@@ -304,7 +321,14 @@ function ImageSlot({
               return;
             }
             setError(null);
-            onChange(URL.createObjectURL(file));
+            const form = new FormData();
+            form.set("slot", slot);
+            form.set("file", file);
+            start(async () => {
+              const res = await uploadClinicImageAction(form);
+              if (res.ok && res.url) onChange(res.url);
+              else setError(res.message ?? "Gagal mengunggah.");
+            });
           }}
         />
       </label>

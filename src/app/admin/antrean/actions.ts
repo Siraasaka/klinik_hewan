@@ -33,8 +33,8 @@ import type { StaffRole } from "@/lib/nav";
 const PATH = "/admin/antrean";
 
 /** Resepsionis menerima & memanggil; dokter/paramedis menangani klinis. */
-const INTAKE_ROLES: StaffRole[] = ["owner", "admin", "receptionist"];
-const CLINICAL_ROLES: StaffRole[] = ["owner", "admin", "vet", "paramedic"];
+const INTAKE_ROLES: StaffRole[] = ["admin", "receptionist"];
+const CLINICAL_ROLES: StaffRole[] = ["admin", "vet", "paramedic"];
 
 function optionalUuid(value: string): string | null {
   return value && idSchema.safeParse(value).success ? value : null;
@@ -113,14 +113,14 @@ export async function checkInAction(
   const doctorId = optionalUuid(text(formData, "doctor_id"));
 
   if (!idSchema.safeParse(ownerId).success || !idSchema.safeParse(petId).success) {
-    return fail(PATH, { ok: false, message: "Pilih pemilik dan hewan lebih dulu." });
+    return fail(PATH, { ok: false, message: "Pilih klien dan hewan lebih dulu." });
   }
 
   let pet;
   try {
     pet = await getPetById(petId);
     if (!pet) return fail(PATH, { ok: false, message: "Hewan tidak ditemukan." });
-    assertPetBelongsToOwner(pet.owner_id, ownerId);
+    assertPetBelongsToOwner(pet.client_id, ownerId);
   } catch (error) {
     if (error instanceof PatientError) return fail(PATH, { ok: false, message: error.message });
     console.error("[visit.create] pet", error);
@@ -130,7 +130,7 @@ export async function checkInAction(
   try {
     const visitId = await createWalkInVisit({
       pet_id: petId,
-      owner_id: ownerId,
+      client_id: ownerId,
       doctor_id: doctorId,
       service_id: null,
       source: "walk_in",

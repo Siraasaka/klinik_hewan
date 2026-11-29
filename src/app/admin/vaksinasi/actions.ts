@@ -8,7 +8,7 @@ import { vaccinationSchema, vaccinationDate } from "@/lib/domain/vaccination";
 
 export async function createVaccinationAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const path = "/admin/vaksinasi";
-  const g = await guardStaff(["owner", "admin", "vet", "paramedic"], path);
+  const g = await guardStaff(["admin", "vet", "paramedic"], path);
   if ("error" in g) return g.error;
   const parsed = vaccinationSchema.safeParse({ pet_id: text(formData, "pet_id"), program_id: text(formData, "program_id"), administered_on: text(formData, "administered_on"), batch_id: text(formData, "batch_id"), certificate_number: text(formData, "certificate_number"), notes: text(formData, "notes") });
   if (!parsed.success) return fail(path, { ok: false, message: "Periksa kembali data vaksin.", errors: fieldErrors(parsed.error) });

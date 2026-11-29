@@ -40,6 +40,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Gambar profil klinik dari Supabase Storage (Pengaturan → Profil).
+  images: supabaseUrl
+    ? { remotePatterns: [new URL(`${supabaseUrl}/storage/v1/object/public/clinic-assets/**`)] }
+    : undefined,
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

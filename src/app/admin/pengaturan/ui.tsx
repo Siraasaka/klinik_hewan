@@ -1,38 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-
-export function SaveButton({ onSave, label = "Simpan" }: { onSave: () => void; label?: string }) {
-  const [saved, setSaved] = useState(false);
-  useEffect(() => {
-    if (!saved) return;
-    const t = setTimeout(() => setSaved(false), 2000);
-    return () => clearTimeout(t);
-  }, [saved]);
-  return (
-    <div className="flex items-center gap-3 pt-1">
-      <Button
-        type="button"
-        onClick={() => {
-          onSave();
-          setSaved(true);
-        }}
-      >
-        {label}
-      </Button>
-      {saved && (
-        <span role="status" className="text-success inline-flex items-center gap-1 text-sm">
-          <Check className="size-4" />
-          Tersimpan
-        </span>
-      )}
-    </div>
-  );
-}
 
 export function Field({
   label,

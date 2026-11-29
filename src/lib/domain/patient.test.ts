@@ -25,7 +25,7 @@ describe("nomor telepon", () => {
   });
 });
 
-describe("validasi pemilik", () => {
+describe("validasi klien", () => {
   it("menyimpan nomor dalam bentuk 62", () => {
     const parsed = ownerSchema.parse({
       full_name: "Budi Santoso",
@@ -105,7 +105,7 @@ describe("validasi hewan", () => {
     expect(result.success).toBe(false);
   });
 
-  it("menolak hewan milik pemilik lain", () => {
+  it("menolak hewan milik klien lain", () => {
     expect(() => assertPetBelongsToOwner("owner-a", "owner-a")).not.toThrow();
     expect(() => assertPetBelongsToOwner("owner-a", "owner-b")).toThrow(PatientError);
   });
