@@ -19,6 +19,7 @@ import {
   PET_SPECIES_LABEL,
   type PetSpecies,
 } from "@/lib/domain/patient";
+import { wibClock } from "@/lib/domain/scheduling";
 import type { VisitStatus } from "@/lib/domain/visit-status";
 import { TRANSITION_LABEL } from "@/lib/domain/queue";
 import { cn } from "@/lib/utils";
@@ -448,7 +449,7 @@ export function BookingCheckInForm({
           {bookings.map((row) => (
             <option key={row.id} value={row.id}>
               {row.pet_name} · {row.client_name}
-              {row.scheduled_at ? ` · ${row.scheduled_at.slice(11, 16)}` : ""}
+              {row.scheduled_at ? ` · ${wibClock(row.scheduled_at)}` : ""}
             </option>
           ))}
         </NativeSelect>
