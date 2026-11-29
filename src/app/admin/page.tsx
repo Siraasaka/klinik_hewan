@@ -285,7 +285,7 @@ export default async function AdminDashboardPage() {
                   <TableRow>
                     <TableHead className="w-12 pl-6">No</TableHead>
                     <TableHead>Pasien</TableHead>
-                    <TableHead className="hidden sm:table-cell">Pemilik</TableHead>
+                    <TableHead className="hidden sm:table-cell">Klien</TableHead>
                     <TableHead className="hidden md:table-cell">Dokter</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="pr-6 text-right">Check-in</TableHead>
@@ -308,7 +308,7 @@ export default async function AdminDashboardPage() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="hidden sm:table-cell">{row.owner_name}</TableCell>
+                      <TableCell className="hidden sm:table-cell">{row.client_name}</TableCell>
                       <TableCell className="text-muted-foreground hidden md:table-cell">
                         {row.doctor_name ?? "—"}
                       </TableCell>

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { FormState } from "@/lib/action";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { resolveLanding, signUpAction } from "./actions";
+import { requestPasswordReset, resolveLanding, signUpAction } from "./actions";
 
 const INITIAL: FormState = { ok: false };
 
@@ -18,7 +18,7 @@ function signInMessage(message: string): string {
   const raw = message.toLowerCase();
   if (raw.includes("invalid login credentials")) return "Email atau kata sandi salah.";
   if (raw.includes("email not confirmed")) {
-    return "Email belum dikonfirmasi. Cek kotak masuk Anda, lalu coba lagi.";
+    return "Email belum diverifikasi. Klik tautan verifikasi di email Anda dulu, lalu masuk.";
   }
   if (raw.includes("rate limit") || raw.includes("too many")) {
     return "Terlalu banyak percobaan. Coba lagi beberapa saat lagi.";
@@ -26,7 +26,16 @@ function signInMessage(message: string): string {
   return "Gagal masuk. Coba lagi atau hubungi admin.";
 }
 
-type Mode = "login" | "signup";
+type Mode = "login" | "signup" | "reset";
+
+/** Pesan dari /auth/callback dan halaman sandi baru (`/masuk?pesan=`). */
+const NOTICES: Record<string, FormState> = {
+  terverifikasi: { ok: true, message: "Email terverifikasi. Silakan masuk." },
+  "verifikasi-gagal": { ok: false, message: "Tautan verifikasi tidak valid atau kedaluwarsa. Daftar ulang atau hubungi klinik." },
+  "sandi-diubah": { ok: true, message: "Kata sandi diubah. Silakan masuk dengan sandi baru." },
+  "reset-gagal": { ok: false, message: "Tautan ubah sandi tidak valid atau kedaluwarsa. Minta tautan baru." },
+  "undangan-gagal": { ok: false, message: "Tautan undangan tidak valid atau kedaluwarsa. Minta admin mengirim ulang undangan." },
+};
 
 function FieldError({ error }: { error?: string[] }) {
   if (!error?.length) return null;
@@ -37,7 +46,7 @@ function FieldError({ error }: { error?: string[] }) {
   );
 }
 
-function FormAlert({ state }: { state: FormState }) {
+export function FormAlert({ state }: { state: FormState }) {
   if (!state.message) return null;
   return (
     <p
@@ -54,7 +63,7 @@ function FormAlert({ state }: { state: FormState }) {
 }
 
 /** Input kata sandi dengan tombol mata untuk menampilkan/menyembunyikan. */
-function PasswordInput({
+export function PasswordInput({
   id,
   name,
   autoComplete,
@@ -96,7 +105,7 @@ function PasswordInput({
   );
 }
 
-function Field({
+export function Field({
   label,
   htmlFor,
   error,
@@ -122,6 +131,7 @@ export function LoginForm({ configured }: { configured: boolean }) {
   const [mode, setMode] = useState<Mode>(
     searchParams.get("tab") === "daftar" ? "signup" : "login",
   );
+  const notice = NOTICES[searchParams.get("pesan") ?? ""];
 
   return (
     <div className="space-y-6">
@@ -133,17 +143,17 @@ export function LoginForm({ configured }: { configured: boolean }) {
         {(
           [
             { value: "login", label: "Masuk" },
-            { value: "signup", label: "Daftar pemilik hewan" },
+            { value: "signup", label: "Daftar klien" },
           ] as const
         ).map((tab) => (
           <button
             key={tab.value}
             role="tab"
             type="button"
-            aria-selected={mode === tab.value}
+            aria-selected={mode === tab.value || (mode === "reset" && tab.value === "login")}
             onClick={() => setMode(tab.value)}
             className={
-              mode === tab.value
+              mode === tab.value || (mode === "reset" && tab.value === "login")
                 ? "bg-background text-foreground h-10 rounded-md px-3 text-sm font-medium shadow-sm md:h-9"
                 : "text-muted-foreground hover:text-foreground h-10 rounded-md px-3 text-sm font-medium md:h-9"
             }
@@ -166,8 +176,12 @@ export function LoginForm({ configured }: { configured: boolean }) {
         </div>
       )}
 
+      {notice && mode === "login" && <FormAlert state={notice} />}
+
       {mode === "login" ? (
-        <LoginPanel configured={configured} next={next} />
+        <LoginPanel configured={configured} next={next} onForgot={() => setMode("reset")} />
+      ) : mode === "reset" ? (
+        <ResetPanel configured={configured} onBack={() => setMode("login")} />
       ) : (
         <SignUpPanel configured={configured} />
       )}
@@ -178,9 +192,11 @@ export function LoginForm({ configured }: { configured: boolean }) {
 function LoginPanel({
   configured,
   next,
+  onForgot,
 }: {
   configured: boolean;
   next: string | null;
+  onForgot: () => void;
 }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -240,14 +256,24 @@ function LoginPanel({
         />
       </Field>
 
-      <Field label="Kata sandi" htmlFor="password">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <Label htmlFor="password">Kata sandi</Label>
+          <button
+            type="button"
+            onClick={onForgot}
+            className="text-primary text-sm font-medium hover:underline"
+          >
+            Lupa sandi?
+          </button>
+        </div>
         <PasswordInput
           id="password"
           name="password"
           autoComplete="current-password"
           disabled={loading}
         />
-      </Field>
+      </div>
 
       {error && (
         <p role="alert" className="text-destructive flex items-start gap-2 text-sm">
@@ -319,13 +345,56 @@ function SignUpPanel({ configured }: { configured: boolean }) {
       </Field>
 
       <p className="text-muted-foreground text-xs">
-        Minimal 8 karakter. Nomor WhatsApp dipakai klinik untuk konfirmasi jadwal.
+        Minimal 8 karakter, ada huruf kecil, huruf besar, dan angka.
       </p>
 
       <Button type="submit" className="w-full" disabled={disabled}>
         {pending && <Loader2 className="size-4 animate-spin" />}
         {pending ? "Mendaftar…" : "Buat akun"}
       </Button>
+    </form>
+  );
+}
+
+function ResetPanel({ configured, onBack }: { configured: boolean; onBack: () => void }) {
+  const [state, action, pending] = useActionState(requestPasswordReset, INITIAL);
+  const disabled = pending || !configured;
+
+  return (
+    <form action={action} className="space-y-4">
+      <div>
+        <p className="font-semibold">Lupa kata sandi</p>
+        <p className="text-muted-foreground text-sm">
+          Masukkan email akun. Tautan ubah sandi dikirim ke email itu.
+        </p>
+      </div>
+
+      <FormAlert state={state} />
+
+      <Field label="Email" htmlFor="reset_email" error={state.errors?.email}>
+        <Input
+          id="reset_email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          placeholder="nama@email.com"
+          disabled={disabled}
+        />
+      </Field>
+
+      <Button type="submit" className="w-full" disabled={disabled}>
+        {pending && <Loader2 className="size-4 animate-spin" />}
+        {pending ? "Mengirim…" : "Kirim tautan"}
+      </Button>
+
+      <button
+        type="button"
+        onClick={onBack}
+        className="text-muted-foreground hover:text-foreground w-full text-center text-sm"
+      >
+        Kembali ke masuk
+      </button>
     </form>
   );
 }

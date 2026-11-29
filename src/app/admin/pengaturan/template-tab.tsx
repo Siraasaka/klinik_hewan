@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useTransition } from "react";
 import { MessageCircle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,12 +8,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import type { TemplateRow } from "./dummy";
-import { Field, SaveButton, Toggle } from "./ui";
+import type { TemplateRow } from "@/lib/db/services";
+import { TEMPLATE_SAMPLES, templateVariables } from "@/lib/domain/notification-template";
+import { saveTemplateAction } from "./actions";
+import { Field, Toggle } from "./ui";
 
 /** Nama yang dibaca admin untuk tiap variabel. Di database tetap {{key}}. */
 const VAR_LABEL: Record<string, string> = {
-  owner_name: "Nama pemilik",
+  client_name: "Nama klien",
   pet_name: "Nama hewan",
   date: "Tanggal",
   time: "Jam",
@@ -22,28 +24,27 @@ const VAR_LABEL: Record<string, string> = {
   invoice_number: "Nomor tagihan",
   amount: "Jumlah tagihan",
   days: "Jumlah hari",
+  note: "Catatan",
 };
 const label = (key: string) => VAR_LABEL[key] ?? key;
 
-/** {{owner_name}} → [Nama pemilik] untuk ditampilkan di editor. */
+/** {{client_name}} → [Nama klien] untuk ditampilkan di editor. */
 function toFriendly(body: string): string {
   return body.replace(/\{\{(\w+)\}\}/g, (_, key: string) => `[${label(key)}]`);
 }
 
-/** [Nama pemilik] → {{owner_name}} sebelum disimpan. */
+/** [Nama klien] → {{client_name}} sebelum disimpan. */
 function toStored(text: string, keys: string[]): string {
   return keys.reduce((acc, key) => acc.replaceAll(`[${label(key)}]`, `{{${key}}}`), text);
 }
 
-/** Isi [Nama pemilik] dengan contoh nilai untuk pratinjau. */
+/** Isi [Nama klien] dengan contoh nilai untuk pratinjau. */
 function preview(text: string, vars: Record<string, string>): string {
   return Object.entries(vars).reduce((acc, [key, value]) => acc.replaceAll(`[${label(key)}]`, value), text);
 }
 
-export function TemplateTab({ initial }: { initial: TemplateRow[] }) {
-  // TODO(backend): ganti state lokal dengan notification_templates + server action.
-  const [rows, setRows] = useState(initial);
-  const [selectedKey, setSelectedKey] = useState(initial[0]?.key);
+export function TemplateTab({ initial: rows }: { initial: TemplateRow[] }) {
+  const [selectedKey, setSelectedKey] = useState(rows[0]?.key);
   const selected = rows.find((r) => r.key === selectedKey);
 
   return (
@@ -72,18 +73,16 @@ export function TemplateTab({ initial }: { initial: TemplateRow[] }) {
       </Card>
 
       {selected && (
-        <TemplateEditor
-          key={selected.key}
-          row={selected}
-          onSave={(next) => setRows((rs) => rs.map((r) => (r.key === next.key ? next : r)))}
-        />
+        <TemplateEditor key={`${selected.key}:${selected.body}:${selected.active}`} row={selected} />
       )}
     </div>
   );
 }
 
-function TemplateEditor({ row, onSave }: { row: TemplateRow; onSave: (row: TemplateRow) => void }) {
-  const keys = Object.keys(row.variables);
+function TemplateEditor({ row }: { row: TemplateRow }) {
+  const keys = templateVariables(row.key, row.body);
+  const [pending, start] = useTransition();
+  const [status, setStatus] = useState<{ ok: boolean; message: string } | null>(null);
   const [title, setTitle] = useState(row.title);
   const [active, setActive] = useState(row.active);
   const [text, setText] = useState(() => toFriendly(row.body));
@@ -139,16 +138,32 @@ function TemplateEditor({ row, onSave }: { row: TemplateRow; onSave: (row: Templ
               </Button>
             ))}
           </div>
-          <SaveButton
-            onSave={() => onSave({ ...row, title, active, body: toStored(text, keys) })}
-          />
+          <div className="flex items-center gap-3 pt-1">
+            <Button
+              type="button"
+              disabled={pending || unknown.length > 0}
+              onClick={() =>
+                start(async () => {
+                  const res = await saveTemplateAction(row.key, { title, active, body: toStored(text, keys) });
+                  setStatus({ ok: res.ok, message: res.ok ? "Tersimpan" : (res.message ?? "Gagal menyimpan.") });
+                })
+              }
+            >
+              {pending ? "Menyimpan…" : "Simpan"}
+            </Button>
+            {status && (
+              <span role="status" className={cn("text-sm", status.ok ? "text-success" : "text-destructive")}>
+                {status.message}
+              </span>
+            )}
+          </div>
         </div>
 
         <div>
           <p className="text-muted-foreground mb-2 text-sm">Pratinjau</p>
           <div className="rounded-xl bg-[#efeae2] p-4 dark:bg-[#0b141a]">
             <div className="ml-auto max-w-[85%] rounded-lg rounded-tr-none bg-[#d9fdd3] px-3 py-2 text-sm whitespace-pre-wrap text-[#111b21] shadow-sm dark:bg-[#005c4b] dark:text-[#e9edef]">
-              {preview(text, row.variables) || (
+              {preview(text, TEMPLATE_SAMPLES) || (
                 <span className="text-[#667781]">
                   <MessageCircle className="inline size-4" />
                 </span>

@@ -60,7 +60,7 @@ $$;
 -- ── Staf ────────────────────────────────────────────────────────────────────
 
 insert into public.staff (id, full_name, role, title, phone) values
-  ('11111111-1111-4111-8111-111111111111', 'drh. Ayu Prameswari',  'owner',       'drh.', '6281200000001'),
+  ('11111111-1111-4111-8111-111111111111', 'drh. Ayu Prameswari',  'admin',       'drh.', '6281200000001'),
   ('22222222-2222-4222-8222-222222222222', 'Rina Kusuma',          'admin',       null,   '6281200000002'),
   ('33333333-3333-4333-8333-333333333333', 'drh. Sari Wulandari',  'vet',         'drh.', '6281200000003'),
   ('44444444-4444-4444-8444-444444444444', 'Dewi Lestari',         'receptionist',null,   '6281200000004'),
@@ -82,16 +82,16 @@ on conflict (id) do nothing;
 
 -- ── Pemilik & hewan ─────────────────────────────────────────────────────────
 
-insert into public.owners (id, full_name, phone, email, address) values
+insert into public.clients (id, full_name, phone, email, address) values
   ('aaaaaaaa-1111-4111-8111-111111111111', 'Budi Santoso', '6281234567890', 'klien@klinik.test', 'Jl. Melati No. 7, Jakarta'),
   ('aaaaaaaa-2222-4222-8222-222222222222', 'Siti Rahmawati', '6281298765432', null, 'Jl. Kenanga No. 12, Jakarta')
 on conflict (id) do nothing;
 
-insert into public.owner_users (user_id, owner_id) values
+insert into public.client_users (user_id, client_id) values
   ('66666666-6666-4666-8666-666666666666', 'aaaaaaaa-1111-4111-8111-111111111111')
 on conflict (user_id) do nothing;
 
-insert into public.pets (id, owner_id, name, species, breed, sex, birth_date, weight_kg, color) values
+insert into public.pets (id, client_id, name, species, breed, sex, birth_date, weight_kg, color) values
   ('bbbbbbbb-1111-4111-8111-111111111111', 'aaaaaaaa-1111-4111-8111-111111111111', 'Milo',  'kucing', 'Domestic Shorthair', 'jantan', '2022-03-15', 4.2, 'Oren'),
   ('bbbbbbbb-2222-4222-8222-222222222222', 'aaaaaaaa-1111-4111-8111-111111111111', 'Luna',  'kucing', 'Persian',            'betina', '2021-08-01', 3.6, 'Putih'),
   ('bbbbbbbb-3333-4333-8333-333333333333', 'aaaaaaaa-2222-4222-8222-222222222222', 'Rocky', 'anjing', 'Golden Retriever',   'jantan', '2020-01-20', 28.5, 'Emas')
@@ -185,18 +185,18 @@ on conflict (code) do nothing;
 
 insert into public.notification_templates (key, title, body, description) values
   ('booking_confirmed', 'Booking dikonfirmasi',
-   'Halo {{owner_name}}, booking {{pet_name}} pada {{date}} pukul {{time}} sudah kami terima. Sampai jumpa di klinik.',
+   'Halo {{client_name}}, booking {{pet_name}} pada {{date}} pukul {{time}} sudah kami terima. Sampai jumpa di klinik.',
    'Dikirim saat booking dikonfirmasi'),
   ('visit_reminder_h1', 'Pengingat H-1',
-   'Halo {{owner_name}}, jadwal {{pet_name}} besok pukul {{time}}. Balas pesan ini bila perlu menjadwalkan ulang.',
+   'Halo {{client_name}}, jadwal {{pet_name}} besok pukul {{time}}. Balas pesan ini bila perlu menjadwalkan ulang.',
    'Dikirim sehari sebelum kunjungan'),
   ('vaccine_due', 'Pengingat vaksin',
-   'Halo {{owner_name}}, vaksin {{vaccine_name}} untuk {{pet_name}} jatuh tempo pada {{due_date}}.',
+   'Halo {{client_name}}, vaksin {{vaccine_name}} untuk {{pet_name}} jatuh tempo pada {{due_date}}.',
    'Dikirim dari jadwal booster'),
   ('boarding_update', 'Kabar rawat inap',
-   'Halo {{owner_name}}, kabar hari ini untuk {{pet_name}}: {{note}}',
+   'Halo {{client_name}}, kabar hari ini untuk {{pet_name}}: {{note}}',
    'Dikirim dari catatan harian'),
   ('invoice_due', 'Pengingat tagihan',
-   'Halo {{owner_name}}, tagihan {{invoice_number}} sebesar {{amount}} masih terbuka. Terima kasih.',
+   'Halo {{client_name}}, tagihan {{invoice_number}} sebesar {{amount}} masih terbuka. Terima kasih.',
    'Dikirim untuk invoice yang belum lunas')
 on conflict (key) do nothing;

@@ -42,7 +42,6 @@ import { AdjustStockForm, MinStockForm, ReceiveStockForm } from "./forms";
 export const instant = false;
 
 const PHARMACY_ROLES: readonly StaffRole[] = [
-  "owner",
   "admin",
   "vet",
   "paramedic",

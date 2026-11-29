@@ -171,16 +171,16 @@ export function BookingForm({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="booking-owner">Nama pemilik</Label>
+        <Label htmlFor="booking-owner">Nama klien</Label>
         <Input
           id="booking-owner"
-          name="owner_name"
+          name="client_name"
           required
           defaultValue={prefill?.ownerName}
           autoComplete="name"
-          aria-invalid={Boolean(state.errors?.owner_name?.length)}
+          aria-invalid={Boolean(state.errors?.client_name?.length)}
         />
-        <FieldError error={state.errors?.owner_name} />
+        <FieldError error={state.errors?.client_name} />
       </div>
 
       <div className="space-y-1.5">

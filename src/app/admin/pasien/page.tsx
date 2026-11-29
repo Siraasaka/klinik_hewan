@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-/** Pasien bukan halaman; menu ini hanya toggle Pemilik/Hewan. */
+/** Pasien bukan halaman; menu ini hanya toggle Klien/Hewan. */
 export default function PasienPage() {
-  redirect("/admin/pasien/pemilik");
+  redirect("/admin/pasien/klien");
 }

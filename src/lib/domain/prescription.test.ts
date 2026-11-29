@@ -195,7 +195,7 @@ describe("prescription domain", () => {
       expect(() => assertCanDispense("paramedic")).not.toThrow();
     });
 
-    it.each(["receptionist", "owner", "admin", "client"])("rejects %s", (role) => {
+    it.each(["receptionist", "admin", "client"])("rejects %s", (role) => {
       expect(() => assertCanDispense(role)).toThrow(PrescriptionError);
     });
   });

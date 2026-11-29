@@ -270,7 +270,7 @@ describe("validasi form booking publik", () => {
     time: "10:30",
     pet_name: "Milo",
     species: "kucing",
-    owner_name: "Budi Santoso",
+    client_name: "Budi Santoso",
     phone: "0812 3456 7890",
     complaint: "Muntah sejak semalam",
   };

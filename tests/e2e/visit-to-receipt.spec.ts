@@ -178,7 +178,7 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await vetRow.getByLabel(/BCS/).fill("5");
   await vetRow.getByLabel(/CRT/).fill("1.5");
   await vetRow.getByLabel(/Membran mukosa/).fill("pink");
-  await vetRow.getByRole("button", { name: "Simpan triase" }).click();
+  await vetRow.getByRole("button", { name: "Simpan & panggil" }).click();
   await expect(vet.getByText("Triase disimpan. Pasien siap diperiksa.")).toBeVisible({
     timeout: 30_000,
   });

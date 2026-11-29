@@ -71,7 +71,7 @@ docs/SPEC/           spesifikasi per fitur
   dianggap belum selesai.
 - **Setiap aksi sensitif** (status kunjungan, rekam medis, resep, stok, pembayaran,
   harga, hak akses) menulis `audit_logs`.
-- **Peran:** klien (portal) · resepsionis · dokter · paramedis · owner/admin.
+- **Peran:** klien (portal, tabel `clients`) · resepsionis · dokter · paramedis · admin (peran `owner` dihapus di 0054).
   Hanya dokter yang boleh menulis rekam medis dan menyetujui dosis.
 - **Nomor WA khusus.** open-wa bukan API resmi; jangan broadcast massal.
 

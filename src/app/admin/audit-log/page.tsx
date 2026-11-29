@@ -47,7 +47,7 @@ export default async function AuditLogPage({
   await connection();
   const staff = await requireStaff();
 
-  if (staff.role !== "owner" && staff.role !== "admin") {
+  if (staff.role !== "admin") {
     return (
       <Card className="border-warning/40 bg-warning/5">
         <CardContent className="space-y-2 py-10 text-center">

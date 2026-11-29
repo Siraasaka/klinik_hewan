@@ -1,9 +1,9 @@
 import { z } from "zod";
 
 /**
- * Domain pemilik & hewan. Tanpa I/O.
+ * Domain klien & hewan. Tanpa I/O.
  *
- * Pasien adalah hewan; satu pemilik bisa punya banyak hewan.
+ * Pasien adalah hewan; satu klien bisa punya banyak hewan.
  * Semua validasi di sini dipakai server action, bukan hanya UI.
  */
 
@@ -162,12 +162,12 @@ export type ConditionInput = z.output<typeof conditionSchema>;
 export const idSchema = z.uuid("ID tidak valid");
 
 /**
- * Pertahanan lapis kedua: hewan harus benar-benar milik pemilik pada URL.
- * RLS tidak bisa memeriksa pasangan (pet_id, owner_id) dari form.
+ * Pertahanan lapis kedua: hewan harus benar-benar milik klien pada URL.
+ * RLS tidak bisa memeriksa pasangan (pet_id, client_id) dari form.
  */
 export function assertPetBelongsToOwner(petOwnerId: string, ownerId: string): void {
   if (petOwnerId !== ownerId) {
-    throw new PatientError("Hewan ini bukan milik pemilik yang dituju.");
+    throw new PatientError("Hewan ini bukan milik klien yang dituju.");
   }
 }
 

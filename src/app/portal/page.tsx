@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getSession } from "@/lib/auth/session";
+import { requirePortalOwner } from "@/lib/auth/session";
 import { getOwnerWithPets } from "@/lib/db/patients";
 import { listPortalInvoices, listPortalVisits } from "@/lib/db/portal";
 import { listVaccinations } from "@/lib/db/vaccinations";
@@ -29,14 +29,13 @@ const dateTimeFormat = new Intl.DateTimeFormat("id-ID", {
 });
 
 export default async function PortalHomePage() {
-  const session = await getSession();
-  if (!session?.ownerId) redirect("/masuk");
+  const session = await requirePortalOwner();
   const [owner, visits, invoices] = await Promise.all([
     getOwnerWithPets(session.ownerId),
     listPortalVisits(),
     listPortalInvoices(),
   ]);
-  if (!owner) redirect("/masuk");
+  if (!owner) redirect("/portal/belum-tertaut");
   const nextVisit = visits
     .filter(
       (visit) =>

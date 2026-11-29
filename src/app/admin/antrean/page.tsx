@@ -43,7 +43,7 @@ import { BookingCheckInForm, QuickCheckIn, TriageForm, TransitionForm, WalkInFor
 
 export const instant = false;
 
-const CLINICAL_ROLES: readonly StaffRole[] = ["owner", "admin", "vet", "paramedic"];
+const CLINICAL_ROLES: readonly StaffRole[] = ["admin", "vet", "paramedic"];
 
 /** Urutan prioritas tombol di panel pasien aktif: selesai periksa dulu. */
 const PANEL_ORDER: Partial<Record<VisitStatus, number>> = {
@@ -163,7 +163,7 @@ function ActivePanel({
       >
         <p className="font-heading text-muted-foreground text-5xl font-bold tracking-tighter">--</p>
         <p className="text-muted-foreground mt-2 max-w-xs text-sm">
-          Belum ada pasien di ruang periksa. Panggil pasien dari daftar berikutnya.
+          Belum ada pasien di ruang periksa. Isi tanda vital pasien di daftar berikutnya untuk memanggilnya.
         </p>
       </Card>
     );
@@ -229,7 +229,7 @@ function ActivePanel({
           <p className="font-heading text-2xl font-semibold">{row.pet_name}</p>
           <p className="text-muted-foreground text-sm">{speciesLabel(row.species)}</p>
           <p className="text-muted-foreground mt-1 text-sm">
-            {row.owner_name} · <span className="tabular">{row.owner_phone}</span>
+            {row.client_name} · <span className="tabular">{row.client_phone}</span>
           </p>
           {row.chief_complaint && (
             <p className="mt-2 text-[15px] font-medium">“{row.chief_complaint}”</p>
@@ -308,14 +308,14 @@ function QueueRowItem({
             </span>
           </div>
           <p className="text-muted-foreground truncate text-xs">
-            {row.owner_name} · {row.doctor_name ?? "Dokter belum ditentukan"}
+            {row.client_name} · {row.doctor_name ?? "Dokter belum ditentukan"}
           </p>
           <div className="mt-2 space-y-2">
             {showTriage && (
               <details className="bg-muted/40 rounded-lg border">
                 <summary className="text-muted-foreground flex h-8 cursor-pointer list-none items-center gap-1.5 px-2.5 text-xs font-medium">
                   <HeartPulse className="size-3.5" />
-                  Tanda vital
+                  Isi tanda vital &amp; panggil
                 </summary>
                 <div className="border-t">
                   <TriageForm
@@ -349,7 +349,7 @@ function HistoryTable({ rows }: { rows: QueueHistoryRow[] }) {
           <tr className="text-muted-foreground border-b text-left text-[11px] tracking-wide uppercase">
             <th className="px-4 py-2.5 font-medium">No</th>
             <th className="px-4 py-2.5 font-medium">Pasien</th>
-            <th className="hidden px-4 py-2.5 font-medium md:table-cell">Pemilik</th>
+            <th className="hidden px-4 py-2.5 font-medium md:table-cell">Klien</th>
             <th className="hidden px-4 py-2.5 font-medium lg:table-cell">Dokter</th>
             <th className="px-4 py-2.5 font-medium">Status</th>
             <th className="px-4 py-2.5 font-medium">Selesai</th>
@@ -366,7 +366,7 @@ function HistoryTable({ rows }: { rows: QueueHistoryRow[] }) {
                 <p className="font-medium">{row.pet_name}</p>
                 <p className="text-muted-foreground text-xs">{speciesLabel(row.species)}</p>
               </td>
-              <td className="hidden px-4 py-2.5 md:table-cell">{row.owner_name}</td>
+              <td className="hidden px-4 py-2.5 md:table-cell">{row.client_name}</td>
               <td className="text-muted-foreground hidden px-4 py-2.5 lg:table-cell">
                 {row.doctor_name ?? "—"}
               </td>
@@ -418,7 +418,7 @@ export default async function AntreanPage({
   const query = q.trim().toLowerCase();
   const visibleWaiting = waiting.filter((row) => {
     const matchStatus = status === "all" || row.status === status;
-    const haystack = `${row.pet_name} ${row.owner_name} ${row.doctor_name ?? ""} ${row.species}`
+    const haystack = `${row.pet_name} ${row.client_name} ${row.doctor_name ?? ""} ${row.species}`
       .toLowerCase();
     return matchStatus && (!query || haystack.includes(query));
   });
@@ -514,7 +514,7 @@ export default async function AntreanPage({
                     </span>
                   </p>
                   <p className="text-muted-foreground truncate text-[11px]">
-                    {visit.owner_name} · {visit.doctor_name ?? "Dokter belum ditentukan"}
+                    {visit.client_name} · {visit.doctor_name ?? "Dokter belum ditentukan"}
                   </p>
                 </div>
                 <QuickCheckIn visitId={visit.id} petName={visit.pet_name} />
@@ -544,7 +544,7 @@ export default async function AntreanPage({
               <Input
                 name="q"
                 defaultValue={q}
-                placeholder="Cari hewan, pemilik, dokter…"
+                placeholder="Cari hewan, klien, dokter…"
                 aria-label="Cari antrean berikutnya"
                 className="h-9 pl-8 text-sm"
               />

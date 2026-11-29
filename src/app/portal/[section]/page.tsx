@@ -7,13 +7,13 @@ import type { VisitStatus } from "@/lib/domain/visit-status";
 import { signOut } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getSession } from "@/lib/auth/session";
+import { requirePortalOwner } from "@/lib/auth/session";
 import { getOwnerWithPets } from "@/lib/db/patients";
 import { listPortalInvoices, listPortalVisits } from "@/lib/db/portal";
 import { listVaccinations } from "@/lib/db/vaccinations";
 import { INVOICE_STATUS_LABEL, type InvoiceStatus } from "@/lib/domain/billing";
 import { formatRupiah } from "@/lib/domain/money";
-import { redirect } from "next/navigation";
+import { AddPetSheet, EditProfileSheet } from "../akun-forms";
 
 const SECTIONS: Record<string, { title: string; description: string; items: string[] }> = {
   booking: {
@@ -64,8 +64,7 @@ export default async function PortalSectionPage({
   const { section } = await params;
   const spec = SECTIONS[section];
   if (!spec) notFound();
-  const session = await getSession();
-  if (!session?.ownerId) redirect("/masuk");
+  const session = await requirePortalOwner();
   const dateTimeFormat = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
 
   return (
@@ -237,8 +236,9 @@ async function AccountContent({ ownerId }: { ownerId: string }) {
   return (
     <div className="space-y-5">
       <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Data pemilik</CardTitle>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle className="text-base">Data klien</CardTitle>
+          <EditProfileSheet owner={data.owner} />
         </CardHeader>
         <CardContent>
           <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -252,13 +252,20 @@ async function AccountContent({ ownerId }: { ownerId: string }) {
                 <dd className="tabular font-medium">{data.owner.phone}</dd>
               </div>
             )}
+            {data.owner.address && (
+              <div className="sm:col-span-2">
+                <dt className="text-muted-foreground">Alamat</dt>
+                <dd className="font-medium">{data.owner.address}</dd>
+              </div>
+            )}
           </dl>
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle className="text-base">Hewan saya</CardTitle>
+          <AddPetSheet />
         </CardHeader>
         <CardContent className="grid gap-2 sm:grid-cols-2">
           {data.pets.map((pet) => (

@@ -1,9 +1,8 @@
 import type { LucideIcon } from "lucide-react";
 
-export type StaffRole = "owner" | "admin" | "receptionist" | "vet" | "paramedic";
+export type StaffRole = "admin" | "receptionist" | "vet" | "paramedic";
 
 export const STAFF_ROLE_LABEL: Record<StaffRole, string> = {
-  owner: "Owner",
   admin: "Admin",
   receptionist: "Resepsionis",
   vet: "Dokter hewan",
@@ -52,14 +51,13 @@ export type NavGroup = {
 };
 
 const ALL_STAFF: readonly StaffRole[] = [
-  "owner",
   "admin",
   "receptionist",
   "vet",
   "paramedic",
 ];
 
-const MANAGEMENT: readonly StaffRole[] = ["owner", "admin"];
+const MANAGEMENT: readonly StaffRole[] = ["admin"];
 
 export const ADMIN_NAV: readonly NavGroup[] = [
   {
@@ -73,7 +71,7 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         icon: "patients",
         roles: ALL_STAFF,
         children: [
-          { href: "/admin/pasien/pemilik", label: "Pemilik" },
+          { href: "/admin/pasien/klien", label: "Klien" },
           { href: "/admin/pasien/hewan", label: "Hewan" },
         ],
       },
@@ -86,26 +84,26 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         href: "/admin/medis",
         label: "Rekam medis",
         icon: "medical",
-        roles: ["owner", "admin", "vet", "paramedic"],
+        roles: ["admin", "vet", "paramedic"],
       },
       {
         href: "/admin/farmasi",
         label: "Farmasi",
         icon: "pharmacy",
-        roles: ["vet", "paramedic", "owner", "admin"],
+        roles: ["vet", "paramedic", "admin"],
       },
       {
         href: "/admin/vaksinasi",
         label: "Vaksinasi",
         icon: "vaccine",
-        roles: ["vet", "paramedic", "receptionist", "owner", "admin"],
+        roles: ["vet", "paramedic", "receptionist", "admin"],
       },
       { href: "/admin/rawat-inap", label: "Rawat inap", icon: "boarding", roles: ALL_STAFF },
       {
         href: "/admin/grooming",
         label: "Grooming",
         icon: "grooming",
-        roles: ["receptionist", "paramedic", "owner", "admin"],
+        roles: ["receptionist", "paramedic", "admin"],
       },
     ],
   },
@@ -116,7 +114,7 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         href: "/admin/kasir",
         label: "Kasir",
         icon: "cashier",
-        roles: ["receptionist", "owner", "admin"],
+        roles: ["receptionist", "admin"],
       },
       {
         href: "/admin/laporan",
@@ -133,8 +131,7 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         href: "/admin/pengingat",
         label: "Pengingat",
         icon: "reminder",
-        roles: ["receptionist", "owner", "admin"],
-        soon: true,
+        roles: ["receptionist", "admin"],
       },
       {
         href: "/admin/pegawai",

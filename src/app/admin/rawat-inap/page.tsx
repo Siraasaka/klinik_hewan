@@ -70,8 +70,8 @@ export default async function BoardingPage() {
   const occupiedKennels = activeKennels.filter((kennel) => occupiedIds.has(kennel.id));
   const isolationKennels = activeKennels.filter((kennel) => kennel.kind === "isolasi");
   const brokenKennels = kennels.filter((kennel) => !kennel.active);
-  const canManageKennels = staff.role === "owner" || staff.role === "admin";
-  const canNote = ["owner", "admin", "vet", "paramedic"].includes(staff.role);
+  const canManageKennels = staff.role === "admin";
+  const canNote = ["admin", "vet", "paramedic"].includes(staff.role);
 
   const stats = [
     {

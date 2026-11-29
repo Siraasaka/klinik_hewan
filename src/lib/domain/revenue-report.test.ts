@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import { addOneMonth, assertRevenueAmount, assertRevenueReportDate, assertRevenueReportMonth, canViewRevenueReport, sumRevenue } from "./revenue-report";
 
 describe("laporan pendapatan", () => {
-  it("hanya owner/admin yang boleh melihat laporan", () => {
-    expect(canViewRevenueReport("owner")).toBe(true);
+  it("hanya admin yang boleh melihat laporan", () => {
     expect(canViewRevenueReport("admin")).toBe(true);
     expect(canViewRevenueReport("receptionist")).toBe(false);
     expect(canViewRevenueReport("vet")).toBe(false);

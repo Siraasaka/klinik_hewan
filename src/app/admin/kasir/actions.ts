@@ -29,7 +29,7 @@ import {
 const PATH = "/admin/kasir";
 
 /** Peran kasir — sejalan dengan policy RLS invoices/payments. */
-const CASHIER_ROLES = ["owner", "admin", "receptionist"] as const;
+const CASHIER_ROLES = ["admin", "receptionist"] as const;
 
 function revalidateInvoice(invoiceId: string): void {
   revalidatePath(PATH);
@@ -381,7 +381,7 @@ export async function voidInvoiceAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const g = await guardStaff(["owner", "admin"], PATH);
+  const g = await guardStaff(["admin"], PATH);
   if ("error" in g) return g.error;
 
   const invoiceId = text(formData, "invoice_id");

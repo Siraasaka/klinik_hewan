@@ -31,8 +31,8 @@ export type QueueRow = {
   checked_in_at: string | null;
   pet_name: string;
   species: string;
-  owner_name: string;
-  owner_phone: string;
+  client_name: string;
+  client_phone: string;
   doctor_name: string | null;
 };
 
@@ -135,9 +135,9 @@ export function assertPriorityRequired(complaint: string | null, priority: boole
   }
 }
 
-const INTAKE_ROLES: readonly StaffRole[] = ["owner", "admin", "receptionist"];
-const CLINICAL_ROLES: readonly StaffRole[] = ["owner", "admin", "vet", "paramedic"];
-const ALL_STAFF: readonly StaffRole[] = ["owner", "admin", "receptionist", "vet", "paramedic"];
+const INTAKE_ROLES: readonly StaffRole[] = ["admin", "receptionist"];
+const CLINICAL_ROLES: readonly StaffRole[] = ["admin", "vet", "paramedic"];
+const ALL_STAFF: readonly StaffRole[] = ["admin", "receptionist", "vet", "paramedic"];
 
 /**
  * Peran minimum per transisi. "Panggil" (checked_in → triaged) boleh

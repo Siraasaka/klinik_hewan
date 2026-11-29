@@ -4,7 +4,8 @@ import { connection } from "next/server";
 import { PageHeader } from "@/components/page-header";
 import { requireStaff } from "@/lib/auth/session";
 import { cn } from "@/lib/utils";
-import { DUMMY_PROFILE, DUMMY_SERVICES, DUMMY_TEMPLATES } from "./dummy";
+import { listNotificationTemplates, listServicesWithPrices } from "@/lib/db/services";
+import { getClinicProfile } from "@/lib/db/clinic";
 import { LayananTab } from "./layanan-tab";
 import { ProfilForm } from "./profil-form";
 import { TemplateTab } from "./template-tab";
@@ -26,7 +27,7 @@ export default async function PengaturanPage({
 }) {
   await connection();
   const staff = await requireStaff();
-  if (!["owner", "admin"].includes(staff.role)) redirect("/admin");
+  if (!["admin"].includes(staff.role)) redirect("/admin");
 
   const { tab: rawTab } = await searchParams;
   const tab: TabKey = TABS.some((t) => t.key === rawTab) ? (rawTab as TabKey) : "profil";
@@ -55,9 +56,9 @@ export default async function PengaturanPage({
         </div>
       </nav>
 
-      {tab === "profil" && <ProfilForm initial={DUMMY_PROFILE} />}
-      {tab === "layanan" && <LayananTab initial={DUMMY_SERVICES} />}
-      {tab === "template" && <TemplateTab initial={DUMMY_TEMPLATES} />}
+      {tab === "profil" && <ProfilForm initial={await getClinicProfile()} />}
+      {tab === "layanan" && <LayananTab initial={await listServicesWithPrices()} />}
+      {tab === "template" && <TemplateTab initial={await listNotificationTemplates()} />}
     </div>
   );
 }

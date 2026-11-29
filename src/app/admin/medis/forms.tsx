@@ -84,7 +84,7 @@ export function SevereAllergyBanner({ allergens }: { allergens: string[] }) {
           </p>
           <p className="text-xs text-danger/70 mt-2">
             Pastikan tidak meresepkan atau memberikan obat/tindakan yang mengandung alergen di atas.
-            Konfirmasi dengan pemilik sebelum melanjutkan.
+            Konfirmasi dengan klien sebelum melanjutkan.
           </p>
         </div>
       </div>
@@ -155,7 +155,7 @@ export function SoapForm({
               <Textarea
                 id="plan"
                 name="plan"
-                placeholder="Rencana pengobatan, tindakan yang akan dilakukan, edukasi pemilik…"
+                placeholder="Rencana pengobatan, tindakan yang akan dilakukan, edukasi klien…"
                 rows={3}
               />
             </Field>
@@ -568,7 +568,7 @@ export function PrescriptionForm({
           <FormAlert state={state} />
 
           <Field label="Catatan (opsional)" htmlFor="rx-notes" error={state.errors?.notes}>
-            <Textarea id="rx-notes" name="notes" placeholder="Catatan untuk apotek/pemilik…" rows={2} />
+            <Textarea id="rx-notes" name="notes" placeholder="Catatan untuk apotek/klien…" rows={2} />
           </Field>
 
           <div className="flex justify-end">
@@ -709,7 +709,7 @@ export function PrescriptionItemForm({
                   className="mt-0.5 size-4 accent-primary"
                 />
                 <span>
-                  Saya sudah memeriksa alergi ini bersama dokter/pemilik dan tetap akan meresepkan obat
+                  Saya sudah memeriksa alergi ini bersama dokter/klien dan tetap akan meresepkan obat
                   tersebut.
                 </span>
               </label>
@@ -901,7 +901,7 @@ function DispenseForm({ prescriptionId }: { prescriptionId: string }) {
       <input type="hidden" name="prescription_id" value={prescriptionId} />
       <FormAlert state={state} />
       <p className="text-sm">
-        Serahkan obat ke pemilik. Stok dipotong FIFO dari batch yang paling dekat kedaluwarsa dan
+        Serahkan obat ke klien. Stok dipotong FIFO dari batch yang paling dekat kedaluwarsa dan
         tercatat di ledger stok.
       </p>
       <div className="flex justify-end">

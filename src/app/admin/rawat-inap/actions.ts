@@ -15,9 +15,9 @@ import {
 
 const path = "/admin/rawat-inap";
 
-const clinicalRoles = ["owner", "admin", "vet", "paramedic"] as const;
-const operationalRoles = ["owner", "admin", "receptionist", "vet", "paramedic"] as const;
-const kennelRoles = ["owner", "admin"] as const;
+const clinicalRoles = ["admin", "vet", "paramedic"] as const;
+const operationalRoles = ["admin", "receptionist", "vet", "paramedic"] as const;
+const kennelRoles = ["admin"] as const;
 
 function kennelFields(formData: FormData) {
   return {

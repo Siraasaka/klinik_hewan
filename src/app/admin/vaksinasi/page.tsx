@@ -28,7 +28,7 @@ function dueLabel(days: number) {
 export default async function VaccinationPage() {
   await connection();
   const staff = await requireStaff();
-  const allowed = ["owner", "admin", "vet", "paramedic", "receptionist"].includes(staff.role);
+  const allowed = ["admin", "vet", "paramedic", "receptionist"].includes(staff.role);
   if (!allowed) return <Card><CardContent className="py-10 text-center">Akses vaksinasi terbatas untuk staf klinik.</CardContent></Card>;
   const [programs, pets, due, history] = await Promise.all([listVaccinePrograms(), listPetsForVaccination(), listVaccineDue(), listVaccinations()]);
   const petName = (id: string) => pets.find((pet) => pet.id === id)?.name ?? "Hewan";

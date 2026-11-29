@@ -17,7 +17,7 @@ import { CreateInvoiceButton } from "./forms";
 
 export const instant = false;
 
-const CASHIER_ROLES: readonly StaffRole[] = ["owner", "admin", "receptionist"];
+const CASHIER_ROLES: readonly StaffRole[] = ["admin", "receptionist"];
 const BILLABLE_STATUSES: readonly string[] = ["in_exam", "treatment", "awaiting_payment"];
 
 function NoAccessNotice() {
@@ -106,7 +106,7 @@ function InvoiceTable({
         <thead>
           <tr className="text-muted-foreground border-b text-left">
             <th className="pb-2 pr-4">Invoice</th>
-            <th className="pb-2 pr-4">Hewan & Pemilik</th>
+            <th className="pb-2 pr-4">Hewan & Klien</th>
             <th className="pb-2 pr-4 text-right">Total</th>
             <th className="pb-2 pr-4 text-right">Terbayar</th>
             <th className="pb-2 pr-4 text-right">Sisa</th>
@@ -126,7 +126,7 @@ function InvoiceTable({
               <td className="py-3 pr-4">
                 <p className="font-medium">{invoice.pet_name ?? "—"}</p>
                 <p className="text-muted-foreground text-xs">
-                  {invoice.owner_name} · <span className="tabular">{invoice.owner_phone}</span>
+                  {invoice.client_name} · <span className="tabular">{invoice.client_phone}</span>
                 </p>
               </td>
               <td className="py-3 pr-4 text-right tabular-nums">{formatRupiah(invoice.total)}</td>
@@ -246,7 +246,7 @@ export default async function KasirPage({
                 <thead>
                   <tr className="text-muted-foreground border-b text-left">
                     <th className="pb-2 pr-4">No</th>
-                    <th className="pb-2 pr-4">Hewan & Pemilik</th>
+                    <th className="pb-2 pr-4">Hewan & Klien</th>
                     <th className="pb-2 pr-4">Status</th>
                     <th className="pb-2 text-right">Aksi</th>
                   </tr>
@@ -260,7 +260,7 @@ export default async function KasirPage({
                       <td className="py-3 pr-4">
                         <p className="font-medium">{row.pet_name}</p>
                         <p className="text-muted-foreground text-xs">
-                          {row.owner_name} · <span className="tabular">{row.owner_phone}</span>
+                          {row.client_name} · <span className="tabular">{row.client_phone}</span>
                         </p>
                       </td>
                       <td className="py-3 pr-4">
@@ -284,7 +284,7 @@ export default async function KasirPage({
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <ReceiptText className="size-4" />
-            Invoice {date}
+            Invoice {new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "UTC" }).format(new Date(`${date}T00:00:00Z`))}
           </CardTitle>
           <CardDescription>Invoice yang dibuat pada tanggal ini.</CardDescription>
         </CardHeader>

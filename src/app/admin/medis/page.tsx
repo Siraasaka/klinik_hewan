@@ -41,7 +41,7 @@ import {
 export const instant = false;
 
 /** Peran yang boleh membuka rekam medis — sejalan dengan policy RLS baca. */
-const READ_ROLES: readonly StaffRole[] = ["owner", "admin", "vet", "paramedic"];
+const READ_ROLES: readonly StaffRole[] = ["admin", "vet", "paramedic"];
 /** Peran yang boleh menulis catatan klinis (bukan sekadar membaca). */
 const CLINICAL_ROLES: readonly StaffRole[] = ["vet", "paramedic"];
 
@@ -107,7 +107,7 @@ async function QueueList({
     return (
       <Card>
         <CardContent className="py-10 text-center">
-          <p className="text-muted-foreground">Belum ada pasien di antrean hari ini ({queueDate}).</p>
+          <p className="text-muted-foreground">Belum ada pasien di antrean hari ini.</p>
         </CardContent>
       </Card>
     );
@@ -118,7 +118,7 @@ async function QueueList({
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
           <Search className="size-4" />
-          Antrean hari ini ({queueDate})
+          Antrean hari ini
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -127,7 +127,7 @@ async function QueueList({
             <thead>
               <tr className="border-b text-left text-muted-foreground">
                 <th className="pb-2 pr-4 w-14">No</th>
-                <th className="pb-2 pr-4">Hewan & Pemilik</th>
+                <th className="pb-2 pr-4">Hewan & Klien</th>
                 <th className="pb-2 pr-4 hidden md:table-cell">Dokter</th>
                 <th className="pb-2 pr-4">Status</th>
                 <th className="pb-2 pr-4 hidden sm:table-cell">Menunggu</th>
@@ -150,7 +150,7 @@ async function QueueList({
                         <span className="text-muted-foreground text-xs">· {row.species}</span>
                       </p>
                       <p className="text-muted-foreground text-xs">
-                        {row.owner_name} · <span className="tabular">{row.owner_phone}</span>
+                        {row.client_name} · <span className="tabular">{row.client_phone}</span>
                       </p>
                       {row.chief_complaint && (
                         <p className="text-muted-foreground mt-1 max-w-64 text-xs">{row.chief_complaint}</p>
@@ -200,6 +200,11 @@ async function QueueList({
                           </Link>
                         </Button>
                       )}
+                      {status === "checked_in" && (
+                        <Link href="/admin/antrean" className="text-primary text-xs font-medium hover:underline">
+                          Isi tanda vital dulu
+                        </Link>
+                      )}
                     </td>
                   </tr>
                 );
@@ -236,23 +241,23 @@ export default async function MedisPage({
     notFound();
   }
 
-  const [records, pet, allergies, prescriptions, drugs, petForRx] = await Promise.all([
-    listMedicalRecordsByVisit(visit_id),
-    getPetById(visit.pet_id),
-    getActiveAllergies(visit.pet_id),
-    listPrescriptionsByVisit(visit_id),
-    listActiveDrugs(),
-    getPetForPrescription(visit.pet_id),
-  ]);
-  const { diagnosesMap, treatmentsMap } = await loadRecordDetails(records);
-
-  // Load prescription items for each prescription
-  const prescriptionsWithItems = await Promise.all(
-    prescriptions.map(async (rx) => {
-      const items = await listPrescriptionItems(rx.id);
-      return { ...rx, items };
-    }),
-  );
+  // Detail rekam medis dan item resep dirantai langsung ke query induknya,
+  // jadi keduanya jalan bersamaan (2 tahap roundtrip, bukan 3).
+  const recordsPromise = listMedicalRecordsByVisit(visit_id);
+  const [records, { diagnosesMap, treatmentsMap }, pet, allergies, prescriptionsWithItems, drugs, petForRx] =
+    await Promise.all([
+      recordsPromise,
+      recordsPromise.then(loadRecordDetails),
+      getPetById(visit.pet_id),
+      getActiveAllergies(visit.pet_id),
+      listPrescriptionsByVisit(visit_id).then((prescriptions) =>
+        Promise.all(
+          prescriptions.map(async (rx) => ({ ...rx, items: await listPrescriptionItems(rx.id) })),
+        ),
+      ),
+      listActiveDrugs(),
+      getPetForPrescription(visit.pet_id),
+    ]);
 
   const canWrite = staff.role === "vet";
   const canWriteClinical = CLINICAL_ROLES.includes(staff.role);

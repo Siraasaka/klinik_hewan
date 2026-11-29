@@ -20,6 +20,7 @@ import { NextResponse, type NextRequest } from "next/server";
  */
 
 const PROTECTED_PREFIXES = ["/admin", "/portal"];
+const REFRESH_PREFIXES = ["/masuk", "/booking"];
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -27,8 +28,15 @@ export async function proxy(request: NextRequest) {
     (prefix) => path === prefix || path.startsWith(`${prefix}/`),
   );
 
-  // Path publik/aset: lewati Supabase Auth sepenuhnya (0 roundtrip).
-  if (!isProtected) return NextResponse.next();
+  // Path publik: lewati Supabase Auth (0 roundtrip), kecuali /masuk dan
+  // /booking milik user yang punya cookie sesi — di sana getSession() bisa
+  // merotasi refresh token, dan hanya proxy yang bisa menyimpan cookie barunya.
+  // Tanpa ini user idle > 1 jam terpaksa login ulang.
+  const refreshOnly =
+    !isProtected &&
+    REFRESH_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) &&
+    request.cookies.getAll().some(({ name }) => name.startsWith("sb-") && name.includes("auth-token") && !name.includes("code-verifier"));
+  if (!isProtected && !refreshOnly) return NextResponse.next();
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -59,7 +67,7 @@ export async function proxy(request: NextRequest) {
   // roundtrip Auth pada setiap navigasi /admin dan /portal.
   const { data } = await supabase.auth.getClaims();
 
-  if (!data?.claims?.sub) {
+  if (!data?.claims?.sub && !refreshOnly) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/masuk";
     loginUrl.searchParams.set("next", path);

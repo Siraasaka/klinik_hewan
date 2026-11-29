@@ -28,7 +28,7 @@ import { AddInvoiceItemForm, InvoiceItemEditor, PaymentForm, VoidInvoiceButton }
 
 export const instant = false;
 
-const CASHIER_ROLES: readonly StaffRole[] = ["owner", "admin", "receptionist"];
+const CASHIER_ROLES: readonly StaffRole[] = ["admin", "receptionist"];
 
 function formatWib(value: string | null): string {
   if (!value) return "—";
@@ -111,8 +111,8 @@ export default async function InvoiceDetailPage({
           <div>
             <h2 className="font-heading text-2xl font-semibold tabular-nums">{invoice.number}</h2>
             <p className="text-muted-foreground mt-1 text-sm">
-              {invoice.pet_name ?? "—"} · {invoice.owner_name} ·{" "}
-              <span className="tabular">{invoice.owner_phone}</span>
+              {invoice.pet_name ?? "—"} · {invoice.client_name} ·{" "}
+              <span className="tabular">{invoice.client_phone}</span>
             </p>
             <p className="text-muted-foreground mt-0.5 text-xs">
               Dibuat {formatWib(invoice.created_at)} · Kunjungan{" "}
@@ -323,7 +323,7 @@ export default async function InvoiceDetailPage({
             </div>
           )}
 
-          {invoice.paid_amount === 0 && invoice.status !== "void" && (staff.role === "owner" || staff.role === "admin") && (
+          {invoice.paid_amount === 0 && invoice.status !== "void" && staff.role === "admin" && (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
               <p className="text-muted-foreground text-xs">
                 Invoice dibuat keliru? Batalkan selama belum ada pembayaran.

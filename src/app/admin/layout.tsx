@@ -26,7 +26,7 @@ export default async function AdminLayout({
   if (configured && !session) redirect("/masuk?next=/admin");
   if (configured && session && !session.staff) redirect("/portal");
 
-  const role = session?.staff?.role ?? "owner";
+  const role = session?.staff?.role ?? "admin";
   const name = session?.staff?.full_name ?? "Mode demo";
 
   return (

@@ -27,7 +27,7 @@ export function addOneMonth(value: string): string {
 }
 
 export function canViewRevenueReport(role: StaffRole): boolean {
-  return role === "owner" || role === "admin";
+  return role === "admin";
 }
 
 export function assertRevenueAmount(value: number): number {

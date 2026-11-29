@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 
 export const instant = false;
 
-const CASHIER_ROLES: readonly StaffRole[] = ["owner", "admin", "receptionist"];
+const CASHIER_ROLES: readonly StaffRole[] = ["admin", "receptionist"];
 
 function formatWib(value: string | null): string {
   if (!value) return "—";
@@ -170,8 +170,8 @@ export default async function ReceiptPage({
               <span>{staff.full_name}</span>
             </div>
             <div className="flex justify-between gap-2">
-              <span className="text-black/70">Pemilik</span>
-              <span>{invoice.owner_name}</span>
+              <span className="text-black/70">Klien</span>
+              <span>{invoice.client_name}</span>
             </div>
             <div className="flex justify-between gap-2">
               <span className="text-black/70">Hewan</span>

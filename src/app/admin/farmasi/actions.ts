@@ -24,7 +24,7 @@ import type { StaffRole } from "@/lib/nav";
 const PATH = "/admin/farmasi";
 
 /** Peran farmasi — sejalan dengan policy RLS drugs/drug_batches/stock_movements. */
-const PHARMACY_ROLES: readonly StaffRole[] = ["owner", "admin", "vet", "paramedic"];
+const PHARMACY_ROLES: readonly StaffRole[] = ["admin", "vet", "paramedic"];
 
 function inventoryMessage(error: unknown, fallback: string): string {
   if (error instanceof InventoryError) return error.message;

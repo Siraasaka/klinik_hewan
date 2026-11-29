@@ -168,7 +168,7 @@ export function OwnerForm({
         <Textarea id="owner-notes" name="notes" rows={2} defaultValue={owner?.notes ?? ""} />
       </Field>
       <div className="sm:col-span-2">
-        <Submit pending={pending}>{owner ? "Simpan perubahan" : "Simpan pemilik"}</Submit>
+        <Submit pending={pending}>{owner ? "Simpan perubahan" : "Simpan klien"}</Submit>
       </div>
     </form>
   );

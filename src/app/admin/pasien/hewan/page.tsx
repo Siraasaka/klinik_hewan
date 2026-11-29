@@ -14,7 +14,7 @@ import { EditPetSheet, NewPetSheet } from "./pet-sheets";
 
 export const instant = false;
 
-const ALL_STAFF = ["owner", "admin", "receptionist", "vet", "paramedic"];
+const ALL_STAFF = ["admin", "receptionist", "vet", "paramedic"];
 
 function speciesLabel(value: string): string {
   return PET_SPECIES_LABEL[value as PetSpecies] ?? value;
@@ -45,7 +45,7 @@ export default async function HewanPage({
         <Input
           name="q"
           defaultValue={q}
-          placeholder="Cari nama hewan, pemilik, atau nomor WhatsApp…"
+          placeholder="Cari nama hewan, klien, atau nomor WhatsApp…"
           aria-label="Cari hewan"
           className="max-w-sm"
         />
@@ -97,8 +97,8 @@ export default async function HewanPage({
                         </span>
                       </p>
                       <p className="text-muted-foreground truncate text-sm">
-                        {pet.owner_name} ·{" "}
-                        <span className="tabular">{pet.owner_phone}</span>
+                        {pet.client_name} ·{" "}
+                        <span className="tabular">{pet.client_phone}</span>
                       </p>
                     </div>
                     <ArrowRight className="text-muted-foreground size-4 shrink-0" />

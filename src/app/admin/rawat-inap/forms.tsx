@@ -106,7 +106,7 @@ export function CreateStayForm({
           <option value="">Pilih hewan</option>
           {pets.map((pet) => (
             <option key={pet.pet_id} value={pet.pet_id}>
-              {pet.pet_name} · {pet.owner_name}
+              {pet.pet_name} · {pet.client_name}
             </option>
           ))}
         </select>
@@ -123,7 +123,7 @@ export function CreateStayForm({
           {visits.map((visit) => (
             <option key={visit.id} value={visit.id}>
               Antrean {String(visit.queue_number).padStart(2, "0")} · {visit.pet_name} ·{" "}
-              {visit.owner_name}
+              {visit.client_name}
             </option>
           ))}
         </select>

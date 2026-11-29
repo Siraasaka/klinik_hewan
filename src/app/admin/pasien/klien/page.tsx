@@ -14,7 +14,7 @@ import { OwnerForm } from "../forms";
 
 export const instant = false;
 
-export default async function PemilikPage({
+export default async function KlienPage({
   searchParams,
 }: {
   searchParams: Promise<{ q?: string }>;
@@ -23,27 +23,27 @@ export default async function PemilikPage({
   const staff = await requireStaff();
   const { q = "" } = await searchParams;
   const rows = await listOwners(q);
-  const canWrite = ["owner", "admin", "receptionist"].includes(staff.role);
+  const canWrite = ["admin", "receptionist"].includes(staff.role);
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <PageHeader
-        title="Pemilik"
-        description="Data pemilik hewan. Setiap pemilik bisa punya banyak hewan."
+        title="Klien"
+        description="Data klien. Setiap klien bisa punya banyak hewan."
       >
         {canWrite && (
           <FormSheet
-            label="Tambah pemilik"
-            title="Tambah pemilik baru"
+            label="Tambah klien"
+            title="Tambah klien baru"
             description="Nomor WhatsApp dipakai untuk pengingat dan konfirmasi."
           >
-            <OwnerForm redirectTo="/admin/pasien/pemilik" />
+            <OwnerForm redirectTo="/admin/pasien/klien" />
           </FormSheet>
         )}
       </PageHeader>
 
       <form
-        action="/admin/pasien/pemilik"
+        action="/admin/pasien/klien"
         method="get"
         className="flex flex-wrap gap-2"
       >
@@ -51,7 +51,7 @@ export default async function PemilikPage({
           name="q"
           defaultValue={q}
           placeholder="Cari nama atau nomor WhatsApp…"
-          aria-label="Cari pemilik"
+          aria-label="Cari klien"
           className="max-w-sm"
         />
         <Button type="submit" variant="outline">
@@ -60,7 +60,7 @@ export default async function PemilikPage({
         </Button>
         {q && (
           <Button variant="ghost" asChild>
-            <Link href="/admin/pasien/pemilik">Reset</Link>
+            <Link href="/admin/pasien/klien">Reset</Link>
           </Button>
         )}
       </form>
@@ -71,12 +71,12 @@ export default async function PemilikPage({
             <div className="px-6 py-12 text-center">
               <Users className="text-muted-foreground mx-auto size-8" />
               <p className="mt-3 font-medium">
-                {q ? "Tidak ada pemilik yang cocok" : "Belum ada pemilik"}
+                {q ? "Tidak ada klien yang cocok" : "Belum ada klien"}
               </p>
               <p className="text-muted-foreground mt-1 text-sm">
                 {q
                   ? "Coba kata kunci lain atau reset pencarian."
-                  : "Tambahkan pemilik lewat tombol di atas."}
+                  : "Tambahkan klien lewat tombol di atas."}
               </p>
             </div>
           ) : (
@@ -87,7 +87,7 @@ export default async function PemilikPage({
                   className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-5"
                 >
                   <Link
-                    href={`/admin/pasien/pemilik/${owner.id}`}
+                    href={`/admin/pasien/klien/${owner.id}`}
                     className="hover:bg-muted/50 flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors"
                   >
                     <span className="bg-accent text-accent-foreground grid size-10 shrink-0 place-items-center rounded-full">
@@ -114,7 +114,7 @@ export default async function PemilikPage({
                       >
                         <OwnerForm
                           owner={owner}
-                          redirectTo="/admin/pasien/pemilik"
+                          redirectTo="/admin/pasien/klien"
                         />
                       </FormSheet>
                       <form action={archiveOwnerAction.bind(null, owner.id)}>
