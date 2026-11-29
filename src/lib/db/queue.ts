@@ -1,6 +1,6 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { isDuplicate, isQueueCollision } from "@/lib/action";
-import { todayWib } from "@/lib/domain/scheduling";
+import { addDays, todayWib } from "@/lib/domain/scheduling";
 import type { QueueRow } from "@/lib/domain/queue";
 
 /**
@@ -216,8 +216,8 @@ export type ConfirmedVisitRow = {
   service_name: string | null;
 };
 
-/** Kunjungan berstatus confirmed yang siap di-check-in hari ini. */
-export async function listConfirmedVisits(): Promise<ConfirmedVisitRow[]> {
+/** Kunjungan berstatus confirmed yang siap di-check-in pada tanggal WIB tertentu. */
+export async function listConfirmedVisits(date: string): Promise<ConfirmedVisitRow[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
     .from("v_confirmed_visits")
@@ -225,6 +225,8 @@ export async function listConfirmedVisits(): Promise<ConfirmedVisitRow[]> {
       "id, scheduled_at, chief_complaint, priority, pet_id, client_id, pet_name, " +
         "species, client_name, client_phone, doctor_name, service_id, service_name",
     )
+    .gte("scheduled_at", `${date}T00:00:00+07:00`)
+    .lt("scheduled_at", `${addDays(date, 1)}T00:00:00+07:00`)
     .order("scheduled_at");
 
   if (error) throw new Error(`Gagal memuat kunjungan terkonfirmasi: ${error.message}`);
@@ -241,13 +243,14 @@ export type VisitSummary = {
   client_id: string;
   chief_complaint: string | null;
   service_id: string | null;
+  scheduled_at: string | null;
 };
 
 export async function getVisit(id: string): Promise<VisitSummary | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
     .from("visits")
-    .select("id, status, priority, doctor_id, pet_id, client_id, chief_complaint, service_id")
+    .select("id, status, priority, doctor_id, pet_id, client_id, chief_complaint, service_id, scheduled_at")
     .eq("id", id)
     .maybeSingle();
 

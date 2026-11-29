@@ -29,7 +29,7 @@ import {
   requiredRoles,
   triageSchema,
 } from "@/lib/domain/queue";
-import { todayWib } from "@/lib/domain/scheduling";
+import { todayWib, wibDate } from "@/lib/domain/scheduling";
 import {
   assertTransition,
   type VisitStatus,
@@ -79,6 +79,14 @@ export async function checkInAction(
     const visit = await getVisit(visitId);
     if (!visit) return fail(PATH, { ok: false, message: "Kunjungan tidak ditemukan." });
 
+    const queueDate = todayWib();
+    if (visit.scheduled_at && wibDate(visit.scheduled_at) > queueDate) {
+      return fail(PATH, {
+        ok: false,
+        message: "Booking ini dijadwalkan pada tanggal lain. Check-in hanya bisa pada hari jadwal.",
+      });
+    }
+
     try {
       assertTransition(visit.status as VisitStatus, "checked_in", { priority: visit.priority });
     } catch {
@@ -88,7 +96,6 @@ export async function checkInAction(
       });
     }
 
-    const queueDate = todayWib();
     if (!visit.service_id && !serviceId) {
       return fail(PATH, {
         ok: false,
