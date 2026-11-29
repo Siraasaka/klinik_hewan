@@ -1296,3 +1296,17 @@ Catatan:
 
 Berikutnya: commit pekerjaan di atas `de10e8b`, lalu lanjutkan milestone
 berikutnya.
+
+## M4.16 - Perbaikan jam booking + filter hari ini di antrean (30 Nov 2026)
+
+- Pilihan **Booked** di `/admin/antrean` menampilkan jam WIB lewat `wibClock`,
+  bukan memotong string ISO UTC (`slice(11, 16)`). Booking 13.00 WIB tidak lagi
+  tampil sebagai 06.00.
+- `listConfirmedVisits(date)` dibatasi ke satu hari WIB. Booking tanggal lain
+  tidak lagi muncul di daftar "siap check-in"/pilihan kunjungan.
+- `checkInAction` menolak check-in booking yang jadwalnya di masa depan, supaya
+  filter UI tidak bisa dilewati lewat request langsung.
+
+Tanpa migrasi. Verifikasi: `npm run check` hijau (330 test / 29 file,
+56/56 SQL valid). Catatan: booking hari kemarin yang belum check-in tidak
+ditampilkan; tinjau bila klinik butuh jalur check-in terlambat.
