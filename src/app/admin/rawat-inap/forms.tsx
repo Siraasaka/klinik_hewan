@@ -62,16 +62,22 @@ export function CreateStayForm({
   kennels,
   visits,
   today,
+  defaultPetId = "",
+  defaultVisitId = "",
+  defaultKind = "inap",
 }: {
   pets: OwnerPetOption[];
   kennels: Kennel[];
   visits: QueueRow[];
   today: string;
+  defaultPetId?: string;
+  defaultVisitId?: string;
+  defaultKind?: string;
 }) {
   const [state, action, pending] = useActionState(createStay, { ok: false } satisfies FormState);
   const [kennelId, setKennelId] = useState("");
   const [dailyRate, setDailyRate] = useState("0");
-  const [kind, setKind] = useState("inap");
+  const [kind, setKind] = useState(defaultKind);
 
   function chooseKennel(id: string) {
     setKennelId(id);
@@ -101,6 +107,7 @@ export function CreateStayForm({
           id="pet_id"
           name="pet_id"
           required
+          defaultValue={defaultPetId}
           className="mt-1 h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm md:h-9"
         >
           <option value="">Pilih hewan</option>
@@ -117,6 +124,7 @@ export function CreateStayForm({
         <select
           id="visit_id"
           name="visit_id"
+          defaultValue={defaultVisitId}
           className="mt-1 h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm md:h-9"
         >
           <option value="">Tanpa kunjungan</option>

@@ -29,6 +29,10 @@ export type QueueRow = {
   priority: boolean;
   chief_complaint: string | null;
   checked_in_at: string | null;
+  pet_id: string;
+  service_id: string | null;
+  service_name: string | null;
+  service_category: string | null;
   pet_name: string;
   species: string;
   client_name: string;

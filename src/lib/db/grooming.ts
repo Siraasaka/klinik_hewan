@@ -144,7 +144,11 @@ async function resolveServicePrice(serviceId: string): Promise<number> {
   return Number(price?.price ?? 0);
 }
 
-export async function insertGroomingBooking(input: GroomingBookingInput, createdBy: string) {
+export async function insertGroomingBooking(
+  input: GroomingBookingInput,
+  createdBy: string,
+  visitId: string | null = null,
+) {
   const supabase = await getSupabaseServerClient();
   const servicePrice = input.service_id ? await resolveServicePrice(input.service_id) : 0;
   const { data, error } = await supabase
@@ -156,6 +160,7 @@ export async function insertGroomingBooking(input: GroomingBookingInput, created
       scheduled_at: input.scheduled_at,
       price: input.price ?? servicePrice,
       notes: input.notes || null,
+      visit_id: visitId,
       created_by: createdBy,
     })
     .select("id, pet_id, status, scheduled_at, price")

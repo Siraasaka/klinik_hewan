@@ -2,6 +2,15 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { isDuplicate, isQueueCollision } from "@/lib/action";
 import { addDays, todayWib } from "@/lib/domain/scheduling";
 import type { QueueRow } from "@/lib/domain/queue";
+import {
+  assertTransferAllowed,
+  matchesModule,
+  transferReason,
+  VisitTransferError,
+  type ServiceModule,
+  type VisitContent,
+} from "@/lib/domain/visit-transfer";
+import type { VisitStatus } from "@/lib/domain/visit-status";
 
 /**
  * Satu-satunya lapisan akses database untuk antrean.
@@ -15,6 +24,7 @@ export async function listQueueRows(date: string): Promise<QueueRow[]> {
     .from("v_visit_queue")
     .select(
       "id, queue_number, queue_date, status, priority, chief_complaint, checked_in_at, " +
+        "pet_id, service_id, service_name, service_category, " +
         "pet_name, species, client_name, client_phone, doctor_name",
     )
     .eq("queue_date", date)
@@ -31,6 +41,7 @@ export type QueueHistoryRow = {
   status: string;
   priority: boolean;
   finished_at: string | null;
+  cancellation_reason: string | null;
   pet_name: string;
   species: string;
   client_name: string;
@@ -44,6 +55,7 @@ type HistoryQueryRow = {
   priority: boolean;
   finished_at: string | null;
   updated_at: string;
+  cancellation_reason: string | null;
   pets: { name: string; species: string; clients: { full_name: string } | null } | null;
   staff: { full_name: string } | null;
 };
@@ -54,7 +66,7 @@ export async function listQueueHistory(date: string): Promise<QueueHistoryRow[]>
   const { data, error } = await supabase
     .from("visits")
     .select(
-      "id, queue_number, status, priority, finished_at, updated_at, " +
+      "id, queue_number, status, priority, finished_at, updated_at, cancellation_reason, " +
         "pets(name, species, clients(full_name)), staff:doctor_id(full_name)",
     )
     .eq("queue_date", date)
@@ -69,6 +81,7 @@ export async function listQueueHistory(date: string): Promise<QueueHistoryRow[]>
     status: row.status,
     priority: row.priority,
     finished_at: row.finished_at ?? row.updated_at,
+    cancellation_reason: row.cancellation_reason ?? null,
     pet_name: row.pets?.name ?? "—",
     species: row.pets?.species ?? "",
     client_name: row.pets?.clients?.full_name ?? "—",
@@ -265,6 +278,7 @@ export type VisitSummary = {
   client_id: string;
   chief_complaint: string | null;
   service_id: string | null;
+  service_category: string | null;
   scheduled_at: string | null;
 };
 
@@ -272,12 +286,85 @@ export async function getVisit(id: string): Promise<VisitSummary | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
     .from("visits")
-    .select("id, status, priority, doctor_id, pet_id, client_id, chief_complaint, service_id, scheduled_at")
+    .select(
+      "id, status, priority, doctor_id, pet_id, client_id, chief_complaint, service_id, " +
+        "services(category), scheduled_at",
+    )
     .eq("id", id)
     .maybeSingle();
 
   if (error) throw new Error(`Gagal memuat kunjungan: ${error.message}`);
-  return (data as VisitSummary | null) ?? null;
+  if (!data) return null;
+  const row = data as unknown as Record<string, unknown>;
+  const service = row.services as { category: string } | { category: string }[] | null;
+  return {
+    ...(row as unknown as Omit<VisitSummary, "service_category">),
+    service_category: (Array.isArray(service) ? service[0] : service)?.category ?? null,
+  };
+}
+
+/**
+ * Isi klinis kunjungan untuk guard pindah modul.
+ * Satu count per tabel, dijalankan paralel.
+ *
+ * Catatan: RLS menyembunyikan rekam medis dari resepsionis; guard juga
+ * mensyaratkan status `checked_in`, jadi kunjungan yang sudah ditangani klinis
+ * (SOAP/resep) tetap tertolak lewat status.
+ */
+export async function getVisitContent(visitId: string): Promise<VisitContent> {
+  const supabase = await getSupabaseServerClient();
+  const count = async (table: "vitals" | "medical_records" | "invoices" | "prescriptions") => {
+    const { count: total, error } = await supabase
+      .from(table)
+      .select("id", { count: "exact", head: true })
+      .eq("visit_id", visitId);
+    if (error) throw new Error(`Gagal memeriksa isi kunjungan: ${error.message}`);
+    return total ?? 0;
+  };
+
+  const [vitals, medicalRecords, invoices, prescriptions] = await Promise.all([
+    count("vitals"),
+    count("medical_records"),
+    count("invoices"),
+    count("prescriptions"),
+  ]);
+  return { vitals, medicalRecords, invoices, prescriptions };
+}
+
+/** Guard server: bila kunjungan menuju modul ini, ia harus masih mentah. */
+export async function assertVisitTransferable(
+  visitId: string,
+  module: ServiceModule,
+): Promise<void> {
+  const visit = await getVisit(visitId);
+  if (!visit) throw new VisitTransferError("Kunjungan tidak ditemukan.");
+  if (!matchesModule(visit.service_category, module)) return;
+  assertTransferAllowed(visit.status as VisitStatus, await getVisitContent(visitId));
+}
+
+/**
+ * Tutup kunjungan karena datanya sudah disimpan di modul tujuan. Mengembalikan
+ * null bila layanan kunjungan bukan modul ini (tautan kunjungan biasa, bukan
+ * alur pindah) — perilaku lama tetap berlaku.
+ */
+export async function closeTransferredVisit(
+  visitId: string,
+  module: ServiceModule,
+): Promise<{ from: VisitStatus; reason: string } | null> {
+  const visit = await getVisit(visitId);
+  if (!visit) throw new VisitTransferError("Kunjungan tidak ditemukan.");
+  if (!matchesModule(visit.service_category, module)) return null;
+
+  const from = visit.status as VisitStatus;
+  assertTransferAllowed(from, await getVisitContent(visitId));
+
+  const reason = transferReason(module);
+  await updateVisit(visitId, {
+    status: "cancelled",
+    finished_at: new Date().toISOString(),
+    cancellation_reason: reason,
+  });
+  return { from, reason };
 }
 
 /** Tambah tanda vital. */

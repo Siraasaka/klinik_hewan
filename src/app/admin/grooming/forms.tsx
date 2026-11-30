@@ -30,11 +30,18 @@ export function GroomingForm({
   services,
   groomers,
   defaultSchedule,
+  defaultPetId = "",
+  defaultServiceId = "",
+  visitId = "",
 }: {
   pets: OwnerPetOption[];
   services: GroomingService[];
   groomers: GroomerOption[];
   defaultSchedule: string;
+  defaultPetId?: string;
+  defaultServiceId?: string;
+  /** Kunjungan yang dipindahkan; ikut tersimpan di `grooming_bookings.visit_id`. */
+  visitId?: string;
 }) {
   const [state, action, pending] = useActionState(createGroomingBookingAction, {
     ok: false,
@@ -42,6 +49,7 @@ export function GroomingForm({
 
   return (
     <form action={action} className="space-y-4 rounded-xl border bg-card p-5">
+      {visitId && <input type="hidden" name="visit_id" value={visitId} />}
       <div>
         <h2 className="font-semibold">Jadwalkan grooming</h2>
         <p className="text-sm text-muted-foreground">
@@ -56,6 +64,7 @@ export function GroomingForm({
             id="pet_id"
             name="pet_id"
             required
+            defaultValue={defaultPetId}
             className="mt-1 h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm md:h-9"
           >
             <option value="">Pilih hewan</option>
@@ -71,6 +80,7 @@ export function GroomingForm({
           <select
             id="service_id"
             name="service_id"
+            defaultValue={defaultServiceId}
             className="mt-1 h-10 w-full rounded-lg border border-input bg-card px-2.5 text-sm md:h-9"
           >
             <option value="">Pilih layanan</option>
