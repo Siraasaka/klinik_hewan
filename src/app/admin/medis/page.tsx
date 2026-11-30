@@ -5,6 +5,7 @@ import { Search, Stethoscope, FileText, ShieldAlert, Pill } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { TransitionForm } from "@/components/visit-transition-form";
 import { requireStaff } from "@/lib/auth/session";
 import { listQueueRows } from "@/lib/db/queue";
 import { getPetById } from "@/lib/db/patients";
@@ -25,7 +26,7 @@ import {
   listPrescriptionsByVisit,
 } from "@/lib/db/prescriptions";
 import { todayWib } from "@/lib/domain/scheduling";
-import { sortQueue } from "@/lib/domain/queue";
+import { availableTransitions, sortQueue } from "@/lib/domain/queue";
 import { getSevereAllergens } from "@/lib/domain/medical-record";
 import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status";
 import { cn } from "@/lib/utils";
@@ -44,6 +45,16 @@ export const instant = false;
 const READ_ROLES: readonly StaffRole[] = ["admin", "vet", "paramedic"];
 /** Peran yang boleh menulis catatan klinis (bukan sekadar membaca). */
 const CLINICAL_ROLES: readonly StaffRole[] = ["vet", "paramedic"];
+/**
+ * Label tombol klinis di halaman periksa, per status TUJUAN. Difilter dari
+ * `availableTransitions` — hanya langkah maju; "Batal" dan lompatan darurat
+ * tetap ditangani halaman antrean.
+ */
+const CLINICAL_LABELS: Partial<Record<VisitStatus, string>> = {
+  in_exam: "Mulai periksa",
+  treatment: "Lanjut ke tindakan",
+  awaiting_payment: "Selesai periksa",
+};
 
 async function loadRecordDetails(records: MedicalRecordRow[]): Promise<{
   diagnosesMap: Record<string, DiagnosisRow[]>;
@@ -267,6 +278,13 @@ export default async function MedisPage({
   const latestRecord = records.length > 0 ? records[records.length - 1] : null;
   const visitStatus = visit.status as VisitStatus;
   const petWeightKg = petForRx?.weight_kg ?? null;
+  // Hanya langkah maju yang berlabel; treatment → in_exam (mundur) dibuang oleh
+  // filter label, "Batal" tidak ditawarkan di halaman periksa.
+  const clinicalTransitions = availableTransitions(
+    visitStatus,
+    staff.role,
+    visit.priority,
+  ).filter((to) => to in CLINICAL_LABELS);
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
@@ -297,6 +315,15 @@ export default async function MedisPage({
       {severeAllergens.length > 0 && (
         <SevereAllergyBanner allergens={severeAllergens} />
       )}
+
+      {/* Langkah klinis maju: mulai periksa → tindakan → selesai periksa. */}
+      <TransitionForm
+        visitId={visit_id}
+        transitions={clinicalTransitions}
+        priority={visit.priority}
+        labels={CLINICAL_LABELS}
+        size="default"
+      />
 
       {/* Form SOAP baru / revisi — hanya dokter. */}
       {canWrite && (

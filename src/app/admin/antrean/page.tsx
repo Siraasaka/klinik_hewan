@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { TransitionForm } from "@/components/visit-transition-form";
 import { requireStaff } from "@/lib/auth/session";
 import { listOwnerPetOptions } from "@/lib/db/patients";
 import { listDoctors } from "@/lib/db/public-booking";
@@ -32,7 +33,7 @@ import {
 } from "@/lib/db/queue";
 import { PET_SPECIES_LABEL, type PetSpecies } from "@/lib/domain/patient";
 import {
-  availableTransitions,
+  antreanTransitions,
   requiresPriority,
   selectActiveQueueRow,
   sortQueue,
@@ -42,11 +43,18 @@ import { todayWib } from "@/lib/domain/scheduling";
 import type { VisitStatus } from "@/lib/domain/visit-status";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { CheckInForm, QuickCheckIn, TriageForm, TransitionForm } from "./forms";
+import { CheckInForm, QuickCheckIn, TriageForm } from "./forms";
 
 export const instant = false;
 
 const CLINICAL_ROLES: readonly StaffRole[] = ["admin", "vet", "paramedic"];
+/** Status yang langkah klinisnya dibuka di halaman periksa (/admin/medis). */
+const CLINICAL_STATUSES: readonly VisitStatus[] = ["triaged", "in_exam", "treatment"];
+
+/** Link "Buka pemeriksaan" hanya untuk peran klinis pada status terkait. */
+function canOpenExam(role: StaffRole, status: VisitStatus): boolean {
+  return CLINICAL_ROLES.includes(role) && CLINICAL_STATUSES.includes(status);
+}
 
 /** Urutan prioritas tombol di panel pasien aktif: selesai periksa dulu. */
 const PANEL_ORDER: Partial<Record<VisitStatus, number>> = {
@@ -152,11 +160,11 @@ function StatCard({
 function ActivePanel({
   row,
   role,
-  canTriage,
+  canClinical,
 }: {
   row: QueueRow | null;
   role: StaffRole;
-  canTriage: boolean;
+  canClinical: boolean;
 }) {
   if (!row) {
     return (
@@ -175,10 +183,11 @@ function ActivePanel({
 
   const status = row.status as VisitStatus;
   const minutes = waitMinutes(row.checked_in_at);
-  const transitions = availableTransitions(status, role, row.priority).sort(
+  const transitions = antreanTransitions(status, role, row.priority).sort(
     (a, b) => (PANEL_ORDER[a] ?? 50) - (PANEL_ORDER[b] ?? 50),
   );
-  const showTriage = canTriage && status === "triaged";
+  const showTriage = canClinical && status === "triaged";
+  const openExam = canOpenExam(role, status);
 
   return (
     <Card
@@ -265,14 +274,23 @@ function ActivePanel({
         </div>
       )}
 
-      {transitions.length > 0 && (
-        <div className="mt-auto border-t px-5 py-3">
+      {(transitions.length > 0 || openExam) && (
+        <div className="mt-auto flex flex-wrap items-center gap-2 border-t px-5 py-3">
           <TransitionForm
             visitId={row.id}
             transitions={transitions}
             priority={row.priority}
             size="default"
+            className="w-auto"
           />
+          {openExam && (
+            <Button asChild variant="outline" size="default">
+              <Link href={`/admin/medis?visit_id=${row.id}`}>
+                <Stethoscope className="size-4" />
+                Buka pemeriksaan
+              </Link>
+            </Button>
+          )}
         </div>
       )}
     </Card>
@@ -284,7 +302,8 @@ function QueueRowItem({ row, role }: { row: QueueRow; role: StaffRole }) {
   const minutes = waitMinutes(row.checked_in_at);
   // Baris antrean berikutnya tidak lagi mengisi triase: aksinya memanggil
   // (plus batal / lompat darurat), tanda vital diisi di panel "Sedang dilayani".
-  const transitions = availableTransitions(status, role, row.priority);
+  const transitions = antreanTransitions(status, role, row.priority);
+  const openExam = canOpenExam(role, status);
 
   return (
     <li
@@ -319,9 +338,21 @@ function QueueRowItem({ row, role }: { row: QueueRow; role: StaffRole }) {
           <p className="text-muted-foreground truncate text-xs">
             {row.client_name} · {row.doctor_name ?? "Dokter belum ditentukan"}
           </p>
-          <div className="mt-2">
-            <TransitionForm visitId={row.id} transitions={transitions} priority={row.priority} />
-          </div>
+          {(transitions.length > 0 || openExam) && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <TransitionForm
+                visitId={row.id}
+                transitions={transitions}
+                priority={row.priority}
+                className="w-auto"
+              />
+              {openExam && (
+                <Button asChild variant="outline" size="sm">
+                  <Link href={`/admin/medis?visit_id=${row.id}`}>Buka pemeriksaan</Link>
+                </Button>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </li>
@@ -408,7 +439,7 @@ export default async function AntreanPage({
   const sorted = sortQueue(rows);
   const current = selectActiveQueueRow(sorted);
   const waiting = sorted.filter((row) => row.id !== current?.id);
-  const canTriage = CLINICAL_ROLES.includes(staff.role);
+  const canClinical = CLINICAL_ROLES.includes(staff.role);
 
   const query = q.trim().toLowerCase();
   const visibleWaiting = waiting.filter((row) => {
@@ -512,7 +543,7 @@ export default async function AntreanPage({
       )}
 
       <div className="grid items-stretch gap-5 lg:grid-cols-[minmax(0,1.62fr)_minmax(0,1fr)]">
-        <ActivePanel row={current} role={staff.role} canTriage={canTriage} />
+        <ActivePanel row={current} role={staff.role} canClinical={canClinical} />
 
         <Card className="flex flex-col gap-0 py-0">
           <div className="px-4 pt-4 pb-2">

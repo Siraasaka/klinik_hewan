@@ -1342,3 +1342,38 @@ Berikutnya (rencana yang sudah disepakati):
 - **Fase 4**: baris layanan non-klinis (grooming/penitipan/rawat inap/vaksin) -
   badge kategori, tanpa triase, tombol pindah ke modulnya dengan prefill;
   kunjungan ditutup dengan alasan "Dipindahkan ke modul ...", tampil di Riwayat.
+
+## M4.18 - Fase 2 antrean: status klinis pindah ke halaman periksa (30 Nov 2026)
+
+Branch `feat/antrean-fase2-halaman-periksa` (dari `feat/antrean-fase1-triase-panel`
+`0151b85`, belum di-merge, tanpa migrasi).
+
+- **`antreanTransitions(from, role, priority)`** di `src/lib/domain/queue.ts`:
+  saringan `availableTransitions` untuk UI antrean — menyembunyikan `treatment`
+  dan lompatan `in_exam` selain dari `checked_in`. Panel DAN baris antrean
+  memakainya; server tetap memvalidasi lewat `assertTransition` (3 unit test
+  baru di `queue.test.ts`).
+- **Tombol klinis pindah ke `/admin/medis?visit_id=`**: `Mulai periksa`
+  (triaged → in_exam), `Lanjut ke tindakan` (in_exam → treatment), `Selesai
+  periksa` (in_exam/treatment → awaiting_payment) dirender `TransitionForm`
+  untuk peran admin/dokter/paramedis. Hanya langkah maju — `treatment → in_exam`
+  dan `Batal` tidak ditawarkan di halaman periksa; "Selesai periksa" terakhir
+  tetap ada di panel antrean.
+- **Link "Buka pemeriksaan"** di panel dan baris antrean berstatus
+  triaged/in_exam/treatment, khusus peran klinis. `canTriage` → `canClinical`.
+- **`TransitionForm` pindah** ke `src/components/visit-transition-form.tsx`
+  dengan prop baru `labels?: Partial<Record<VisitStatus, string>>`, supaya
+  halaman medis tidak ikut membundel form check-in.
+- `transitionVisitAction` ikut `revalidatePath("/admin/medis")` selain
+  `/admin/antrean`; audit log tidak diubah.
+
+Verifikasi: `npm run check` hijau (336 test / 29 file, 56/56 SQL valid; 2 warning
+lama di `portal/tagihan`). E2E `visit-to-receipt` disesuaikan (panggil → triase
+di panel → buka medis → "Catat" → "Mulai periksa" → assert "Selesai periksa" →
+SOAP; langkah "Selesai periksa" terakhir tetap dari panel antrean), tapi belum
+dijalankan — butuh DB + dev server.
+
+Berikutnya (lanjutan rencana M4.17):
+
+- **Fase 3**: menu Rekam medis (tanpa `visit_id`) jadi arsip semua rekam medis +
+  pencarian.

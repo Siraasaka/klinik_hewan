@@ -1,5 +1,7 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import type { DiagnosisInput, TreatmentInput } from "@/lib/domain/medical-record";
+import { PAGE_SIZE } from "@/lib/domain/pagination";
+import { sanitizeSearch } from "@/lib/db/patients";
 
 /**
  * Satu-satunya lapisan akses database untuk rekam medis.
@@ -106,6 +108,88 @@ export async function getMedicalRecord(id: string): Promise<MedicalRecordRow | n
 
   if (error) throw new Error(`Gagal memuat rekam medis: ${error.message}`);
   return (data as MedicalRecordRow | null) ?? null;
+}
+
+export type MedicalRecordArchiveRow = {
+  id: string;
+  visit_id: string;
+  created_at: string;
+  assessment: string | null;
+  pet_name: string;
+  species: string;
+  client_name: string;
+  author_name: string | null;
+};
+
+export type MedicalRecordArchivePage = {
+  rows: MedicalRecordArchiveRow[];
+  total: number;
+};
+
+type RawArchiveRow = {
+  id: string;
+  visit_id: string;
+  created_at: string;
+  assessment: string | null;
+  pets:
+    | {
+        name: string;
+        species: string;
+        clients: { full_name: string } | { full_name: string }[] | null;
+      }
+    | {
+        name: string;
+        species: string;
+        clients: { full_name: string } | { full_name: string }[] | null;
+      }[];
+  staff: { full_name: string } | { full_name: string }[] | null;
+};
+
+/**
+ * Satu halaman arsip rekam medis (terbaru dulu), seluruh waktu.
+ * Pencarian menyaring nama hewan atau nama klien di server.
+ */
+export async function listMedicalRecordArchive(
+  query: string,
+  page: number,
+): Promise<MedicalRecordArchivePage> {
+  const supabase = await getSupabaseServerClient();
+  const q = sanitizeSearch(query);
+  const from = (page - 1) * PAGE_SIZE;
+
+  let request = supabase
+    .from("medical_records")
+    .select(
+      "id, visit_id, created_at, assessment, " +
+        "pets!inner(name, species, clients!inner(full_name)), staff:author_id(full_name)",
+      { count: "exact" },
+    )
+    .order("created_at", { ascending: false })
+    .range(from, from + PAGE_SIZE - 1);
+
+  if (q) {
+    request = request.or(`pets.name.ilike.%${q}%,pets.clients.full_name.ilike.%${q}%`);
+  }
+
+  const { data, count, error } = await request;
+  if (error) throw new Error(`Gagal memuat arsip rekam medis: ${error.message}`);
+
+  return {
+    total: count ?? 0,
+    rows: ((data ?? []) as unknown as RawArchiveRow[]).map((row) => {
+      const pet = one(row.pets);
+      return {
+        id: row.id,
+        visit_id: row.visit_id,
+        created_at: row.created_at,
+        assessment: row.assessment,
+        pet_name: pet?.name ?? "—",
+        species: pet?.species ?? "",
+        client_name: one(pet?.clients)?.full_name ?? "—",
+        author_name: one(row.staff)?.full_name ?? null,
+      };
+    }),
+  };
 }
 
 /** Baca diagnosis untuk satu rekam medis. */
