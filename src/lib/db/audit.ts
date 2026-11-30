@@ -61,3 +61,27 @@ export async function listAuditLogs(page: number): Promise<AuditLogPage> {
     })),
   };
 }
+
+/**
+ * Semua audit log yang masih tersimpan (maks. satu bulan berkat retensi),
+ * terlama dulu, untuk ekspor CSV. PostgREST membatasi 1000 baris per request.
+ */
+export async function listAllAuditLogs(): Promise<AuditLogRow[]> {
+  const supabase = await getSupabaseServerClient();
+  const rows: Omit<AuditLogRow, "actor_name">[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("audit_logs")
+      .select("id, actor_id, actor_role, action, entity_type, entity_id, before, after, ip, user_agent, created_at")
+      .order("id")
+      .range(from, from + 999);
+    if (error) throw new Error(`Gagal memuat audit log: ${error.message}`);
+    rows.push(...((data ?? []) as Omit<AuditLogRow, "actor_name">[]));
+    if (!data || data.length < 1000) break;
+  }
+
+  const { data: staff, error } = await supabase.from("staff").select("id, full_name");
+  if (error) throw new Error(`Gagal memuat nama pelaku: ${error.message}`);
+  const names = new Map((staff ?? []).map((m) => [m.id as string, m.full_name as string]));
+  return rows.map((row) => ({ ...row, actor_name: row.actor_id ? (names.get(row.actor_id) ?? null) : null }));
+}
