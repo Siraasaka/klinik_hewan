@@ -157,18 +157,34 @@ export async function listMedicalRecordArchive(
   const q = sanitizeSearch(query);
   const from = (page - 1) * PAGE_SIZE;
 
+  // PostgREST menolak kolom relasi di dalam logic tree `or`, jadi pencarian
+  // disaring lewat view direktori dulu (pola sama dengan `searchPatients`).
+  // shortcut: maksimal 200 hewan per pencarian, cukup untuk satu klinik.
+  let petIds: string[] | null = null;
+  if (q) {
+    const { data: matches, error: matchError } = await supabase
+      .from("v_patient_directory")
+      .select("pet_id")
+      .or(`pet_name.ilike.%${q}%,client_name.ilike.%${q}%`)
+      .limit(200);
+
+    if (matchError) throw new Error(`Gagal mencari arsip rekam medis: ${matchError.message}`);
+    petIds = (matches ?? []).map((row) => row.pet_id as string);
+    if (petIds.length === 0) return { rows: [], total: 0 };
+  }
+
   let request = supabase
     .from("medical_records")
     .select(
       "id, visit_id, created_at, assessment, " +
-        "pets!inner(name, species, clients!inner(full_name)), staff:author_id(full_name)",
+        "pets!inner(name, species, clients(full_name)), staff:author_id(full_name)",
       { count: "exact" },
     )
     .order("created_at", { ascending: false })
     .range(from, from + PAGE_SIZE - 1);
 
-  if (q) {
-    request = request.or(`pets.name.ilike.%${q}%,pets.clients.full_name.ilike.%${q}%`);
+  if (petIds) {
+    request = request.in("pet_id", petIds);
   }
 
   const { data, count, error } = await request;
