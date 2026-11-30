@@ -8,6 +8,9 @@ import {
   insertGroomingBooking,
   transitionGroomingBooking,
 } from "@/lib/db/grooming";
+import { assertVisitTransferable, closeTransferredVisit } from "@/lib/db/queue";
+import { idSchema } from "@/lib/domain/patient";
+import { serviceModule } from "@/lib/domain/visit-transfer";
 import {
   GroomingError,
   assertGroomingTransition,
@@ -43,8 +46,19 @@ export async function createGroomingBookingAction(
     });
   }
 
+  const visitId = text(formData, "visit_id");
+  const transfer = idSchema.safeParse(visitId).success ? visitId : null;
+  const target = serviceModule("grooming")!;
+  if (transfer) {
+    try {
+      await assertVisitTransferable(transfer, target);
+    } catch (error) {
+      return fail(path, { ok: false, message: (error as Error).message });
+    }
+  }
+
   try {
-    const result = await insertGroomingBooking(parsed.data, g.staff.id);
+    const result = await insertGroomingBooking(parsed.data, g.staff.id, transfer);
     await writeAudit({
       actorId: g.staff.id,
       actorRole: g.staff.role,
@@ -53,6 +67,19 @@ export async function createGroomingBookingAction(
       entityId: result.id,
       after: result,
     });
+
+    const closed = transfer ? await closeTransferredVisit(transfer, target) : null;
+    if (transfer && closed) {
+      await writeAudit({
+        actorId: g.staff.id,
+        actorRole: g.staff.role,
+        action: "visit.transfer",
+        entityType: "visits",
+        entityId: transfer,
+        before: { status: closed.from },
+        after: { status: "cancelled", reason: closed.reason, module: target.label },
+      });
+    }
   } catch (error) {
     console.error("[grooming.create]", error);
     if (error instanceof GroomingError) return fail(path, { ok: false, message: error.message });
@@ -60,6 +87,7 @@ export async function createGroomingBookingAction(
   }
 
   revalidatePath(path);
+  revalidatePath("/admin/antrean");
   return { ok: true, message: "Jadwal grooming tersimpan." };
 }
 

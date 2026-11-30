@@ -48,10 +48,15 @@ function formatDate(value: string | null) {
   }).format(new Date(value));
 }
 
-export default async function BoardingPage() {
+export default async function BoardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ visit_id?: string; pet_id?: string; kind?: string }>;
+}) {
   await connection();
   const staff = await requireStaff();
   const today = todayWib();
+  const { visit_id: visitId = "", pet_id: petId = "", kind = "" } = await searchParams;
   const [pets, stays, kennels, visits] = await Promise.all([
     listOwnerPetOptions(),
     listBoardingStays(),
@@ -106,12 +111,19 @@ export default async function BoardingPage() {
         title="Rawat inap & penitipan"
         description="Kandang, hewan yang sedang dirawat, dan catatan harian."
       >
-        <FormSheet label="Rawat inap baru" title="Rawat inap baru">
+        <FormSheet
+          label="Rawat inap baru"
+          title="Rawat inap baru"
+          defaultOpen={Boolean(visitId)}
+        >
           <CreateStayForm
             pets={pets}
             kennels={availableKennels}
             visits={visits}
             today={today}
+            defaultPetId={petId}
+            defaultVisitId={visitId}
+            defaultKind={kind === "penitipan" ? "penitipan" : "inap"}
           />
         </FormSheet>
         {canManageKennels && (

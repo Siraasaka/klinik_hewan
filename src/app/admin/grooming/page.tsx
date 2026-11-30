@@ -32,11 +32,17 @@ function formatDateTime(value: string) {
   }).format(new Date(value));
 }
 
-export default async function GroomingPage() {
+export default async function GroomingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ visit_id?: string; pet_id?: string; service_id?: string }>;
+}) {
   await connection();
   const staff = await requireStaff();
   const canWrite = (writeRoles as readonly string[]).includes(staff.role);
   const today = todayWib();
+  const { visit_id: visitId = "", pet_id: petId = "", service_id: serviceId = "" } =
+    await searchParams;
 
   const [pets, services, groomers, bookings] = await Promise.all([
     listOwnerPetOptions(),
@@ -61,12 +67,15 @@ export default async function GroomingPage() {
         description="Jadwal grooming, groomer, dan statusnya."
       >
         {canWrite && (
-          <FormSheet label="Jadwalkan grooming">
+          <FormSheet label="Jadwalkan grooming" defaultOpen={Boolean(visitId)}>
             <GroomingForm
               pets={pets}
               services={services}
               groomers={groomers}
               defaultSchedule={`${today}T09:00`}
+              defaultPetId={petId}
+              defaultServiceId={serviceId}
+              visitId={visitId}
             />
           </FormSheet>
         )}

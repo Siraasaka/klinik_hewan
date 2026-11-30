@@ -1343,68 +1343,109 @@ Berikutnya (rencana yang sudah disepakati):
   badge kategori, tanpa triase, tombol pindah ke modulnya dengan prefill;
   kunjungan ditutup dengan alasan "Dipindahkan ke modul ...", tampil di Riwayat.
 
-## M4.18 - Fase 2 antrean: status klinis pindah ke halaman periksa (30 Nov 2026)
+## M4.18 - Fase 2 antrean: status klinis pindah ke halaman periksa (30 Nov 2026)
+
+Branch `feat/antrean-fase2-halaman-periksa` (dari `feat/antrean-fase1-triase-panel`
+`0151b85`, belum di-merge, tanpa migrasi).
+
+- **`antreanTransitions(from, role, priority)`** di `src/lib/domain/queue.ts`:
+  saringan `availableTransitions` untuk UI antrean — menyembunyikan `treatment`
+  dan lompatan `in_exam` selain dari `checked_in`. Panel DAN baris antrean
+  memakainya; server tetap memvalidasi lewat `assertTransition` (3 unit test
+  baru di `queue.test.ts`).
+- **Tombol klinis pindah ke `/admin/medis?visit_id=`**: `Mulai periksa`
+  (triaged → in_exam), `Lanjut ke tindakan` (in_exam → treatment), `Selesai
+  periksa` (in_exam/treatment → awaiting_payment) dirender `TransitionForm`
+  untuk peran admin/dokter/paramedis. Hanya langkah maju — `treatment → in_exam`
+  dan `Batal` tidak ditawarkan di halaman periksa; "Selesai periksa" terakhir
+  tetap ada di panel antrean.
+- **Link "Buka pemeriksaan"** di panel dan baris antrean berstatus
+  triaged/in_exam/treatment, khusus peran klinis. `canTriage` → `canClinical`.
+- **`TransitionForm` pindah** ke `src/components/visit-transition-form.tsx`
+  dengan prop baru `labels?: Partial<Record<VisitStatus, string>>`, supaya
+  halaman medis tidak ikut membundel form check-in.
+- `transitionVisitAction` ikut `revalidatePath("/admin/medis")` selain
+  `/admin/antrean`; audit log tidak diubah.
+
+Verifikasi: `npm run check` hijau (336 test / 29 file, 56/56 SQL valid; 2 warning
+lama di `portal/tagihan`). E2E `visit-to-receipt` disesuaikan (panggil → triase
+di panel → buka medis → "Catat" → "Mulai periksa" → assert "Selesai periksa" →
+SOAP; langkah "Selesai periksa" terakhir tetap dari panel antrean), tapi belum
+dijalankan — butuh DB + dev server.
+
+Berikutnya (lanjutan rencana M4.17):
+
+- **Fase 3**: menu Rekam medis (tanpa `visit_id`) jadi arsip semua rekam medis +
+  pencarian.
+
+## M4.19 - Fase 3 antrean: menu Rekam medis jadi arsip (30 Nov 2026)
+
+Branch `feat/antrean-fase3-arsip-medis` (dari Fase 2, tanpa migrasi).
+
+- **`/admin/medis` tanpa `visit_id` = arsip**, bukan lagi daftar antrean hari
+  ini: seluruh rekam medis sepanjang waktu, terbaru dulu, 20 baris per halaman
+  memakai komponen `Pagination` yang sudah ada (`PAGE_SIZE` + `parsePage`).
+- **`listMedicalRecordArchive(query, page)`** di `src/lib/db/medical-records.ts`:
+  embed `pets`/`clients`/`staff:author_id`, hitung total, pencarian server-side
+  nama hewan atau klien lewat `v_patient_directory` + `sanitizeSearch`
+  (PostgREST menolak kolom relasi di dalam logic tree `or`).
+- **Setiap baris membuka ruang periksa** `/admin/medis?visit_id=`; tombol
+  "Kembali" di ruang periksa menuju arsip.
+- **Ruang periksa tidak berubah**: peran tetap `READ_ROLES`
+  (admin/dokter/paramedis), RLS `medical_records`/`diagnoses`/`treatments` dan
+  alur baca (`getVisitForMedicalRecord`, `listMedicalRecordsByVisit`) tidak
+  disentuh.
+- **E2E** `visit-to-receipt`: ruang periksa dibuka dari link "Buka pemeriksaan"
+  di panel antrean (kunjungan baru belum punya catatan, jadi belum ada di arsip).
+
+Tanpa migrasi: index pencarian belum perlu untuk satu klinik; baca lintas peran
+sudah diatur policy 0039. Verifikasi: `npm run check` hijau (336 test / 29 file,
+56/56 SQL valid; 2 warning lama di `portal/tagihan`). E2E belum dijalankan
+(butuh DB + dev server).
+
+Berikutnya (rencana yang sudah disepakati):
+
+- **Fase 4**: baris layanan non-klinis (grooming/penitipan/rawat inap/vaksin) —
+  badge kategori, tanpa triase, tombol pindah ke modulnya dengan prefill;
+  kunjungan ditutup dengan alasan "Dipindahkan ke modul ...", tampil di Riwayat.
 
-Branch `feat/antrean-fase2-halaman-periksa` (dari `feat/antrean-fase1-triase-panel`
-`0151b85`, belum di-merge, tanpa migrasi).
-
-- **`antreanTransitions(from, role, priority)`** di `src/lib/domain/queue.ts`:
-  saringan `availableTransitions` untuk UI antrean — menyembunyikan `treatment`
-  dan lompatan `in_exam` selain dari `checked_in`. Panel DAN baris antrean
-  memakainya; server tetap memvalidasi lewat `assertTransition` (3 unit test
-  baru di `queue.test.ts`).
-- **Tombol klinis pindah ke `/admin/medis?visit_id=`**: `Mulai periksa`
-  (triaged → in_exam), `Lanjut ke tindakan` (in_exam → treatment), `Selesai
-  periksa` (in_exam/treatment → awaiting_payment) dirender `TransitionForm`
-  untuk peran admin/dokter/paramedis. Hanya langkah maju — `treatment → in_exam`
-  dan `Batal` tidak ditawarkan di halaman periksa; "Selesai periksa" terakhir
-  tetap ada di panel antrean.
-- **Link "Buka pemeriksaan"** di panel dan baris antrean berstatus
-  triaged/in_exam/treatment, khusus peran klinis. `canTriage` → `canClinical`.
-- **`TransitionForm` pindah** ke `src/components/visit-transition-form.tsx`
-  dengan prop baru `labels?: Partial<Record<VisitStatus, string>>`, supaya
-  halaman medis tidak ikut membundel form check-in.
-- `transitionVisitAction` ikut `revalidatePath("/admin/medis")` selain
-  `/admin/antrean`; audit log tidak diubah.
-
-Verifikasi: `npm run check` hijau (336 test / 29 file, 56/56 SQL valid; 2 warning
-lama di `portal/tagihan`). E2E `visit-to-receipt` disesuaikan (panggil → triase
-di panel → buka medis → "Catat" → "Mulai periksa" → assert "Selesai periksa" →
-SOAP; langkah "Selesai periksa" terakhir tetap dari panel antrean), tapi belum
-dijalankan — butuh DB + dev server.
-
-Berikutnya (lanjutan rencana M4.17):
-
-- **Fase 3**: menu Rekam medis (tanpa `visit_id`) jadi arsip semua rekam medis +
-  pencarian.
-
-## M4.19 - Fase 3 antrean: menu Rekam medis jadi arsip (30 Nov 2026)
-
-Branch `feat/antrean-fase3-arsip-medis` (dari Fase 2, tanpa migrasi).
-
-- **`/admin/medis` tanpa `visit_id` = arsip**, bukan lagi daftar antrean hari
-  ini: seluruh rekam medis sepanjang waktu, terbaru dulu, 20 baris per halaman
-  memakai komponen `Pagination` yang sudah ada (`PAGE_SIZE` + `parsePage`).
-- **`listMedicalRecordArchive(query, page)`** di `src/lib/db/medical-records.ts`:
-  embed `pets`/`clients`/`staff:author_id`, hitung total, pencarian server-side
-  nama hewan atau klien lewat `v_patient_directory` + `sanitizeSearch`
-  (PostgREST menolak kolom relasi di dalam logic tree `or`).
-- **Setiap baris membuka ruang periksa** `/admin/medis?visit_id=`; tombol
-  "Kembali" di ruang periksa menuju arsip.
-- **Ruang periksa tidak berubah**: peran tetap `READ_ROLES`
-  (admin/dokter/paramedis), RLS `medical_records`/`diagnoses`/`treatments` dan
-  alur baca (`getVisitForMedicalRecord`, `listMedicalRecordsByVisit`) tidak
-  disentuh.
-- **E2E** `visit-to-receipt`: ruang periksa dibuka dari link "Buka pemeriksaan"
-  di panel antrean (kunjungan baru belum punya catatan, jadi belum ada di arsip).
-
-Tanpa migrasi: index pencarian belum perlu untuk satu klinik; baca lintas peran
-sudah diatur policy 0039. Verifikasi: `npm run check` hijau (336 test / 29 file,
-56/56 SQL valid; 2 warning lama di `portal/tagihan`). E2E belum dijalankan
-(butuh DB + dev server).
-
-Berikutnya (rencana yang sudah disepakati):
-
-- **Fase 4**: baris layanan non-klinis (grooming/penitipan/rawat inap/vaksin) —
-  badge kategori, tanpa triase, tombol pindah ke modulnya dengan prefill;
-  kunjungan ditutup dengan alasan "Dipindahkan ke modul ...", tampil di Riwayat.
+## M4.20 - Fase 4 antrean: baris layanan non-klinis + pindah modul (30 Nov 2026)
+
+Branch `feat/antrean-fase4-layanan-nonklinis` (worktree sendiri, dari
+`feat/antrean-fase1-triase-panel`; Fase 2/3 belum merge). Migrasi `0057`
+**belum di-apply via MCP**.
+
+- **Domain baru** `src/lib/domain/visit-transfer.ts` (+ test 109 baris):
+  `serviceModule` kategori → modul, `isClinicalService`, `matchesModule`,
+  guard `assertVisitUntouched`/`assertTransferAllowed` (hanya status
+  `checked_in` dan nol isi klinis: tanda vital/SOAP/invoice/resep),
+  `transferReason`/`isTransferred`, `transferHref`, `matchVaccineProgram`.
+- **Baris antrean** (`src/app/admin/antrean/page.tsx`): badge kategori layanan
+  di baris & panel, layanan non-klinis tanpa triase, tombol "Pindah ke …" yang
+  membuka modul tujuan dengan `visit_id`/`pet_id`/`service_id` (+`kind` untuk
+  penitipan), badge "Dipindah" di Riwayat, pencarian ikut `service_name`.
+- **Penutupan kunjungan terjadi di modul tujuan** setelah insert berhasil:
+  `assertVisitTransferable` (guard, bila kategori cocok modul) → insert →
+  `closeTransferredVisit` → `audit_logs` `visit.transfer`. Bila kategori kunjungan
+  bukan modul tujuan, `null` dikembalikan → perilaku lama (tautan kunjungan
+  untuk invoice) tetap berlaku. Kunjungan jadi `cancelled` +
+  `cancellation_reason = "Dipindahkan ke modul <Label>"`.
+- **Prefill**: `FormSheet` dapat `defaultOpen`; grooming/vaksinasi/rawat-inap
+  membaca `searchParams` dan mengisi form (hewan, layanan, jenis hunian).
+  Program vaksin dipetakan heuristik `matchVaccineProgram` (awalan nama
+  program, mis. "Vaksin F4" → "Vaksin F4 (Feline)") — tidak ada kolom pemetaan
+  service→program; bila tidak cocok, staf memilih manual.
+- **Migrasi `0057_queue_service_transfer.sql`**: `grooming_bookings.visit_id`
+  (+FK, +index) dan view `v_visit_queue` bertambah `pet_id`, `service_id`,
+  `service_name`, `service_category`. Kolom baru di tabel lama → RLS/GRANT tidak
+  berubah; alasan penutupan memakai `visits.cancellation_reason` (sudah ada).
+- Guard resepsionis terhadap `medical_records` (RLS ketat) ditutup oleh syarat
+  status `checked_in`: kunjungan yang sudah punya rekam medis berarti sudah
+  `in_exam`+ dan ditolak guard.
+
+Verifikasi: `npm run check` hijau (typecheck, lint 2 warning lama, 347 test /
+30 file, `validate:sql` 57/57). Diff ter-track 327+/33- plus domain+test+migrasi
+baru. E2E tidak diubah (hanya mengaliri jalur klinis, tidak ada baris berubah);
+belum dijalankan (butuh DB + dev server).
+
+Berikutnya: apply `0057` via MCP bila diminta, merge Fase 1-4.
