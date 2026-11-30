@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CircleAlert, QrCode } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,6 +7,7 @@ import { getPortalInvoice, listPortalInvoiceItems } from "@/lib/db/portal";
 import { INVOICE_STATUS_LABEL, type InvoiceStatus, remainingAmount } from "@/lib/domain/billing";
 import { formatRupiah } from "@/lib/domain/money";
 import { getPaymentProvider } from "@/lib/providers/payment";
+import { BackLink } from "@/components/back-link";
 
 
 export const instant = false;
@@ -33,7 +33,7 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
   const status = (invoice.status in INVOICE_STATUS_LABEL ? invoice.status : "draft") as InvoiceStatus;
 
   return <div className="mx-auto max-w-3xl space-y-5">
-    <Button variant="ghost" size="sm" className="-ml-2" asChild><Link href="/portal/tagihan"><ArrowLeft className="size-4" />Tagihan</Link></Button>
+    <Button variant="ghost" size="sm" className="-ml-2" asChild><BackLink href="/portal/tagihan"><ArrowLeft className="size-4" />Kembali</BackLink></Button>
     <div><h1 className="font-heading text-2xl font-semibold">{invoice.number}</h1><p className="text-muted-foreground text-sm">{invoice.pet_name ?? "Kunjungan"} · {INVOICE_STATUS_LABEL[status]}</p></div>
     <Card><CardHeader><CardTitle className="text-base">Rincian tagihan</CardTitle></CardHeader><CardContent className="space-y-2">
       {items.map((item) => <div key={item.id} className="flex justify-between gap-4 border-b py-2 text-sm"><span>{item.description} × {item.quantity}</span><span className="tabular-nums">{formatRupiah(item.line_total)}</span></div>)}

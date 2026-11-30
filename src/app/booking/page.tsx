@@ -26,6 +26,7 @@ import { getSession, hasAuthCookie } from "@/lib/auth/session";
 import { getOwnerWithPets } from "@/lib/db/patients";
 import type { BookingPrefill } from "./forms";
 import { BookingPicker } from "./picker";
+import { BackLink } from "@/components/back-link";
 
 export const instant = false;
 
@@ -42,23 +43,23 @@ type BookingSearch = {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function PageShell({ children }: { children: React.ReactNode }) {
+function PageShell({ children, home = "/" }: { children: React.ReactNode; home?: string }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 md:px-6">
-        <Link href="/" className="flex items-center gap-2">
+        <Link href={home} className="flex items-center gap-2">
           <span className="bg-primary text-primary-foreground grid size-8 place-items-center rounded-lg">
             <PawPrint className="size-4" />
           </span>
           <span className="font-heading font-semibold">Klinik Hewan</span>
         </Link>
-        <Link
-          href="/"
+        <BackLink
+          href={home}
           className="text-muted-foreground hover:text-foreground flex items-center gap-1.5 text-sm"
         >
           <ArrowLeft className="size-4" />
           Kembali
-        </Link>
+        </BackLink>
       </header>
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 md:px-6 md:py-10">
@@ -207,7 +208,7 @@ export default async function BookingPage({
   }
 
   return (
-    <PageShell>
+    <PageShell home={prefill ? "/portal/booking" : "/"}>
       <div>
         <h1 className="font-heading text-3xl font-semibold tracking-tight">Booking jadwal</h1>
         <p className="text-muted-foreground mt-2 max-w-xl">

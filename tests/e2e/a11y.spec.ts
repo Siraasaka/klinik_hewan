@@ -12,7 +12,7 @@ const ADMIN = [
   "/admin/grooming", "/admin/kasir", "/admin/laporan", "/admin/pengingat", "/admin/pegawai",
   "/admin/pengaturan", "/admin/audit-log",
 ];
-const PORTAL = ["/portal", "/portal/booking", "/portal/riwayat", "/portal/tagihan", "/portal/akun"];
+const PORTAL = ["/portal", "/portal/booking", "/portal/tagihan", "/portal/akun"];
 
 async function login(page: Page, email: string) {
   await page.goto("/masuk");

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
@@ -6,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PrintButton } from "@/components/print-button";
 import { requireStaff } from "@/lib/auth/session";
 import { getVaccinationCard } from "@/lib/db/vaccinations";
+import { BackLink } from "@/components/back-link";
 
 export const instant = false;
 
@@ -25,7 +25,7 @@ export default async function VaccinationCardPage({ params }: { params: Promise<
   return <div className="mx-auto w-full max-w-4xl space-y-4">
     <style>{`@page { size: A4 portrait; margin: 12mm; } @media print { html, body { background: #fff !important; } .vaccine-card { box-shadow: none !important; border: 1px solid #111 !important; } }`}</style>
     <div className="flex items-center justify-between gap-2 print:hidden">
-      <Button variant="ghost" size="sm" asChild><Link href="/admin/vaksinasi"><ArrowLeft className="size-4" />Kembali</Link></Button>
+      <Button variant="ghost" size="sm" asChild><BackLink href="/admin/vaksinasi"><ArrowLeft className="size-4" />Kembali</BackLink></Button>
       <PrintButton />
     </div>
     <article className="vaccine-card space-y-6 bg-white p-8 text-black shadow-sm ring-1 ring-black/10 print:p-8">

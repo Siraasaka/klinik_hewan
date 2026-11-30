@@ -1,6 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, CalendarPlus, ChevronRight, LogOut, Syringe } from "lucide-react";
+import { ArrowLeft, CalendarPlus, ChevronRight, Clock, LogOut } from "lucide-react";
+import { BackLink } from "@/components/back-link";
 import { VisitStatusBadge } from "@/components/visit-status-badge";
 import { cn } from "@/lib/utils";
 import type { VisitStatus } from "@/lib/domain/visit-status";
@@ -9,49 +10,20 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requirePortalOwner } from "@/lib/auth/session";
 import { getOwnerWithPets } from "@/lib/db/patients";
-import { listPortalInvoices, listPortalVisits } from "@/lib/db/portal";
-import { listVaccinations } from "@/lib/db/vaccinations";
+import {
+  listMyBookingRequests,
+  listPortalInvoices,
+  listPortalVisits,
+  type PortalBookingRequest,
+} from "@/lib/db/portal";
 import { INVOICE_STATUS_LABEL, type InvoiceStatus } from "@/lib/domain/billing";
 import { formatRupiah } from "@/lib/domain/money";
 import { AddPetSheet, EditProfileSheet } from "../akun-forms";
 
-const SECTIONS: Record<string, { title: string; description: string; items: string[] }> = {
-  booking: {
-    title: "Booking",
-    description: "Pilih hewan, layanan, dokter, dan waktu.",
-    items: [
-      "Slot yang tersedia sesuai jadwal dokter",
-      "Konfirmasi lewat WhatsApp",
-      "Ubah jadwal tanpa menelepon klinik",
-    ],
-  },
-  riwayat: {
-    title: "Riwayat",
-    description: "Semua kunjungan, resep, dan vaksin per hewan.",
-    items: [
-      "Timeline kunjungan",
-      "Kartu vaksin digital (PDF)",
-      "Resep dan instruksi obat",
-    ],
-  },
-  tagihan: {
-    title: "Tagihan",
-    description: "Invoice terbuka dan riwayat pembayaran.",
-    items: [
-      "Rincian layanan dan obat",
-      "QRIS atau transfer",
-      "Unduh struk",
-    ],
-  },
-  akun: {
-    title: "Akun",
-    description: "Data kontak dan hewan.",
-    items: [
-      "Ubah nomor WhatsApp",
-      "Tambah atau arsipkan hewan",
-      "Keluar dari akun",
-    ],
-  },
+const SECTIONS: Record<string, { title: string; description: string }> = {
+  booking: { title: "Booking", description: "Buat booking baru dan pantau statusnya." },
+  tagihan: { title: "Tagihan", description: "Invoice terbuka dan riwayat pembayaran." },
+  akun: { title: "Akun", description: "Data kontak dan hewan." },
 };
 
 export const instant = false;
@@ -62,18 +34,24 @@ export default async function PortalSectionPage({
   params: Promise<{ section: string }>;
 }) {
   const { section } = await params;
+  // Riwayat digabung ke halaman Booking.
+  if (section === "riwayat") redirect("/portal/booking");
   const spec = SECTIONS[section];
   if (!spec) notFound();
   const session = await requirePortalOwner();
-  const dateTimeFormat = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta" });
+  const dateTimeFormat = new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  });
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <Button variant="ghost" size="sm" className="-ml-2 md:hidden" asChild>
-        <Link href="/portal">
+        <BackLink href="/portal">
           <ArrowLeft className="size-4" />
-          Beranda
-        </Link>
+          Kembali
+        </BackLink>
       </Button>
 
       <div>
@@ -81,27 +59,10 @@ export default async function PortalSectionPage({
         <p className="text-muted-foreground mt-1 text-sm">{spec.description}</p>
       </div>
 
-      {section === "riwayat" ? (
-        <HistoryContent ownerId={session.ownerId} dateTimeFormat={dateTimeFormat} />
-      ) : section === "tagihan" ? (
+      {section === "tagihan" ? (
         <InvoiceContent />
       ) : section === "booking" ? (
-        <Card>
-          <CardContent className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
-            <span className="bg-accent text-accent-foreground grid size-12 shrink-0 place-items-center rounded-xl">
-              <CalendarPlus className="size-6" />
-            </span>
-            <div className="flex-1">
-              <p className="font-semibold">Booking jadwal dokter</p>
-              <p className="text-muted-foreground text-sm">
-                Pilih tanggal dan jam yang kosong. Konfirmasi dikirim lewat WhatsApp.
-              </p>
-            </div>
-            <Button asChild>
-              <Link href="/booking">Pilih jadwal</Link>
-            </Button>
-          </CardContent>
-        </Card>
+        <BookingContent dateTimeFormat={dateTimeFormat} />
       ) : (
         <AccountContent ownerId={session.ownerId} />
       )}
@@ -109,64 +70,134 @@ export default async function PortalSectionPage({
   );
 }
 
-async function HistoryContent({
-  ownerId,
-  dateTimeFormat,
+const REQUEST_BADGE: Record<PortalBookingRequest["status"], { label: string; tone: string }> = {
+  pending: { label: "Menunggu persetujuan", tone: "bg-warning/15 text-warning" },
+  rejected: { label: "Ditolak", tone: "bg-destructive/10 text-destructive" },
+  cancelled: { label: "Dibatalkan", tone: "bg-muted text-muted-foreground" },
+};
+
+function StatusPill({ label, tone }: { label: string; tone: string }) {
+  return (
+    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap", tone)}>
+      {label}
+    </span>
+  );
+}
+
+function BookingLine({
+  petName,
+  service,
+  when,
+  extra,
+  badge,
 }: {
-  ownerId: string;
-  dateTimeFormat: Intl.DateTimeFormat;
+  petName: string;
+  service: string;
+  when: string;
+  extra?: string | null;
+  badge: React.ReactNode;
 }) {
-  const [visits, owner] = await Promise.all([listPortalVisits(), getOwnerWithPets(ownerId)]);
-  const vaccinations = (await Promise.all((owner?.pets ?? []).map((pet) => listVaccinations(pet.id)))).flat();
+  return (
+    <li className="flex items-start justify-between gap-3 px-4 py-3">
+      <div className="min-w-0">
+        <p className="font-medium">
+          {petName} <span className="text-muted-foreground font-normal">· {service}</span>
+        </p>
+        <p className="text-muted-foreground tabular text-xs">{when}</p>
+        {extra && <p className="mt-1 text-sm">{extra}</p>}
+      </div>
+      {badge}
+    </li>
+  );
+}
+
+/**
+ * Booking klien di satu halaman: tombol booking baru, permintaan yang masih
+ * menunggu persetujuan klinik, lalu riwayat (kunjungan + permintaan ditolak).
+ */
+async function BookingContent({ dateTimeFormat }: { dateTimeFormat: Intl.DateTimeFormat }) {
+  const [requests, visits] = await Promise.all([listMyBookingRequests(), listPortalVisits()]);
+  const pending = requests.filter((request) => request.status === "pending");
+  const history = [
+    ...visits.map((visit) => ({ kind: "visit" as const, at: visit.scheduled_at ?? visit.created_at, visit })),
+    ...requests
+      .filter((request) => request.status !== "pending")
+      .map((request) => ({ kind: "request" as const, at: request.scheduled_at, request })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
+  const when = (iso: string) => dateTimeFormat.format(new Date(iso));
+
   return (
     <div className="space-y-5">
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Syringe className="text-primary size-4" />
-            Kartu vaksin
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-2 sm:grid-cols-2">
-          {owner?.pets.map((pet) => (
-            <Link
-              key={pet.id}
-              href={`/portal/vaksin/${pet.id}`}
-              className="hover:border-primary flex h-14 items-center justify-between rounded-lg border px-4 text-sm transition-colors"
-            >
-              <span>
-                <span className="font-medium">{pet.name}</span>
-                <span className="text-muted-foreground"> · {vaccinations.filter((item) => item.pet_id === pet.id).length} vaksin</span>
-              </span>
-              <ChevronRight className="text-muted-foreground size-4" />
-            </Link>
-          ))}
+        <CardContent className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+          <span className="bg-accent text-accent-foreground grid size-12 shrink-0 place-items-center rounded-xl">
+            <CalendarPlus className="size-6" />
+          </span>
+          <div className="flex-1">
+            <p className="font-semibold">Booking jadwal dokter</p>
+            <p className="text-muted-foreground text-sm">Pilih tanggal dan jam yang kosong.</p>
+          </div>
+          <Button asChild>
+            <Link href="/booking">Booking baru</Link>
+          </Button>
         </CardContent>
       </Card>
 
+      {pending.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Clock className="text-warning size-4" />
+              Menunggu persetujuan
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-0">
+            <ul className="divide-y">
+              {pending.map((request) => (
+                <BookingLine
+                  key={request.id}
+                  petName={request.pet_name}
+                  service={request.service_name ?? "Konsultasi"}
+                  when={`${when(request.scheduled_at)} · ${request.doctor_name ?? "Dokter"}`}
+                  extra={request.reference}
+                  badge={<StatusPill {...REQUEST_BADGE.pending} />}
+                />
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Riwayat kunjungan</CardTitle>
+          <CardTitle className="text-base">Riwayat booking</CardTitle>
         </CardHeader>
         <CardContent className="px-0">
-          {visits.length === 0 ? (
-            <p className="text-muted-foreground px-4 text-sm">Belum ada riwayat kunjungan.</p>
+          {history.length === 0 ? (
+            <p className="text-muted-foreground px-4 text-sm">Belum ada booking.</p>
           ) : (
             <ul className="divide-y">
-              {visits.map((visit) => (
-                <li key={visit.id} className="flex items-start justify-between gap-3 px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="font-medium">
-                      {visit.pet_name} <span className="text-muted-foreground font-normal">· {visit.service_name ?? "Kunjungan"}</span>
-                    </p>
-                    <p className="text-muted-foreground tabular text-xs">
-                      {dateTimeFormat.format(new Date(visit.scheduled_at ?? visit.created_at))}
-                    </p>
-                    {visit.chief_complaint && <p className="mt-1 text-sm">{visit.chief_complaint}</p>}
-                  </div>
-                  <VisitStatusBadge status={visit.status as VisitStatus} />
-                </li>
-              ))}
+              {history.map((item) =>
+                item.kind === "visit" ? (
+                  <BookingLine
+                    key={item.visit.id}
+                    petName={item.visit.pet_name}
+                    service={item.visit.service_name ?? "Kunjungan"}
+                    when={when(item.at)}
+                    extra={item.visit.chief_complaint}
+                    badge={<VisitStatusBadge status={item.visit.status as VisitStatus} />}
+                  />
+                ) : (
+                  <BookingLine
+                    key={item.request.id}
+                    petName={item.request.pet_name}
+                    service={item.request.service_name ?? "Konsultasi"}
+                    when={when(item.at)}
+                    extra={item.request.decision_note ? `Alasan: ${item.request.decision_note}` : null}
+                    badge={<StatusPill {...REQUEST_BADGE[item.request.status]} />}
+                  />
+                ),
+              )}
             </ul>
           )}
         </CardContent>

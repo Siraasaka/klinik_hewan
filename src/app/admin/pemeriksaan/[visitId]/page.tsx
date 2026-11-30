@@ -1,5 +1,4 @@
 import { connection } from "next/server";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Check, FileText, HeartPulse, Pill, Stethoscope } from "lucide-react";
 import { VisitStatusBadge } from "@/components/visit-status-badge";
@@ -37,6 +36,7 @@ import {
   SoapForm,
 } from "../../medis/forms";
 import { EXAM_ROLES, NoAccess } from "../ui";
+import { BackLink } from "@/components/back-link";
 
 export const instant = false;
 
@@ -207,13 +207,13 @@ export default async function RuangPeriksaPage({ params }: { params: Promise<{ v
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5">
-      <Link
+      <BackLink
         href="/admin/pemeriksaan"
         className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5 text-sm"
       >
         <ArrowLeft className="size-4" />
-        Pemeriksaan
-      </Link>
+        Kembali
+      </BackLink>
 
       {/* Kepala pasien: identitas, tahap, dan langkah berikutnya. */}
       <Card className={cn("gap-0 overflow-hidden py-0", visit.priority && "border-danger/40")}>
