@@ -1411,9 +1411,9 @@ Berikutnya (rencana yang sudah disepakati):
 
 ## M4.20 - Fase 4 antrean: baris layanan non-klinis + pindah modul (30 Nov 2026)
 
-Branch `feat/antrean-fase4-layanan-nonklinis` (worktree sendiri, dari
-`feat/antrean-fase1-triase-panel`; Fase 2/3 belum merge). Migrasi `0057`
-**belum di-apply via MCP**.
+Branch `feat/antrean-fase4-layanan-nonklinis` (worktree sendiri, dari
+`feat/antrean-fase1-triase-panel`; Fase 2/3 belum merge). Migrasi `0057`
+sudah diterapkan ke Supabase live via MCP (30 Nov 2026).
 
 - **Domain baru** `src/lib/domain/visit-transfer.ts` (+ test 109 baris):
   `serviceModule` kategori → modul, `isClinicalService`, `matchesModule`,
@@ -1448,4 +1448,11 @@ Verifikasi: `npm run check` hijau (typecheck, lint 2 warning lama, 347 test /
 baru. E2E tidak diubah (hanya mengaliri jalur klinis, tidak ada baris berubah);
 belum dijalankan (butuh DB + dev server).
 
-Berikutnya: apply `0057` via MCP bila diminta, merge Fase 1-4.
+Berikutnya: merge Fase 1-4 — **selesai** di `master` (merge `3f3547f`, 30 Nov
+2026). Konflik `antrean/page.tsx` diselesaikan: `rowTransitions` berbasis
+`antreanTransitions` (Fase 2) lalu menyisakan hanya `cancelled` untuk layanan
+non-klinis; tombol "Pindah ke …" (Fase 4) dan "Buka pemeriksaan" (Fase 2) hidup
+berdampingan. Verifikasi pasca-merge: `npm run check` hijau (350 test / 30 file,
+57/57 SQL valid, 2 warning lama). Migrasi 0057 terverifikasi di live: kolom
+`grooming_bookings.visit_id`, index `grooming_bookings_visit_idx`, dan
+`v_visit_queue` 17 kolom. E2E belum dijalankan (butuh DB + dev server).
