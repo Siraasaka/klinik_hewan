@@ -1377,3 +1377,34 @@ Berikutnya (lanjutan rencana M4.17):
 
 - **Fase 3**: menu Rekam medis (tanpa `visit_id`) jadi arsip semua rekam medis +
   pencarian.
+
+## M4.19 - Fase 3 antrean: menu Rekam medis jadi arsip (30 Nov 2026)
+
+Branch `feat/antrean-fase3-arsip-medis` (dari Fase 2, tanpa migrasi).
+
+- **`/admin/medis` tanpa `visit_id` = arsip**, bukan lagi daftar antrean hari
+  ini: seluruh rekam medis sepanjang waktu, terbaru dulu, 20 baris per halaman
+  memakai komponen `Pagination` yang sudah ada (`PAGE_SIZE` + `parsePage`).
+- **`listMedicalRecordArchive(query, page)`** di `src/lib/db/medical-records.ts`:
+  embed `pets`/`clients`/`staff:author_id`, hitung total, pencarian server-side
+  nama hewan atau klien lewat `v_patient_directory` + `sanitizeSearch`
+  (PostgREST menolak kolom relasi di dalam logic tree `or`).
+- **Setiap baris membuka ruang periksa** `/admin/medis?visit_id=`; tombol
+  "Kembali" di ruang periksa menuju arsip.
+- **Ruang periksa tidak berubah**: peran tetap `READ_ROLES`
+  (admin/dokter/paramedis), RLS `medical_records`/`diagnoses`/`treatments` dan
+  alur baca (`getVisitForMedicalRecord`, `listMedicalRecordsByVisit`) tidak
+  disentuh.
+- **E2E** `visit-to-receipt`: ruang periksa dibuka dari link "Buka pemeriksaan"
+  di panel antrean (kunjungan baru belum punya catatan, jadi belum ada di arsip).
+
+Tanpa migrasi: index pencarian belum perlu untuk satu klinik; baca lintas peran
+sudah diatur policy 0039. Verifikasi: `npm run check` hijau (336 test / 29 file,
+56/56 SQL valid; 2 warning lama di `portal/tagihan`). E2E belum dijalankan
+(butuh DB + dev server).
+
+Berikutnya (rencana yang sudah disepakati):
+
+- **Fase 4**: baris layanan non-klinis (grooming/penitipan/rawat inap/vaksin) —
+  badge kategori, tanpa triase, tombol pindah ke modulnya dengan prefill;
+  kunjungan ditutup dengan alasan "Dipindahkan ke modul ...", tampil di Riwayat.

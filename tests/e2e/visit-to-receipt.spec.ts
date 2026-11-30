@@ -189,10 +189,9 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
     timeout: 30_000,
   });
 
-  // Mulai periksa dari halaman medis — tombol klinis tidak lagi di antrean.
-  await vet.goto("/admin/medis");
-  const medisRow = vet.locator("tr", { hasText: queueLabel }).filter({ hasText: PET_NAME });
-  await medisRow.getByRole("link", { name: /Catat|Buka/ }).click();
+  // Ruang periksa dibuka dari antrean: menu Rekam medis kini arsip, dan
+  // kunjungan yang belum punya catatan belum muncul di sana.
+  await activePanel.getByRole("link", { name: "Buka pemeriksaan" }).click();
   await vet.waitForURL(/visit_id=/);
 
   await vet.getByRole("button", { name: "Mulai periksa" }).click();
