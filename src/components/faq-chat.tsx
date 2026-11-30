@@ -60,7 +60,7 @@ export function FaqChat({ items }: { items: FaqItem[] }) {
         </span>
         <div className="flex-1">
           <p className="font-semibold">Klinik Hewan</p>
-          <p className="text-sm opacity-80">Tanya jawab cepat</p>
+          <p className="text-sm opacity-90">Tanya jawab cepat</p>
         </div>
         {asked.length > 0 && (
           <button

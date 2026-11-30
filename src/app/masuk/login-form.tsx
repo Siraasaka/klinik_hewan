@@ -31,7 +31,7 @@ type Mode = "login" | "signup" | "reset";
 /** Pesan dari /auth/callback dan halaman sandi baru (`/masuk?pesan=`). */
 const NOTICES: Record<string, FormState> = {
   terverifikasi: { ok: true, message: "Email terverifikasi. Silakan masuk." },
-  "verifikasi-gagal": { ok: false, message: "Tautan verifikasi tidak valid atau kedaluwarsa. Daftar ulang atau hubungi klinik." },
+  "verifikasi-gagal": { ok: false, message: "Tautan verifikasi kedaluwarsa. Masuk dengan email dan sandi, lalu klik Kirim ulang tautan verifikasi." },
   "sandi-diubah": { ok: true, message: "Kata sandi diubah. Silakan masuk dengan sandi baru." },
   "reset-gagal": { ok: false, message: "Tautan ubah sandi tidak valid atau kedaluwarsa. Minta tautan baru." },
   "undangan-gagal": { ok: false, message: "Tautan undangan tidak valid atau kedaluwarsa. Minta admin mengirim ulang undangan." },
@@ -202,11 +202,30 @@ function LoginPanel({
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+  const [resent, setResent] = useState<string | null>(null);
+
+  async function onResend() {
+    setResent(null);
+    const { error: resendError } = await getSupabaseBrowserClient().auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (resendError) console.error("[resend]", resendError.message);
+    setResent(
+      resendError?.message.toLowerCase().includes("rate limit") || resendError?.status === 429
+        ? "Tunggu sebentar sebelum minta tautan lagi."
+        : `Tautan baru dikirim ke ${email}. Pakai email yang paling baru.`,
+    );
+  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const password = String(new FormData(event.currentTarget).get("password") ?? "");
     setError(null);
+    setUnconfirmed(false);
+    setResent(null);
 
     if (!configured) {
       setError(
@@ -228,6 +247,7 @@ function LoginPanel({
           console.error("[login]", signInError.message);
         }
         setError(signInMessage(signInError.message));
+        setUnconfirmed(signInError.message.toLowerCase().includes("email not confirmed"));
         return;
       }
 
@@ -280,6 +300,14 @@ function LoginPanel({
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           {error}
         </p>
+      )}
+      {unconfirmed && (
+        <div className="space-y-2">
+          <Button type="button" variant="outline" className="w-full" onClick={onResend}>
+            Kirim ulang tautan verifikasi
+          </Button>
+          {resent && <p className="text-muted-foreground text-sm">{resent}</p>}
+        </div>
       )}
 
       <Button type="submit" className="w-full" disabled={loading}>
@@ -349,7 +377,6 @@ function SignUpPanel({ configured }: { configured: boolean }) {
       </p>
 
       <Button type="submit" className="w-full" disabled={disabled}>
-        {pending && <Loader2 className="size-4 animate-spin" />}
         {pending ? "Mendaftar…" : "Buat akun"}
       </Button>
     </form>
@@ -384,7 +411,6 @@ function ResetPanel({ configured, onBack }: { configured: boolean; onBack: () =>
       </Field>
 
       <Button type="submit" className="w-full" disabled={disabled}>
-        {pending && <Loader2 className="size-4 animate-spin" />}
         {pending ? "Mengirim…" : "Kirim tautan"}
       </Button>
 

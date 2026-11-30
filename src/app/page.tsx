@@ -436,7 +436,7 @@ export default async function Home() {
                 </h3>
                 <dl className="relative mt-5 space-y-4">
                   <div>
-                    <dt className="opacity-80">Senin - Sabtu</dt>
+                    <dt className="opacity-90">Senin - Sabtu</dt>
                     <dd
                       className={cn(
                         cute.className,
@@ -447,7 +447,7 @@ export default async function Home() {
                     </dd>
                   </div>
                   <div>
-                    <dt className="opacity-80">Minggu & tanggal merah</dt>
+                    <dt className="opacity-90">Minggu & tanggal merah</dt>
                     <dd
                       className={cn(cute.className, "text-2xl font-semibold")}
                     >

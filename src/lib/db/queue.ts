@@ -387,3 +387,11 @@ export async function insertVitals(input: {
   if (error) throw error;
   return (data as { id: string }).id;
 }
+/** Id kunjungan (dari daftar) yang sudah punya tanda vital. */
+export async function listVisitIdsWithVitals(visitIds: readonly string[]): Promise<Set<string>> {
+  if (visitIds.length === 0) return new Set();
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase.from("vitals").select("visit_id").in("visit_id", [...visitIds]);
+  if (error) throw new Error(`Gagal memuat tanda vital: ${error.message}`);
+  return new Set((data ?? []).map((row) => row.visit_id as string));
+}
