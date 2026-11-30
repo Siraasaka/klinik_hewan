@@ -72,6 +72,8 @@ const ACTION_LABEL: Record<string, string> = {
   "report.revenue.view": "Lihat laporan pendapatan",
   "report.revenue.export_pdf": "Ekspor laporan PDF",
   "client.signup": "Daftar akun klien",
+  "audit.purge": "Hapus otomatis audit log",
+  "audit.export_csv": "Unduh audit log CSV",
 };
 
 const ENTITY_LABEL: Record<string, string> = {
@@ -106,6 +108,7 @@ const ENTITY_LABEL: Record<string, string> = {
   boarding_logs: "Catatan harian",
   kennels: "Kandang",
   grooming_bookings: "Grooming",
+  audit_logs: "Audit log",
 };
 
 export function auditActionLabel(action: string): string {
@@ -125,4 +128,42 @@ export function auditActorLabel(
   if (!role) return "Sistem";
   if (role === "client") return "Klien";
   return STAFF_ROLE_LABEL[role as StaffRole] ?? role;
+}
+
+/** Peringatan muncul sekian hari sebelum audit log dihapus (tanggal 1). */
+export const AUDIT_PURGE_WARN_DAYS = 5;
+
+const MONTH_LABEL = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
+const DAY_LABEL = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", timeZone: "UTC" });
+
+/**
+ * Pengingat hapus otomatis: audit log bulan berjalan dihapus pada tanggal 1
+ * bulan berikutnya (pg_cron `purge-audit-logs`). `today` = tanggal WIB
+ * `YYYY-MM-DD`. `null` bila masih lebih dari `AUDIT_PURGE_WARN_DAYS` hari.
+ */
+export function auditPurgeNotice(
+  today: string,
+): { daysLeft: number; monthLabel: string; purgeLabel: string } | null {
+  const [year, month, day] = today.split("-").map(Number);
+  const purge = Date.UTC(year, month, 1);
+  const daysLeft = Math.round((purge - Date.UTC(year, month - 1, day)) / 86_400_000);
+  if (daysLeft > AUDIT_PURGE_WARN_DAYS) return null;
+  return {
+    daysLeft,
+    monthLabel: MONTH_LABEL.format(Date.UTC(year, month - 1, 1)),
+    purgeLabel: DAY_LABEL.format(purge),
+  };
+}
+
+const CSV_SPECIAL = /[",;\r\n]/;
+
+function csvCell(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  return CSV_SPECIAL.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+/** CSV dengan BOM agar Excel membaca UTF-8 dengan benar. */
+export function toCsv(header: readonly string[], rows: readonly (readonly unknown[])[]): string {
+  return "﻿" + [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }

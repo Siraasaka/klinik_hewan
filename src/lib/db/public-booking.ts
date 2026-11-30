@@ -110,3 +110,16 @@ export async function listServices(): Promise<ServiceOption[]> {
   if (error) throw new Error(`Gagal memuat layanan: ${error.message}`);
   return (data ?? []) as ServiceOption[];
 }
+
+/** Slot terisi untuk rentang tanggal WIB `first`..`last` (inklusif), satu query. */
+export async function listPublicBookedSlotsRange(first: string, last: string): Promise<PublicBookedSlot[]> {
+  const supabase = getSupabasePublicClient();
+  const { data, error } = await supabase
+    .from("v_public_booked_slots")
+    .select("doctor_id, scheduled_at, scheduled_end_at")
+    .gte("scheduled_at", dayRange(first).from)
+    .lt("scheduled_at", dayRange(last).to);
+
+  if (error) throw new Error(`Gagal memuat slot terisi: ${error.message}`);
+  return (data ?? []) as PublicBookedSlot[];
+}

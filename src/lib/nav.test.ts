@@ -25,6 +25,8 @@ describe("visibleNav", () => {
     expect(hrefs("admin")).toContain("/admin/medis");
     expect(hrefs("vet")).toContain("/admin/medis");
     expect(hrefs("paramedic")).toContain("/admin/medis");
+    expect(hrefs("receptionist")).not.toContain("/admin/pemeriksaan");
+    expect(hrefs("admin")).toContain("/admin/pemeriksaan");
   });
 
   it("memberi admin seluruh menu", () => {

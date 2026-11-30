@@ -47,7 +47,7 @@ import {
   type PrescriptionItemDraftInput,
 } from "@/lib/domain/prescription";
 
-const PATH = "/admin/medis";
+const PATH = "/admin/pemeriksaan";
 
 /**
  * Buat rekam medis baru (atau revisi).
@@ -138,7 +138,7 @@ export async function createMedicalRecordAction(
       },
     });
 
-    revalidatePath(PATH);
+    revalidatePath(PATH, "layout");
     return {
       ok: true,
       message: supersedesId ? "Revisi rekam medis disimpan." : "Rekam medis disimpan.",
@@ -198,7 +198,7 @@ export async function createDiagnosisAction(
       after: { medical_record_id: medicalRecordId, ...parsed.data },
     });
 
-    revalidatePath(PATH);
+    revalidatePath(PATH, "layout");
     return { ok: true, message: "Diagnosis ditambahkan." };
   } catch (error) {
     console.error("[diagnosis.create]", error);
@@ -278,7 +278,7 @@ export async function createTreatmentAction(
       },
     });
 
-    revalidatePath(PATH);
+    revalidatePath(PATH, "layout");
     return { ok: true, message: "Tindakan ditambahkan." };
   } catch (error) {
     console.error("[treatment.create]", error);
@@ -333,7 +333,7 @@ export async function createPrescriptionAction(
       after: { visit_id: visitId, pet_id: visit.pet_id, status: "draft" },
     });
 
-    revalidatePath(PATH);
+    revalidatePath(PATH, "layout");
     return { ok: true, message: "Resep dibuat (draft)." };
   } catch (error) {
     console.error("[prescription.create]", error);
@@ -434,7 +434,7 @@ export async function addPrescriptionItemAction(
       },
     });
 
-    revalidatePath(PATH);
+    revalidatePath(PATH, "layout");
     return { ok: true, message: "Item resep ditambahkan. Silakan setujui dosis." };
   } catch (error) {
     console.error("[prescription_item.create]", error);
@@ -506,7 +506,7 @@ export async function approvePrescriptionItemAction(
       after: { approved_dose_mg: approvedDoseMg, approved_dose_ml: approvedDoseMl, approved_by: g.staff.id },
     });
 
-    revalidatePath(PATH);
+    revalidatePath(PATH, "layout");
     return { ok: true, message: "Dosis disetujui." };
   } catch (error) {
     console.error("[prescription_item.approve]", error);
@@ -580,7 +580,7 @@ export async function finalizePrescriptionAction(
       after: { status: "final" },
     });
 
-    revalidatePath(PATH);
+    revalidatePath(PATH, "layout");
     return { ok: true, message: "Resep difinalkan. Siap dispense." };
   } catch (error) {
     console.error("[prescription.finalize]", error);
@@ -637,7 +637,7 @@ export async function dispensePrescriptionAction(
       },
     });
 
-    revalidatePath(PATH);
+    revalidatePath(PATH, "layout");
     return {
       ok: true,
       message: `Obat diserahkan. Stok dipotong dari ${result.allocations.length} batch.`,

@@ -1,8 +1,9 @@
 import { connection } from "next/server";
-import { ScrollText, ShieldAlert } from "lucide-react";
+import { Download, ScrollText, ShieldAlert } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Pagination } from "@/components/pagination";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Table,
@@ -75,8 +76,15 @@ export default async function AuditLogPage({
     <div className="mx-auto w-full max-w-6xl space-y-6">
       <PageHeader
         title="Audit log"
-        description="Jejak aksi di sistem: siapa melakukan apa, kapan, dan pada data mana."
-      />
+        description="Jejak aksi di sistem. Dihapus otomatis setiap tanggal 1."
+      >
+        <Button asChild variant="outline">
+          <a href="/api/admin/audit-log.csv" download>
+            <Download className="size-4" />
+            Unduh CSV
+          </a>
+        </Button>
+      </PageHeader>
 
       <Card>
         <CardContent className="px-0">
