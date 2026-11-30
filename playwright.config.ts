@@ -24,7 +24,14 @@ export default defineConfig({
     locale: "id-ID",
     timezoneId: "Asia/Jakarta",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // E2E_BROWSER_CHANNEL=msedge memakai Edge yang sudah terpasang di Windows
+  // (tanpa `npx playwright install`).
+  projects: [
+    {
+      name: "chromium",
+      use: { ...devices["Desktop Chrome"], channel: process.env.E2E_BROWSER_CHANNEL || undefined },
+    },
+  ],
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
