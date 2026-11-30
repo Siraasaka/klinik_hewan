@@ -1465,3 +1465,27 @@ berdampingan. Verifikasi pasca-merge: `npm run check` hijau (350 test / 30 file,
 - [x] Tidak ada dependency atau source file yang dihapus: seluruh dependency runtime/tooling yang diaudit masih memiliki penggunaan terverifikasi.
 - [x] `npm run check`, `npm run build`, `npm audit --omit=dev`, dan `git diff --check` berhasil. Lint tetap memiliki 2 warning QRIS yang sudah ada sebelumnya.
 - [!] E2E belum dijalankan karena memerlukan server dev dan kredensial/data Supabase yang sesuai.
+
+## Pemeriksaan terpisah + retensi audit log (30 Nov 2026)
+
+- Menu baru **Pemeriksaan** (`/admin/pemeriksaan`): daftar pasien hari ini
+  status triase / diperiksa / tindakan (admin, dokter, paramedis). Ruang periksa
+  pindah ke `/admin/pemeriksaan/[visitId]` dengan desain baru (kepala pasien,
+  stepper tahap, tanda vital, alergi). Tombol "Buka pemeriksaan" dihapus dari
+  antrean; `/admin/medis?visit_id=` diarahkan ke rute baru; Rekam medis = arsip.
+- Audit log: tombol **Unduh CSV** (`/api/admin/audit-log.csv`, tercatat
+  `audit.export_csv`), banner di beranda admin 5 hari sebelum tanggal 1.
+  Migrasi `0058` (guard append-only + `purge_audit_logs()` + pg_cron harian
+  00.05 WIB) — **BELUM diterapkan ke live**.
+- Bug: berat triase tidak pernah ke `pets.weight_kg`/`pet_weights` (dosis
+  pakai berat lama). Migrasi `0059` trigger `vitals_sync_pet_weight` + isi ulang —
+  **BELUM diterapkan ke live**.
+- Hapus `src/app/admin/[section]/page.tsx` (placeholder mati).
+- `npm run check` hijau (353 test, 59/59 SQL, 2 warning lama). Belum commit.
+- Tombol lag: `Button` kini client + `useFormStatus` → tombol submit yang
+  diklik langsung berputar & form dinonaktifkan selama aksi server.
+- Booking: slot 14 hari dihitung sekali (`listPublicBookedSlotsRange`), pilih
+  tanggal/jam di browser (`src/app/booking/picker.tsx`) — klik ~50 ms, 0
+  request server (dulu render ulang penuh + 5 query per klik).
+- Migrasi `0059` sudah diterapkan ke live (Management API). `0058` belum.
+- Hapus `src/app/admin/laporan/print-button.tsx` (tidak dipakai).

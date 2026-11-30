@@ -5,7 +5,7 @@ import { expect, test, type Browser, type Page } from "playwright/test";
  *
  * Alur yang diuji lewat UI sungguhan (bukan API):
  *   booking publik → konfirmasi staf → check-in → panggil → triase di panel
- *   → mulai periksa di /admin/medis → SOAP → resep → approve dosis → dispense
+ *   → mulai periksa di /admin/pemeriksaan → SOAP → resep → approve dosis → dispense
  *   → invoice → bayar → struk 58/80/A5.
  *
  * Fixture memakai identitas unik tiap run. Ini mencegah booking/kunjungan stale
@@ -189,10 +189,10 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
     timeout: 30_000,
   });
 
-  // Ruang periksa dibuka dari antrean: menu Rekam medis kini arsip, dan
-  // kunjungan yang belum punya catatan belum muncul di sana.
-  await activePanel.getByRole("link", { name: "Buka pemeriksaan" }).click();
-  await vet.waitForURL(/visit_id=/);
+  // Ruang periksa dibuka dari menu Pemeriksaan (terpisah dari antrean).
+  await vet.goto("/admin/pemeriksaan");
+  await vet.getByRole("link", { name: new RegExp(PET_NAME) }).first().click();
+  await vet.waitForURL(/\/admin\/pemeriksaan\/[0-9a-f-]+/);
 
   await vet.getByRole("button", { name: "Mulai periksa" }).click();
   await expect(vet.getByRole("button", { name: "Selesai periksa" })).toBeVisible({

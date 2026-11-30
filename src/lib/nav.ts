@@ -14,6 +14,7 @@ export type NavIcon =
   | "calendar"
   | "queue"
   | "patients"
+  | "exam"
   | "medical"
   | "pharmacy"
   | "vaccine"
@@ -80,6 +81,12 @@ export const ADMIN_NAV: readonly NavGroup[] = [
   {
     title: "Klinis",
     items: [
+      {
+        href: "/admin/pemeriksaan",
+        label: "Pemeriksaan",
+        icon: "exam",
+        roles: ["admin", "vet", "paramedic"],
+      },
       {
         href: "/admin/medis",
         label: "Rekam medis",

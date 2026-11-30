@@ -6,8 +6,10 @@ import {
   ArrowRight,
   CalendarClock,
   CircleCheck,
+  Download,
   PawPrint,
   Receipt,
+  ScrollText,
   Syringe,
   TrendingUp,
   Users,
@@ -30,11 +32,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getSession } from "@/lib/auth/session";
 import { getRevenueReport, listInvoiceSummaries } from "@/lib/db/billing";
 import { listBookingRequests } from "@/lib/db/bookings";
 import { listExpiringBatches } from "@/lib/db/inventory";
 import { listQueueRows } from "@/lib/db/queue";
 import { listVaccineDue } from "@/lib/db/vaccinations";
+import { auditPurgeNotice } from "@/lib/domain/audit";
 import { formatRupiah } from "@/lib/domain/money";
 import { todayWib } from "@/lib/domain/scheduling";
 import { ACTIVE_QUEUE_STATUSES, type VisitStatus } from "@/lib/domain/visit-status";
@@ -183,11 +187,13 @@ export default async function AdminDashboardPage() {
   const today = todayWib();
 
   // Hanya data lipatan atas yang menahan shell; sisanya streaming (AttentionPanel).
-  const [queue, bookings, revenue] = await Promise.all([
+  const [queue, bookings, revenue, session] = await Promise.all([
     listQueueRows(today),
     listBookingRequests(),
     getRevenueReport({ from: today, to: today }),
+    getSession(),
   ]);
+  const purge = session?.staff?.role === "admin" ? auditPurgeNotice(today) : null;
 
   const activeQueue = queue.filter((row) =>
     ACTIVE_QUEUE_STATUSES.includes(row.status as VisitStatus),
@@ -238,6 +244,27 @@ export default async function AdminDashboardPage() {
           </Link>
         </Button>
       </div>
+
+      {purge && (
+        <Card className="border-warning/40 bg-warning/5 flex-row flex-wrap items-center gap-3 px-4 py-3">
+          <span className="bg-warning/15 text-warning grid size-9 shrink-0 place-items-center rounded-lg">
+            <ScrollText className="size-4" />
+          </span>
+          <div className="min-w-48 flex-1">
+            <p className="text-sm font-medium">
+              Audit log {purge.monthLabel} dihapus {purge.purgeLabel}
+              {purge.daysLeft > 1 ? ` (${purge.daysLeft} hari lagi)` : " (besok)"}
+            </p>
+            <p className="text-muted-foreground text-xs">Unduh CSV kalau perlu disimpan.</p>
+          </div>
+          <Button asChild size="sm" variant="outline">
+            <a href="/api/admin/audit-log.csv" download>
+              <Download className="size-4" />
+              Unduh CSV
+            </a>
+          </Button>
+        </Card>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {kpis.map((kpi) => {

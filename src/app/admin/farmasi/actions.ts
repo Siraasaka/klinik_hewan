@@ -92,7 +92,7 @@ export async function receiveStockAction(
     });
 
     revalidatePath(PATH);
-    revalidatePath("/admin/medis");
+    revalidatePath("/admin/pemeriksaan", "layout");
     return {
       ok: true,
       message: `Stok diterima: ${parsed.data.quantity} unit masuk ke batch baru.`,
@@ -169,7 +169,7 @@ export async function adjustStockAction(
     });
 
     revalidatePath(PATH);
-    revalidatePath("/admin/medis");
+    revalidatePath("/admin/pemeriksaan", "layout");
     return {
       ok: true,
       message: `Penyesuaian dicatat. Sisa batch kini ${result.remaining} unit.`,
