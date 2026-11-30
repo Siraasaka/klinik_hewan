@@ -94,7 +94,7 @@ const DIRECTORY_COLUMNS =
   "archived_at, client_name, client_phone, allergy_count, condition_count, has_severe_allergy";
 
 /** Buang karakter yang merusak sintaks filter PostgREST. */
-function sanitizeSearch(input: string): string {
+export function sanitizeSearch(input: string): string {
   return input
     .trim()
     .slice(0, 60)

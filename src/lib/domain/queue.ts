@@ -187,6 +187,24 @@ export function availableTransitions(
   );
 }
 
+/**
+ * Transisi yang ditampilkan di halaman antrean. Pemeriksaan dan tindakan
+ * (mulai periksa, lanjut ke tindakan) dijalankan dari halaman periksa;
+ * antrean hanya memanggil, membatalkan, lompat darurat, dan menyelesaikan
+ * pemeriksaan. Server tetap memvalidasi ulang lewat `availableTransitions`.
+ */
+export function antreanTransitions(
+  from: VisitStatus,
+  role: StaffRole,
+  priority: boolean,
+): VisitStatus[] {
+  return availableTransitions(from, role, priority).filter((to) => {
+    if (to === "treatment") return false;
+    if (to === "in_exam" && from !== "checked_in") return false;
+    return true;
+  });
+}
+
 /** Label tombol aksi per status tujuan (bahasa Indonesia). */
 export const TRANSITION_LABEL: Record<VisitStatus, string> = {
   booked: "Pesan",

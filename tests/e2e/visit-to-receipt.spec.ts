@@ -5,8 +5,8 @@ import { expect, test, type Browser, type Page } from "playwright/test";
  *
  * Alur yang diuji lewat UI sungguhan (bukan API):
  *   booking publik → konfirmasi staf → check-in → panggil → triase di panel
- *   → periksa → SOAP → resep → approve dosis → dispense → invoice → bayar
- *   → struk 58/80/A5.
+ *   → mulai periksa di /admin/medis → SOAP → resep → approve dosis → dispense
+ *   → invoice → bayar → struk 58/80/A5.
  *
  * Fixture memakai identitas unik tiap run. Ini mencegah booking/kunjungan stale
  * dari run sebelumnya mengubah hasil test; data klinis tetap append-only.
@@ -141,7 +141,7 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   expect(queueLabel).toMatch(/^\d{2}$/);
   await receptionist.context().close();
 
-  // ── 4. Dokter: panggil → triase di panel → periksa → SOAP → resep ─────────
+  // ── 4. Dokter: panggil → triase di panel → mulai periksa (medis) → SOAP → resep ─
   const vet = await login(browser, "dokter@klinik.test");
 
   // Pastikan stok Amoxicillin cukup; run berulang menghabiskan batch seed.
@@ -189,17 +189,18 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
     timeout: 30_000,
   });
 
-  await activePanel.getByRole("button", { name: "Periksa", exact: true }).click();
-  await expect(activePanel.getByText("Diperiksa", { exact: true })).toBeVisible({
-    timeout: 30_000,
-  });
-
-  // Rekam medis SOAP
+  // Mulai periksa dari halaman medis — tombol klinis tidak lagi di antrean.
   await vet.goto("/admin/medis");
   const medisRow = vet.locator("tr", { hasText: queueLabel }).filter({ hasText: PET_NAME });
   await medisRow.getByRole("link", { name: /Catat|Buka/ }).click();
   await vet.waitForURL(/visit_id=/);
 
+  await vet.getByRole("button", { name: "Mulai periksa" }).click();
+  await expect(vet.getByRole("button", { name: "Selesai periksa" })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  // Rekam medis SOAP
   await vet.getByLabel(/Subjektif/).fill(`E2E ${RUN_ID}: nafsu makan menurun.`);
   await vet.getByLabel(/Objektif/).fill("E2E: mukosa pink, CRT 1,5 detik.");
   await vet.getByLabel(/Asesmen/).fill("E2E: dehidrasi ringan.");

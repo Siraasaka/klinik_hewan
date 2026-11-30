@@ -3,6 +3,7 @@ import {
   PRIORITY_TRIGGERS,
   QueueError,
   assertPriorityRequired,
+  antreanTransitions,
   availableTransitions,
   requiresPriority,
   selectActiveQueueRow,
@@ -110,6 +111,30 @@ describe("available transitions per role", () => {
 
   it("transisi ilegal tidak pernah ditawarkan", () => {
     expect(availableTransitions("booked", "admin", false)).not.toContain("in_exam");
+  });
+});
+
+describe("transisi antrean", () => {
+  it("memanggil tetap di antrean, pemeriksaan/tindakan pindah", () => {
+    expect(antreanTransitions("checked_in", "vet", false)).toEqual(["triaged"]);
+    expect(antreanTransitions("triaged", "vet", false)).toEqual([]);
+    expect(antreanTransitions("in_exam", "vet", false)).toEqual(["awaiting_payment"]);
+    expect(antreanTransitions("treatment", "vet", false)).toEqual(["awaiting_payment"]);
+  });
+
+  it("lompat darurat checked_in → in_exam tetap ada", () => {
+    expect(antreanTransitions("checked_in", "vet", true)).toContain("in_exam");
+  });
+
+  it("menghormati peran: batal tetap untuk resepsionis", () => {
+    expect(antreanTransitions("checked_in", "receptionist", false)).toEqual([
+      "triaged",
+      "cancelled",
+    ]);
+    expect(antreanTransitions("in_exam", "admin", false)).toEqual([
+      "awaiting_payment",
+      "cancelled",
+    ]);
   });
 });
 
