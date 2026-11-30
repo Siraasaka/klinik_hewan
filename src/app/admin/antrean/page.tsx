@@ -39,6 +39,8 @@ import {
   type QueueRow,
 } from "@/lib/domain/queue";
 import { todayWib } from "@/lib/domain/scheduling";
+import { SERVICE_CATEGORIES, type ServiceCategory } from "@/lib/domain/service";
+import { isTransferred, serviceModule, transferHref } from "@/lib/domain/visit-transfer";
 import type { VisitStatus } from "@/lib/domain/visit-status";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
@@ -64,6 +66,40 @@ const FILTERS = [
 
 function speciesLabel(value: string): string {
   return PET_SPECIES_LABEL[value as PetSpecies] ?? value;
+}
+
+function categoryLabel(category: string | null): string | null {
+  if (!category) return null;
+  return SERVICE_CATEGORIES[category as ServiceCategory] ?? category;
+}
+
+/**
+ * Transisi tombol per baris. Layanan non-klinis tidak melewati triase/pemeriksaan:
+ * satu-satunya aksi yang tersisa di antrean adalah batal. Pindah modul ditangani
+ * tombol tersendiri.
+ */
+function rowTransitions(row: QueueRow, role: StaffRole): VisitStatus[] {
+  const transitions = availableTransitions(row.status as VisitStatus, role, row.priority);
+  return serviceModule(row.service_category)
+    ? transitions.filter((to) => to === "cancelled")
+    : transitions;
+}
+
+/** Tombol pindah hanya untuk kunjungan mentah yang belum dipanggil klinis. */
+function TransferLink({ row, target }: { row: QueueRow; target: NonNullable<ReturnType<typeof serviceModule>> }) {
+  return (
+    <Button asChild size="sm" variant="outline">
+      <Link
+        href={transferHref(target, {
+          visitId: row.id,
+          petId: row.pet_id,
+          serviceId: row.service_id,
+        })}
+      >
+        Pindah ke {target.label}
+      </Link>
+    </Button>
+  );
 }
 
 function longDate(date: string): string {
@@ -175,10 +211,12 @@ function ActivePanel({
 
   const status = row.status as VisitStatus;
   const minutes = waitMinutes(row.checked_in_at);
-  const transitions = availableTransitions(status, role, row.priority).sort(
+  const target = serviceModule(row.service_category);
+  const transitions = rowTransitions(row, role).sort(
     (a, b) => (PANEL_ORDER[a] ?? 50) - (PANEL_ORDER[b] ?? 50),
   );
-  const showTriage = canTriage && status === "triaged";
+  const showTriage = canTriage && status === "triaged" && !target;
+  const showTransfer = target && status === "checked_in";
 
   return (
     <Card
@@ -205,6 +243,9 @@ function ActivePanel({
               <AlertTriangle className="size-3" />
               Darurat
             </Badge>
+          )}
+          {categoryLabel(row.service_category) && (
+            <Badge variant="outline">{categoryLabel(row.service_category)}</Badge>
           )}
           <VisitStatusBadge status={status} />
         </div>
@@ -265,14 +306,17 @@ function ActivePanel({
         </div>
       )}
 
-      {transitions.length > 0 && (
-        <div className="mt-auto border-t px-5 py-3">
-          <TransitionForm
-            visitId={row.id}
-            transitions={transitions}
-            priority={row.priority}
-            size="default"
-          />
+      {(transitions.length > 0 || showTransfer) && (
+        <div className="mt-auto flex flex-wrap items-center gap-2 border-t px-5 py-3">
+          {showTransfer && target && <TransferLink row={row} target={target} />}
+          {transitions.length > 0 && (
+            <TransitionForm
+              visitId={row.id}
+              transitions={transitions}
+              priority={row.priority}
+              size="default"
+            />
+          )}
         </div>
       )}
     </Card>
@@ -282,9 +326,12 @@ function ActivePanel({
 function QueueRowItem({ row, role }: { row: QueueRow; role: StaffRole }) {
   const status = row.status as VisitStatus;
   const minutes = waitMinutes(row.checked_in_at);
+  const target = serviceModule(row.service_category);
+  const category = categoryLabel(row.service_category);
   // Baris antrean berikutnya tidak lagi mengisi triase: aksinya memanggil
   // (plus batal / lompat darurat), tanda vital diisi di panel "Sedang dilayani".
-  const transitions = availableTransitions(status, role, row.priority);
+  const transitions = rowTransitions(row, role);
+  const showTransfer = target && status === "checked_in";
 
   return (
     <li
@@ -304,6 +351,7 @@ function QueueRowItem({ row, role }: { row: QueueRow; role: StaffRole }) {
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="text-sm font-semibold">{row.pet_name}</p>
             <span className="text-muted-foreground text-[11px]">{speciesLabel(row.species)}</span>
+            {category && <Badge variant="outline">{category}</Badge>}
             {row.priority && <Badge variant="destructive">Darurat</Badge>}
             <VisitStatusBadge status={status} />
             <span
@@ -318,9 +366,13 @@ function QueueRowItem({ row, role }: { row: QueueRow; role: StaffRole }) {
           </div>
           <p className="text-muted-foreground truncate text-xs">
             {row.client_name} · {row.doctor_name ?? "Dokter belum ditentukan"}
+            {row.service_name ? ` · ${row.service_name}` : ""}
           </p>
-          <div className="mt-2">
-            <TransitionForm visitId={row.id} transitions={transitions} priority={row.priority} />
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            {showTransfer && target && <TransferLink row={row} target={target} />}
+            {transitions.length > 0 && (
+              <TransitionForm visitId={row.id} transitions={transitions} priority={row.priority} />
+            )}
           </div>
         </div>
       </div>
@@ -366,7 +418,14 @@ function HistoryTable({ rows }: { rows: QueueHistoryRow[] }) {
                 {row.doctor_name ?? "—"}
               </td>
               <td className="px-4 py-2.5">
-                <VisitStatusBadge status={row.status as VisitStatus} />
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <VisitStatusBadge status={row.status as VisitStatus} />
+                  {isTransferred(row.cancellation_reason) && (
+                    <Badge variant="secondary" title={row.cancellation_reason ?? undefined}>
+                      Dipindah
+                    </Badge>
+                  )}
+                </div>
               </td>
               <td className="tabular text-muted-foreground px-4 py-2.5">
                 {timeWib(row.finished_at)}
@@ -413,7 +472,7 @@ export default async function AntreanPage({
   const query = q.trim().toLowerCase();
   const visibleWaiting = waiting.filter((row) => {
     const matchStatus = status === "all" || row.status === status;
-    const haystack = `${row.pet_name} ${row.client_name} ${row.doctor_name ?? ""} ${row.species}`
+    const haystack = `${row.pet_name} ${row.client_name} ${row.doctor_name ?? ""} ${row.species} ${row.service_name ?? ""}`
       .toLowerCase();
     return matchStatus && (!query || haystack.includes(query));
   });
