@@ -1456,3 +1456,12 @@ berdampingan. Verifikasi pasca-merge: `npm run check` hijau (350 test / 30 file,
 57/57 SQL valid, 2 warning lama). Migrasi 0057 terverifikasi di live: kolom
 `grooming_bookings.visit_id`, index `grooming_bookings_visit_idx`, dan
 `v_visit_queue` 17 kolom. E2E belum dijalankan (butuh DB + dev server).
+## Repository cleanup (30 Nov 2026)
+
+- [x] Branch khusus `chore/repository-cleanup` dibuat sebelum perubahan.
+- [x] Audit struktur, route, konfigurasi, dependency, import, migrasi, dan dokumentasi selesai.
+- [x] Sembilan laporan historis dipindahkan ke `docs/archive/`; tidak ada dokumentasi yang dihapus.
+- [x] README diperbarui berdasarkan script, env example, route, struktur, Supabase, testing, dan deployment saat ini.
+- [x] Tidak ada dependency atau source file yang dihapus: seluruh dependency runtime/tooling yang diaudit masih memiliki penggunaan terverifikasi.
+- [x] `npm run check`, `npm run build`, `npm audit --omit=dev`, dan `git diff --check` berhasil. Lint tetap memiliki 2 warning QRIS yang sudah ada sebelumnya.
+- [!] E2E belum dijalankan karena memerlukan server dev dan kredensial/data Supabase yang sesuai.
