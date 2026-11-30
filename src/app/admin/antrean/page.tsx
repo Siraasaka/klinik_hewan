@@ -25,6 +25,7 @@ import {
   listConfirmedVisits,
   listQueueHistory,
   listQueueRows,
+  listVisitIdsWithVitals,
   type QueueHistoryRow,
 } from "@/lib/db/queue";
 import { PET_SPECIES_LABEL, type PetSpecies } from "@/lib/domain/patient";
@@ -434,7 +435,10 @@ export default async function AntreanPage({
     ]);
 
   const sorted = sortQueue(rows);
-  const current = selectActiveQueueRow(sorted);
+  const vitalsDone = await listVisitIdsWithVitals(
+    sorted.filter((row) => row.status === "triaged").map((row) => row.id),
+  );
+  const current = selectActiveQueueRow(sorted, vitalsDone);
   const waiting = sorted.filter((row) => row.id !== current?.id);
   const canClinical = CLINICAL_ROLES.includes(staff.role);
   const urgentCount = waiting.filter((row) => row.priority).length;

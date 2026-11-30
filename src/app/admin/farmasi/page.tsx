@@ -298,7 +298,7 @@ export default async function FarmasiPage() {
               Belum ada obat aktif di master.
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-muted-foreground border-b text-left">
@@ -354,7 +354,7 @@ export default async function FarmasiPage() {
               Belum ada batch dengan sisa stok.
             </p>
           ) : (
-            <div className="overflow-x-auto">
+            <div tabIndex={0} className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-muted-foreground border-b text-left">
@@ -410,7 +410,7 @@ export default async function FarmasiPage() {
             </p>
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div tabIndex={0} className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="text-muted-foreground border-b text-left">
@@ -457,7 +457,7 @@ export default async function FarmasiPage() {
                   <summary className="text-primary flex h-10 cursor-pointer list-none items-center text-sm font-medium group-open:hidden">
                     Tampilkan semua ({movements.length})
                   </summary>
-                  <div className="overflow-x-auto">
+                  <div tabIndex={0} className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="text-muted-foreground border-b text-left">

@@ -1,7 +1,6 @@
 "use client";
 
 import { useActionState } from "react";
-import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { FormState } from "@/lib/action";
 import { updatePassword } from "../actions";
@@ -21,7 +20,6 @@ export function NewPasswordForm({ invite = false }: { invite?: boolean }) {
       </Field>
       <p className="text-muted-foreground text-xs">Minimal 8 karakter, ada huruf kecil, huruf besar, dan angka.</p>
       <Button type="submit" className="w-full" disabled={pending}>
-        {pending && <Loader2 className="size-4 animate-spin" />}
         {pending ? "Menyimpan…" : invite ? "Simpan & masuk" : "Simpan sandi"}
       </Button>
     </form>

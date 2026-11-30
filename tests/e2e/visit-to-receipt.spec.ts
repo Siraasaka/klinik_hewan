@@ -63,6 +63,7 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await guest.locator("#booking-species").selectOption("kucing");
   await guest.locator("#booking-owner").fill(OWNER_NAME);
   await guest.locator("#booking-phone").fill(OWNER_PHONE);
+  await guest.locator("#booking-email").fill(`e2e${RUN_ID}@klinik.test`);
   await guest.locator("#booking-service").selectOption({ label: "Periksa umum" });
   await guest.locator("#booking-complaint").fill(`E2E ${RUN_ID}: kontrol rutin.`);
   await guest.getByRole("button", { name: "Kirim permintaan booking" }).click();
@@ -90,27 +91,18 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await expect(
     receptionist.getByRole("heading", { name: "Tambah pasien ke antrean", level: 2 }),
   ).toBeVisible();
-  await receptionist.locator("summary", { hasText: "Dari booking terkonfirmasi" }).click();
-  const bookingSelect = receptionist.locator('select[name="visit_id"]');
-  await expect(bookingSelect).toBeVisible();
-
-  const options = await bookingSelect.locator("option").all();
-  // `scheduled_at` dari PostgREST berformat UTC, sedangkan label slot memakai WIB.
-  const slotTimeUtc = new Date(`${practiceDate}T${slotTime}:00+07:00`)
-    .toISOString()
-    .slice(11, 16);
-  let visitOption: string | null = null;
-  for (const option of options) {
-    const label = (await option.textContent()) ?? "";
-    if (label.includes(PET_NAME) && label.includes(slotTimeUtc)) {
-      visitOption = await option.getAttribute("value");
-      break;
-    }
-  }
-  expect(visitOption, "kunjungan hasil konfirmasi muncul di daftar check-in").toBeTruthy();
-
-  await bookingSelect.selectOption(visitOption!);
-  const checkInForm = receptionist.locator("form", { has: bookingSelect });
+  // Check-in "Booked" hanya untuk booking HARI INI, sedangkan tes memesan hari
+  // praktik berikutnya. Klien & hewan sudah dibuat saat konfirmasi, jadi hewan
+  // yang sama dimasukkan lewat jalur Walk in.
+  const petSelect = receptionist.locator("#walk-pet");
+  await expect(petSelect).toBeVisible();
+  const petValue = await petSelect.locator("option", { hasText: PET_NAME }).first().getAttribute("value");
+  expect(petValue, "hewan hasil konfirmasi booking ada di daftar walk-in").toBeTruthy();
+  await petSelect.selectOption(petValue!);
+  const serviceSelect = receptionist.locator("#walk-service");
+  const periksa = await serviceSelect.locator("option", { hasText: "Periksa umum" }).first().getAttribute("value");
+  await serviceSelect.selectOption(periksa!);
+  const checkInForm = receptionist.locator("form", { has: petSelect });
 
   // Nomor antrean baru = nomor tertinggi setelah check-in. Pesan sukses tidak
   // bisa diandalkan karena form booking langsung unmount saat revalidasi.
@@ -124,7 +116,7 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
     ).filter((value) => Number.isInteger(value));
   const maxBefore = Math.max(0, ...(await readQueueNumbers()));
 
-  await checkInForm.getByRole("button", { name: "Check-in" }).click();
+  await checkInForm.getByRole("button", { name: "Masukkan antrean" }).click();
 
   let queueLabel = "";
   await expect
@@ -185,13 +177,14 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await activePanel.getByLabel(/CRT/).fill("1.5");
   await activePanel.getByLabel(/Membran mukosa/).fill("pink");
   await activePanel.getByRole("button", { name: "Simpan tanda vital" }).click();
-  await expect(vet.getByText("Triase disimpan. Pasien siap diperiksa.")).toBeVisible({
-    timeout: 30_000,
-  });
-
-  // Ruang periksa dibuka dari menu Pemeriksaan (terpisah dari antrean).
-  await vet.goto("/admin/pemeriksaan");
-  await vet.getByRole("link", { name: new RegExp(PET_NAME) }).first().click();
+  // Setelah tanda vital tersimpan, panel antrean pindah ke pasien berikutnya;
+  // pasien ini muncul di menu Pemeriksaan (terpisah dari antrean).
+  const examLink = vet.getByRole("link", { name: new RegExp(PET_NAME) }).first();
+  await expect(async () => {
+    await vet.goto("/admin/pemeriksaan");
+    await expect(examLink).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await examLink.click();
   await vet.waitForURL(/\/admin\/pemeriksaan\/[0-9a-f-]+/);
 
   await vet.getByRole("button", { name: "Mulai periksa" }).click();
@@ -237,12 +230,12 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await vet.getByRole("button", { name: "Serahkan Obat" }).click();
   await expect(vet.getByText("Diserahkan", { exact: true })).toBeVisible({ timeout: 30_000 });
 
-  // Selesai periksa → menunggu bayar. Pasien in_exam tampil di panel aktif,
-  // bukan lagi di daftar antrean berikutnya.
+  // Selesai periksa dari ruang periksa → menunggu bayar di antrean.
+  const examUrl = vet.url();
+  await vet.goto(examUrl);
+  await vet.getByRole("button", { name: "Selesai periksa" }).click();
+  await expect(vet.getByText("Menunggu bayar").first()).toBeVisible({ timeout: 30_000 });
   await vet.goto("/admin/antrean");
-  const returnedPanel = vet.getByTestId("active-patient");
-  await expect(returnedPanel.getByText(PET_NAME)).toBeVisible();
-  await returnedPanel.getByRole("button", { name: "Selesai periksa" }).click();
   await expect(
     vet
       .locator("li[data-queue-number]")

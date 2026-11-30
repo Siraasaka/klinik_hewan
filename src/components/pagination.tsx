@@ -94,6 +94,7 @@ function PageArrow({
   if (disabled) {
     return (
       <span
+        role="link"
         aria-disabled="true"
         aria-label={label}
         className="text-muted-foreground/50 grid size-9 place-items-center rounded-lg"
