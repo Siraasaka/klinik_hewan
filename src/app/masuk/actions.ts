@@ -152,7 +152,7 @@ export async function signUpAction(
   revalidatePath(PATH);
   return {
     ok: true,
-    message: `Tautan verifikasi dikirim ke ${email}. Buka email itu, klik tautannya, lalu masuk.`,
+    message: `Tautan verifikasi dikirim ke ${email}. Klik tautan di email yang paling baru, lalu masuk.`,
   };
 }
 

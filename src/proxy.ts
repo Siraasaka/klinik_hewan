@@ -24,6 +24,19 @@ const REFRESH_PREFIXES = ["/masuk", "/booking"];
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+
+  // Link email (verifikasi/undangan/ubah sandi) selalu dibawa ke halaman
+  // tombol konfirmasi — juga bila Supabase jatuh ke Site URL (halaman depan),
+  // mis. saat email yang belum terverifikasi mendaftar ulang.
+  const tokenHash = request.nextUrl.searchParams.get("token_hash");
+  if (tokenHash && path !== "/auth/konfirmasi") {
+    const target = request.nextUrl.clone();
+    target.pathname = "/auth/konfirmasi";
+    target.search = "";
+    target.searchParams.set("token_hash", tokenHash);
+    target.searchParams.set("type", request.nextUrl.searchParams.get("type") ?? "email");
+    return NextResponse.redirect(target);
+  }
   const isProtected = PROTECTED_PREFIXES.some(
     (prefix) => path === prefix || path.startsWith(`${prefix}/`),
   );

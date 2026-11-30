@@ -32,7 +32,8 @@ test("portal klien: beranda, riwayat, kartu vaksin, tagihan", async ({ page }) =
   await expect(page.getByRole("heading", { name: "Tagihan", exact: true })).toBeVisible();
   const invoiceNumber = page.getByText(/INV-\d{8}-\d{4}/).first();
   if (await invoiceNumber.count()) {
-    await expect(page.locator("main").getByText(/Rp\s?[\d.]+/).first()).toBeVisible();
+    // Invoice dibatalkan menampilkan "-" sebagai nominal.
+    await expect(page.locator("main").getByText(/^(Sisa )?Rp\s?[\d.]+$|^-$/).first()).toBeVisible();
     await expect(invoiceNumber).toBeVisible();
     await expect(page.getByText(/Terbit|Sebagian|Lunas|Dibatalkan/).first()).toBeVisible();
   } else {

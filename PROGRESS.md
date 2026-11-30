@@ -1489,3 +1489,38 @@ berdampingan. Verifikasi pasca-merge: `npm run check` hijau (350 test / 30 file,
   request server (dulu render ulang penuh + 5 query per klik).
 - Migrasi `0059` sudah diterapkan ke live (Management API). `0058` belum.
 - Hapus `src/app/admin/laporan/print-button.tsx` (tidak dipakai).
+
+## Hasil tes menyeluruh (30 Nov 2026, malam)
+
+Cara tes: 10 spec E2E Playwright (Edge, build produksi lokal), smoke test
+semua halaman untuk 5 peran (admin/dokter/resepsionis/paramedis/klien +
+tamu), uji link email asli via `generateLink` (daftar, ubah sandi, undangan,
+token dipakai ulang, token palsu), advisor keamanan Supabase.
+
+Hasil akhir: 10/10 E2E lolos, semua halaman tanpa error konsol/JS, 354 unit
+test, 59/59 SQL valid.
+
+Temuan & perbaikan:
+- `/auth/callback` menulis "terverifikasi" walau `verifyOtp` gagal → kini
+  `verifikasi-gagal` bila token_hash ditolak. Penyebab kasus user: link dari
+  email lama (daftar dua kali, token lama tidak berlaku).
+- Login "Email belum diverifikasi" kini punya tombol **Kirim ulang tautan
+  verifikasi** (`auth.resend`); pesan daftar menyebut "email yang paling baru".
+- Antrean: panel "Sedang dilayani" mendahulukan pasien in_exam sehingga
+  pasien berikutnya tidak bisa ditriase. Kini pasien triaged tanpa tanda vital
+  didahulukan (`selectActiveQueueRow(rows, vitalsDone)`).
+- Putaran dobel di tombol form masuk/daftar/sandi baru dihapus (sudah global).
+- E2E basi diperbarui: booking wajib email, peran owner sudah dihapus,
+  invoice batal tampil "-", check-in "Booked" hanya booking hari ini (tes
+  memakai Walk in), selesai periksa dari ruang periksa.
+- Lokal: `BOOKING_RATE_LIMIT_HMAC_SECRET` wajib di `.env.local` untuk
+  `next start` (Vercel sudah punya).
+
+Diketahui, tidak dikerjakan: fitur lupa email (tidak diminta), perlindungan
+sandi bocor Supabase (hanya paket Pro), WA & QRIS ditunda.
+- Lanjutan: halaman `/auth/konfirmasi` (verifikasi lewat tombol, aman dari
+  pemindai link), proxy mengalihkan `?token_hash` ke sana; perbaikan axe
+  (kontras, tabel keyboard, ARIA); CSP izinkan peta Google; spec
+  `tests/e2e/a11y.spec.ts`; `E2E_BROWSER_CHANNEL=msedge`; data uji E2E &
+  akun uji tertahan dihapus (`scripts/hapus-data-uji.sql`). Laporan lengkap:
+  `docs/LAPORAN-TES-30-NOV-2026.md`. 13/13 E2E, 354 unit test.
