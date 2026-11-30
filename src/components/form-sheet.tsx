@@ -21,6 +21,7 @@ export function FormSheet({
   size = "default",
   open,
   onOpenChange,
+  defaultOpen,
   children,
 }: {
   label: string;
@@ -33,10 +34,12 @@ export function FormSheet({
   /** Opsional: kendalikan buka/tutup dari luar (mis. tutup setelah simpan). */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Buka sheet saat pertama render (mis. tiba dari tombol pindah kunjungan). */
+  defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={onOpenChange} defaultOpen={defaultOpen}>
       <SheetTrigger asChild>
         <Button variant={variant} size={size}>
           {icon ?? <Plus className="size-4" />}

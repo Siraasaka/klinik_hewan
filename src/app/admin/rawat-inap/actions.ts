@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { fail, fieldErrors, guardStaff, isDuplicate, text, type FormState } from "@/lib/action";
 import { writeAudit } from "@/lib/auth/audit";
 import { dischargeStay, insertBoarding, insertBoardingNote, insertKennel, updateKennel } from "@/lib/db/boarding";
+import { assertVisitTransferable, closeTransferredVisit } from "@/lib/db/queue";
 import {
   boardingNoteSchema,
   boardingStaySchema,
@@ -12,6 +13,7 @@ import {
   kennelUpdateSchema,
   BoardingError,
 } from "@/lib/domain/boarding";
+import { serviceModule } from "@/lib/domain/visit-transfer";
 
 const path = "/admin/rawat-inap";
 
@@ -51,6 +53,15 @@ export async function createStay(_prev: FormState, formData: FormData): Promise<
     });
   }
 
+  const target = serviceModule(parsed.data.kind === "penitipan" ? "penitipan" : "rawat_inap")!;
+  if (parsed.data.visit_id) {
+    try {
+      await assertVisitTransferable(parsed.data.visit_id, target);
+    } catch (error) {
+      return fail(path, { ok: false, message: (error as Error).message });
+    }
+  }
+
   try {
     const result = await insertBoarding(parsed.data, g.staff.id);
     await writeAudit({
@@ -61,6 +72,21 @@ export async function createStay(_prev: FormState, formData: FormData): Promise<
       entityId: result.id,
       after: result,
     });
+
+    const closed = parsed.data.visit_id
+      ? await closeTransferredVisit(parsed.data.visit_id, target)
+      : null;
+    if (parsed.data.visit_id && closed) {
+      await writeAudit({
+        actorId: g.staff.id,
+        actorRole: g.staff.role,
+        action: "visit.transfer",
+        entityType: "visits",
+        entityId: parsed.data.visit_id,
+        before: { status: closed.from },
+        after: { status: "cancelled", reason: closed.reason, module: target.label },
+      });
+    }
   } catch (error) {
     console.error("[boarding.create]", error);
     if (error instanceof BoardingError) return fail(path, { ok: false, message: error.message });
@@ -71,6 +97,7 @@ export async function createStay(_prev: FormState, formData: FormData): Promise<
   }
 
   revalidatePath(path);
+  revalidatePath("/admin/antrean");
   return { ok: true, message: "Hunian berhasil dicatat." };
 }
 

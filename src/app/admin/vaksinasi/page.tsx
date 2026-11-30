@@ -5,8 +5,10 @@ import { ChevronRight, Syringe } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireStaff } from "@/lib/auth/session";
+import { getServiceWithPrices } from "@/lib/db/services";
 import { listPetsForVaccination, listVaccinations, listVaccineDue, listVaccinePrograms } from "@/lib/db/vaccinations";
 import { todayWib } from "@/lib/domain/scheduling";
+import { matchVaccineProgram } from "@/lib/domain/visit-transfer";
 import { cn } from "@/lib/utils";
 import { VaccinationForm } from "./forms";
 
@@ -25,12 +27,19 @@ function dueLabel(days: number) {
   return { text: `${days} hari lagi`, tone: "bg-muted text-muted-foreground" };
 }
 
-export default async function VaccinationPage() {
+export default async function VaccinationPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ visit_id?: string; pet_id?: string; service_id?: string }>;
+}) {
   await connection();
   const staff = await requireStaff();
   const allowed = ["admin", "vet", "paramedic", "receptionist"].includes(staff.role);
   if (!allowed) return <Card><CardContent className="py-10 text-center">Akses vaksinasi terbatas untuk staf klinik.</CardContent></Card>;
+  const { visit_id: visitId = "", pet_id: petId = "", service_id: serviceId = "" } = await searchParams;
   const [programs, pets, due, history] = await Promise.all([listVaccinePrograms(), listPetsForVaccination(), listVaccineDue(), listVaccinations()]);
+  const service = serviceId ? await getServiceWithPrices(serviceId) : null;
+  const defaultProgramId = matchVaccineProgram(service?.name, programs)?.id ?? "";
   const petName = (id: string) => pets.find((pet) => pet.id === id)?.name ?? "Hewan";
 
   return (
@@ -39,8 +48,15 @@ export default async function VaccinationPage() {
         title="Vaksinasi"
         description="Jadwal booster dan catatan vaksin."
       >
-        <FormSheet label="Catat vaksin">
-          <VaccinationForm pets={pets} programs={programs} today={todayWib()} />
+        <FormSheet label="Catat vaksin" defaultOpen={Boolean(visitId)}>
+          <VaccinationForm
+            pets={pets}
+            programs={programs}
+            today={todayWib()}
+            defaultPetId={petId}
+            defaultProgramId={defaultProgramId}
+            visitId={visitId}
+          />
         </FormSheet>
       </PageHeader>
 
