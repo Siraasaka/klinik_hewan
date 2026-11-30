@@ -1524,3 +1524,10 @@ sandi bocor Supabase (hanya paket Pro), WA & QRIS ditunda.
   `tests/e2e/a11y.spec.ts`; `E2E_BROWSER_CHANNEL=msedge`; data uji E2E &
   akun uji tertahan dihapus (`scripts/hapus-data-uji.sql`). Laporan lengkap:
   `docs/LAPORAN-TES-30-NOV-2026.md`. 13/13 E2E, 354 unit test.
+- Portal: menu Riwayat digabung ke **Booking** (tombol booking baru,
+  "Menunggu persetujuan", riwayat booking + alasan ditolak) lewat RPC
+  `my_booking_requests` (migrasi `0060`, sudah di live). `/portal/riwayat`
+  dialihkan ke `/portal/booking`.
+- Tombol "Kembali" di seluruh web memakai `BackLink`: kembali ke halaman
+  sebelumnya di situs ini, cadangan ke halaman yang sesuai (bukan landing).
+  Halaman pilih jadwal untuk klien login: logo & Kembali → `/portal/booking`.

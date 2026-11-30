@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import {
@@ -38,6 +37,7 @@ import {
 } from "@/lib/domain/patient";
 import { archiveOwnerAction, archivePetAction } from "../../actions";
 import { AllergyForm, ConditionForm, LinkPortalForm, OwnerForm, PetForm } from "../../forms";
+import { BackLink } from "@/components/back-link";
 
 export const instant = false;
 
@@ -255,10 +255,10 @@ export default async function PasienDetailPage({
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <div>
         <Button variant="ghost" size="sm" className="-ml-2 mb-2" asChild>
-          <Link href="/admin/pasien/klien">
+          <BackLink href="/admin/pasien/klien">
             <ArrowLeft className="size-4" />
-            Daftar klien
-          </Link>
+            Kembali
+          </BackLink>
         </Button>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
