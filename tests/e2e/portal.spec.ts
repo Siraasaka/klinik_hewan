@@ -1,6 +1,6 @@
 import { expect, test } from "playwright/test";
 
-test("portal klien: beranda, riwayat, kartu vaksin, tagihan", async ({ page }) => {
+test("portal klien: beranda, booking, kartu vaksin, tagihan", async ({ page }) => {
   await page.goto("/masuk");
   await page.locator("#email").fill("klien@klinik.test");
   await page.locator("#password").fill("Klinik123!");
@@ -12,14 +12,24 @@ test("portal klien: beranda, riwayat, kartu vaksin, tagihan", async ({ page }) =
   await expect(page.getByText("Vaksin berikutnya", { exact: true })).toBeVisible();
   await expect(page.getByText("Tagihan terbuka", { exact: true })).toBeVisible();
 
-  await page.getByRole("link", { name: "Riwayat", exact: true }).first().click();
-  await page.waitForURL(/\/portal\/riwayat/);
-  await expect(page.getByRole("heading", { name: "Riwayat", exact: true })).toBeVisible();
-  await expect(page.getByText("Riwayat kunjungan", { exact: true })).toBeVisible();
+  // Riwayat digabung ke Booking: status permintaan + riwayat di satu halaman.
+  await page.getByRole("link", { name: "Booking", exact: true }).first().click();
+  await page.waitForURL(/\/portal\/booking/);
+  await expect(page.getByRole("heading", { name: "Booking", exact: true })).toBeVisible();
+  await expect(page.getByText("Riwayat booking", { exact: true })).toBeVisible();
 
+  // Pilih jadwal dari portal → "Kembali" balik ke Booking portal, bukan landing.
+  await page.getByRole("link", { name: "Booking baru" }).click();
+  await page.waitForURL(/\/booking(\?|$)/);
+  await expect(page.getByRole("heading", { name: "Booking jadwal" })).toBeVisible();
+  await page.getByRole("link", { name: "Kembali" }).click();
+  await page.waitForURL(/\/portal\/booking/);
+
+  await page.goto("/portal");
   const cardLinks = page.locator('a[href^="/portal/vaksin/"]');
   test.skip((await cardLinks.count()) === 0, "Fixture klien belum punya hewan.");
-  const petName = ((await cardLinks.first().textContent()) ?? "").split(" · ")[0].trim();
+  // Kartu hewan di Beranda: nama hewan di paragraf pertama.
+  const petName = ((await cardLinks.first().locator("p").first().textContent()) ?? "").trim();
   await cardLinks.first().click();
   await page.waitForURL(/\/portal\/vaksin\//);
   await expect(page.getByRole("heading", { name: `Kartu vaksin ${petName}` })).toBeVisible();

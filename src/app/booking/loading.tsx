@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { ArrowLeft, PawPrint } from "lucide-react";
 
 // Kerangka booking: header tetap terlihat supaya tidak ada lompatan layout
@@ -13,10 +14,10 @@ export default function BookingLoading() {
           </span>
           <span className="font-heading font-semibold">Klinik Hewan</span>
         </Link>
-        <Link href="/" className="text-muted-foreground flex items-center gap-1.5 text-sm">
+        <BackLink href="/" className="text-muted-foreground flex items-center gap-1.5 text-sm">
           <ArrowLeft className="size-4" />
           Kembali
-        </Link>
+        </BackLink>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 px-4 py-6 md:px-6 md:py-10">
         <div className="bg-muted h-8 w-56 animate-pulse rounded" />
