@@ -24,6 +24,7 @@ const STICKERS: Array<{ icon: LucideIcon; className: string }> = [
 import { getSession, landingPath } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { LoginForm } from "./login-form";
+import { BackLink } from "@/components/back-link";
 
 export const metadata: Metadata = {
   title: "Masuk",
@@ -57,14 +58,14 @@ export default async function LoginPage({
   return (
     <main className="grid min-h-dvh md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="relative flex flex-col justify-center px-6 py-20 sm:px-12">
-        <Link
+        <BackLink
           href="/"
-          aria-label="Kembali ke beranda"
-          title="Kembali ke beranda"
+          aria-label="Kembali"
+          title="Kembali"
           className="bg-card text-foreground/70 hover:text-primary absolute top-4 left-4 grid size-10 place-items-center rounded-xl ring-1 ring-foreground/10 transition-[translate,color] hover:-translate-x-0.5 sm:top-6 sm:left-6"
         >
           <ArrowLeft className="size-4" />
-        </Link>
+        </BackLink>
         <div className="mx-auto w-full max-w-sm">
           <div className="mb-10 flex items-center gap-3">
             <Link href="/" className="inline-flex items-center gap-2">

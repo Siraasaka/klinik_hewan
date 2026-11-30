@@ -88,8 +88,8 @@ export default async function PortalHomePage() {
                 className="text-foreground"
                 asChild
               >
-                <Link href={nextVisit ? "/portal/riwayat" : "/booking"}>
-                  {nextVisit ? "Lihat riwayat" : "Buat booking"}
+                <Link href={nextVisit ? "/portal/booking" : "/booking"}>
+                  {nextVisit ? "Lihat booking" : "Buat booking"}
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>
@@ -100,7 +100,7 @@ export default async function PortalHomePage() {
             <div className="flex items-center justify-between">
               <h2 className="font-heading text-sm font-semibold">Hewan saya</h2>
               <Link
-                href="/portal/riwayat"
+                href="/portal/booking"
                 className="text-primary text-xs font-medium"
               >
                 Riwayat
