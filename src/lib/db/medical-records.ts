@@ -22,6 +22,9 @@ export type MedicalRecordRow = {
   superseded_at: string | null;
   superseded_by: string | null;
   created_at: string;
+  change_note: string | null;
+  archived_at: string | null;
+  archive_reason: string | null;
 };
 
 export type DiagnosisRow = {
@@ -79,19 +82,24 @@ function one<T>(value: T | T[] | null | undefined): T | null {
 }
 
 /** Baca rekam medis untuk satu kunjungan (termasuk revisi). */
-export async function listMedicalRecordsByVisit(visitId: string): Promise<MedicalRecordRow[]> {
+export async function listMedicalRecordsByVisit(
+  visitId: string,
+): Promise<(MedicalRecordRow & { author_name: string | null })[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
     .from("medical_records")
     .select(
       "id, visit_id, pet_id, author_id, subjective, objective, assessment, plan, " +
-        "follow_up_on, supersedes_id, superseded_at, superseded_by, created_at"
+        "follow_up_on, supersedes_id, superseded_at, superseded_by, created_at, " +
+        "change_note, archived_at, archive_reason, staff:author_id(full_name)"
     )
     .eq("visit_id", visitId)
     .order("created_at", { ascending: true });
 
   if (error) throw new Error(`Gagal memuat rekam medis: ${error.message}`);
-  return (data ?? []) as unknown as MedicalRecordRow[];
+  return ((data ?? []) as unknown as (MedicalRecordRow & {
+    staff: { full_name: string } | { full_name: string }[] | null;
+  })[]).map(({ staff, ...row }) => ({ ...row, author_name: one(staff)?.full_name ?? null }));
 }
 
 /** Baca satu rekam medis. */
@@ -101,7 +109,8 @@ export async function getMedicalRecord(id: string): Promise<MedicalRecordRow | n
     .from("medical_records")
     .select(
       "id, visit_id, pet_id, author_id, subjective, objective, assessment, plan, " +
-        "follow_up_on, supersedes_id, superseded_at, superseded_by, created_at"
+        "follow_up_on, supersedes_id, superseded_at, superseded_by, created_at, " +
+        "change_note, archived_at, archive_reason"
     )
     .eq("id", id)
     .maybeSingle();
@@ -119,6 +128,7 @@ export type MedicalRecordArchiveRow = {
   species: string;
   client_name: string;
   author_name: string | null;
+  archive_reason: string | null;
 };
 
 export type MedicalRecordArchivePage = {
@@ -131,6 +141,7 @@ type RawArchiveRow = {
   visit_id: string;
   created_at: string;
   assessment: string | null;
+  archive_reason: string | null;
   pets:
     | {
         name: string;
@@ -152,6 +163,7 @@ type RawArchiveRow = {
 export async function listMedicalRecordArchive(
   query: string,
   page: number,
+  archived = false,
 ): Promise<MedicalRecordArchivePage> {
   const supabase = await getSupabaseServerClient();
   const q = sanitizeSearch(query);
@@ -176,12 +188,14 @@ export async function listMedicalRecordArchive(
   let request = supabase
     .from("medical_records")
     .select(
-      "id, visit_id, created_at, assessment, " +
+      "id, visit_id, created_at, assessment, archive_reason, " +
         "pets!inner(name, species, clients(full_name)), staff:author_id(full_name)",
       { count: "exact" },
     )
+    .is("superseded_at", null) // hanya versi terbaru tiap rekam medis
     .order("created_at", { ascending: false })
     .range(from, from + PAGE_SIZE - 1);
+  request = archived ? request.not("archived_at", "is", null) : request.is("archived_at", null);
 
   if (petIds) {
     request = request.in("pet_id", petIds);
@@ -203,6 +217,7 @@ export async function listMedicalRecordArchive(
         species: pet?.species ?? "",
         client_name: one(pet?.clients)?.full_name ?? "—",
         author_name: one(row.staff)?.full_name ?? null,
+        archive_reason: row.archive_reason,
       };
     }),
   };
@@ -247,6 +262,7 @@ export async function listMedicalHistoryByPet(petId: string): Promise<PetMedical
       "id, status, scheduled_at, created_at, chief_complaint, staff:doctor_id(full_name), " +
         "medical_records(id, visit_id, pet_id, author_id, subjective, objective, assessment, plan, " +
         "follow_up_on, supersedes_id, superseded_at, superseded_by, created_at, " +
+        "change_note, archived_at, archive_reason, " +
         "diagnoses(id, medical_record_id, code, name, is_primary, notes), " +
         "treatments(id, medical_record_id, name, notes, performed_by, performed_at))",
     )
@@ -258,7 +274,9 @@ export async function listMedicalHistoryByPet(petId: string): Promise<PetMedical
 
   return ((data ?? []) as unknown as RawHistoryVisit[]).map((row) => {
     const doctor = one(row.staff);
-    const records = (row.medical_records ?? [])
+    const all = row.medical_records ?? [];
+    // Satu kunjungan = satu rantai versi; bila versi terbaru diarsipkan, sembunyikan semua.
+    const records = (all.some((r) => r.archived_at) ? [] : all)
       .map((record) => ({
         ...record,
         diagnoses: [...(record.diagnoses ?? [])].sort(
@@ -295,6 +313,7 @@ export async function insertMedicalRecord(input: {
   plan: string | null;
   follow_up_on: string | null;
   supersedes_id: string | null;
+  change_note?: string | null;
 }): Promise<string> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
