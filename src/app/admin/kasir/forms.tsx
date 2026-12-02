@@ -1,10 +1,21 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { Ban, PlusCircle, ReceiptText, Save, Search, Trash2 } from "lucide-react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Ban,
+  ListFilter,
+  PlusCircle,
+  ReceiptText,
+  RotateCcw,
+  Save,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/action";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL } from "@/lib/domain/billing";
@@ -12,9 +23,11 @@ import {
   PERIOD_GRANULARITIES,
   PERIOD_LABEL,
   fitPeriodValue,
+  todayWib,
   type PeriodGranularity,
 } from "@/lib/domain/scheduling";
 import { cn } from "@/lib/utils";
+import { kasirHref } from "./href";
 import {
   addInvoiceItemAction,
   createInvoiceAction,
@@ -101,10 +114,10 @@ const PERIOD_FIELD_LABEL: Record<PeriodGranularity, string> = {
 };
 
 /**
- * Filter kasir: pencarian + periode harian/bulanan/tahunan. GET biasa supaya
- * hasilnya bisa di-bookmark dan `Pagination` tinggal mempertahankan parameternya.
+ * Toolbar kasir gaya Notion: satu input cari (live, debounce 300 ms) dan satu
+ * tombol Filter yang membuka popover periode. Tanpa JS, form GET tetap bekerja.
  */
-export function PeriodFilterForm({
+export function KasirToolbar({
   period,
   value,
   query,
@@ -113,60 +126,146 @@ export function PeriodFilterForm({
   value: string;
   query: string;
 }) {
-  const [granularity, setGranularity] = useState<PeriodGranularity>(period);
-  const [picked, setPicked] = useState(value);
+  const router = useRouter();
+  // Draft menempel pada nilai URL saat mulai diketik; begitu URL berubah
+  // (debounce, filter, Back/Forward), draft basi otomatis diabaikan.
+  const [searchDraft, setSearchDraft] = useState({ applied: query, text: query });
+  const [valueDraft, setValueDraft] = useState({ applied: value, text: value });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const text = searchDraft.applied === query ? searchDraft.text : query;
+  const picked = valueDraft.applied === value ? valueDraft.text : value;
+
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const commit = (next: { q?: string; period?: PeriodGranularity; value?: string }) => {
+    // Pencarian tertunda tidak boleh menimpa perubahan periode yang lebih baru.
+    if (timer.current) clearTimeout(timer.current);
+    router.replace(
+      kasirHref({
+        q: next.q ?? text,
+        period: next.period ?? period,
+        value: next.value ?? picked,
+      }),
+      { scroll: false },
+    );
+  };
+
+  const commitSearch = (next: string) => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(
+      () => commit({ q: next }),
+      300,
+    );
+  };
 
   return (
-    <form action="/admin/kasir" className="flex flex-wrap items-end gap-2">
-      <label className="space-y-1 text-xs">
-        <span className="text-muted-foreground block font-medium">Cari</span>
+    <form
+      action="/admin/kasir"
+      onSubmit={(event) => {
+        // Enter menerapkan segera; GET form tetap jadi fallback tanpa JS.
+        event.preventDefault();
+        commit({ q: text });
+      }}
+      className="flex w-full items-center gap-2 sm:w-auto"
+    >
+      <input type="hidden" name="period" value={period} />
+      <input type="hidden" name="value" value={picked} />
+
+      <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
+        <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
         <Input
           name="q"
-          defaultValue={query}
-          placeholder="No. invoice, hewan, klien, HP"
-          className="h-8 w-56"
-        />
-      </label>
-
-      <label className="space-y-1 text-xs">
-        <span className="text-muted-foreground block font-medium">Periode</span>
-        <NativeSelect
-          value={granularity}
+          value={text}
           onChange={(event) => {
-            const next = PERIOD_GRANULARITIES.find(
-              (item) => item === event.target.value,
-            );
-            if (!next) return;
-            setGranularity(next);
-            setPicked(fitPeriodValue(next, picked));
+            const next = event.target.value;
+            setSearchDraft({ applied: query, text: next });
+            commitSearch(next);
           }}
-          className="h-8 md:h-8"
-        >
-          {PERIOD_GRANULARITIES.map((item) => (
-            <option key={item} value={item}>
-              {PERIOD_LABEL[item]}
-            </option>
-          ))}
-        </NativeSelect>
-      </label>
-
-      <label className="space-y-1 text-xs">
-        <span className="text-muted-foreground block font-medium">
-          {PERIOD_FIELD_LABEL[granularity]}
-        </span>
-        <input
-          type={PERIOD_INPUT[granularity]}
-          name="value"
-          value={picked}
-          onChange={(event) => setPicked(event.target.value)}
-          className="border-input h-8 rounded-lg border bg-transparent px-2.5 text-sm"
+          placeholder="Cari invoice, hewan, klien, HP…"
+          aria-label="Cari invoice, hewan, klien, atau nomor HP"
+          autoComplete="off"
+          className="h-9 pl-8"
         />
-      </label>
+      </div>
 
-      <Button type="submit" size="sm" variant="outline">
-        <Search className="size-3.5" />
-        Tampilkan
-      </Button>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="outline" size="sm" className="h-9 gap-1.5 md:h-9">
+            <ListFilter className="size-3.5" />
+            Filter
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-72 space-y-4">
+          <div className="space-y-1">
+            <p className="text-sm font-medium">Periode</p>
+            <p className="text-muted-foreground text-xs">
+              Pencarian tetap berlaku untuk seluruh arsip.
+            </p>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Granularitas periode"
+            className="bg-muted grid grid-cols-3 gap-1 rounded-lg p-1"
+          >
+            {PERIOD_GRANULARITIES.map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-pressed={item === period}
+                onClick={() => {
+                  const nextValue = fitPeriodValue(item, picked);
+                  setValueDraft({ applied: value, text: nextValue });
+                  commit({ period: item, value: nextValue });
+                }}
+                className={cn(
+                  "h-7 rounded-md text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                  item === period
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {PERIOD_LABEL[item]}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor="kasir-period-value">{PERIOD_FIELD_LABEL[period]}</Label>
+            <Input
+              id="kasir-period-value"
+              type={PERIOD_INPUT[period]}
+              value={picked}
+              onChange={(event) => {
+                const next = event.target.value;
+                setValueDraft({ applied: value, text: next });
+                if (next) commit({ value: next });
+              }}
+              className="h-9"
+            />
+          </div>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="w-full justify-start"
+            onClick={() => {
+              const today = todayWib();
+              setValueDraft({ applied: value, text: today });
+              commit({ period: "day", value: today });
+            }}
+          >
+            <RotateCcw className="size-3.5" />
+            Reset ke hari ini
+          </Button>
+        </PopoverContent>
+      </Popover>
     </form>
   );
 }
