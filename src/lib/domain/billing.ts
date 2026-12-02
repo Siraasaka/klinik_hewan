@@ -92,6 +92,39 @@ export function remainingAmount(invoice: Pick<InvoiceLike, "total" | "paid_amoun
   return outstanding(invoice.total, [invoice.paid_amount]);
 }
 
+/** Status invoice yang masih harus ditagih: belum lunas dan tidak dibatalkan. */
+export const UNPAID_INVOICE_STATUSES = ["draft", "issued", "partial"] as const;
+
+export type InvoiceListing = {
+  status: string;
+  created_at: string;
+};
+
+/**
+ * Invoice tampil di daftar kasir bila bukan void dan (belum lunas — kapan pun
+ * dibuat, supaya tagihan lama tidak hilang saat filter harian — atau dibuat
+ * dalam rentang periode terpilih).
+ */
+export function isInvoiceListed(
+  invoice: InvoiceListing,
+  range: { from: string; to: string },
+): boolean {
+  if (invoice.status === "void") return false;
+  if (invoice.status !== "paid") return true;
+  const createdAt = Date.parse(invoice.created_at);
+  return createdAt >= Date.parse(range.from) && createdAt < Date.parse(range.to);
+}
+
+/** Urutan daftar kasir: yang belum lunas lebih dulu, lalu yang terakhir diubah. */
+export function sortForCashier<T extends { status: string; updated_at: string }>(
+  invoices: readonly T[],
+): T[] {
+  const rank = (invoice: T) => (invoice.status === "paid" ? 1 : 0);
+  return [...invoices].sort(
+    (a, b) => rank(a) - rank(b) || Date.parse(b.updated_at) - Date.parse(a.updated_at),
+  );
+}
+
 /** Invoice bisa menerima pembayaran baru? */
 export function assertInvoicePayable(invoice: InvoiceLike): number {
   if (invoice.status === "void") {

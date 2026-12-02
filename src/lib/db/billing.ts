@@ -22,6 +22,7 @@ export type InvoiceSummaryRow = {
   notes: string | null;
   issued_at: string | null;
   created_at: string;
+  updated_at: string;
   client_name: string;
   client_phone: string;
   pet_name: string | null;
@@ -102,26 +103,59 @@ export type RevenueReportOptions = {
 
 const INVOICE_COLUMNS =
   "id, number, status, visit_id, client_id, pet_id, subtotal, discount, tax, total, " +
-  "paid_amount, notes, issued_at, created_at, client_name, client_phone, pet_name, " +
-  "species, queue_number, queue_date, visit_status";
+  "paid_amount, notes, issued_at, created_at, updated_at, client_name, client_phone, " +
+  "pet_name, species, queue_number, queue_date, visit_status";
 
-/** Daftar invoice, opsional dibatasi tanggal pembuatan (WIB). */
-export async function listInvoiceSummaries(date?: string): Promise<InvoiceSummaryRow[]> {
+export type InvoiceQuery = {
+  /** Batasi ke rentang pembuatan (WIB); `to` eksklusif. */
+  range?: { from: string; to: string };
+  /** Hanya status ini, mis. daftar tagihan belum lunas. */
+  statuses?: readonly string[];
+  /** Default 100 invoice terbaru. */
+  limit?: number;
+};
+
+/** Daftar invoice dari view ringkasan, terbaru dulu. */
+export async function listInvoiceSummaries(
+  query: InvoiceQuery = {},
+): Promise<InvoiceSummaryRow[]> {
   const supabase = await getSupabaseServerClient();
-  let query = supabase
+  let builder = supabase
     .from("v_invoice_summary")
     .select(INVOICE_COLUMNS)
     .order("created_at", { ascending: false })
-    .limit(100);
+    .order("id", { ascending: false })
+    .limit(query.limit ?? 100);
 
-  if (date) {
-    const { from, to } = dayRange(date);
-    query = query.gte("created_at", from).lt("created_at", to);
+  if (query.range) {
+    builder = builder.gte("created_at", query.range.from).lt("created_at", query.range.to);
+  }
+  if (query.statuses) {
+    builder = builder.in("status", [...query.statuses]);
   }
 
-  const { data, error } = await query;
+  const { data, error } = await builder;
   if (error) throw new Error(`Gagal memuat invoice: ${error.message}`);
   return (data ?? []) as unknown as InvoiceSummaryRow[];
+}
+
+/** Kunjungan aktif yang sudah punya invoice non-void — untuk menyaring "siap ditagih". */
+export async function listInvoicedVisitIds(visitIds: readonly string[]): Promise<Set<string>> {
+  if (visitIds.length === 0) return new Set();
+
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("v_invoice_summary")
+    .select("visit_id")
+    .in("visit_id", [...visitIds])
+    .neq("status", "void");
+
+  if (error) throw new Error(`Gagal memuat invoice kunjungan: ${error.message}`);
+  return new Set(
+    (data ?? [])
+      .map((row) => row.visit_id)
+      .filter((id): id is string => Boolean(id)),
+  );
 }
 
 /** Satu invoice dari view ringkasan. */

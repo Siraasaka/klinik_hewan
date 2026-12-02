@@ -1465,3 +1465,50 @@ berdampingan. Verifikasi pasca-merge: `npm run check` hijau (350 test / 30 file,
 - [x] Tidak ada dependency atau source file yang dihapus: seluruh dependency runtime/tooling yang diaudit masih memiliki penggunaan terverifikasi.
 - [x] `npm run check`, `npm run build`, `npm audit --omit=dev`, dan `git diff --check` berhasil. Lint tetap memiliki 2 warning QRIS yang sudah ada sebelumnya.
 - [!] E2E belum dijalankan karena memerlukan server dev dan kredensial/data Supabase yang sesuai.
+
+## M4.21 - Kasir sederhana: satu tabel, filter periode, pencarian, paginasi (2 Des 2026)
+
+Branch `feat/kasir-sederhana`. Migrasi `0058` diterapkan ke Supabase live via
+MCP (2 Des 2026) dan diverifikasi: `v_invoice_summary` 22 kolom (`updated_at`
+posisi 22), `reloptions = security_invoker=true`, sample select mengembalikan
+`updated_at` invoice.
+
+- **Satu tabel, bukan tiga card.** `/admin/kasir` kini: judul + filter + 3 kartu
+  ringkasan + satu tabel berisi dua kelompok (baris pemisah `<td colSpan>`):
+  **Kunjungan siap ditagih** (selalu tampil penuh — tidak ikut filter periode,
+  supaya kunjungan kemarin yang belum ditagih tidak tersembunyi) lalu
+  **Invoice · {periode}**. Kolom: Tagihan/Kunjungan · Hewan & Klien · Total ·
+  Sisa · Status · Terakhir diubah · Aksi (kolom "Terbayar" dibuang: redundan
+  dengan Total − Sisa). Label status kasir: `draft`/`issued` → "Belum bayar",
+  `partial` → "Sebagian", `paid` → "Lunas".
+- **Filter periode + pencarian** (`PeriodFilterForm` di `forms.tsx`, GET):
+  `?period=day|month|year&value=&q=&page=`; input native `date|month|year`
+  berganti tipe ikut pilihan, nilai dipotong `fitPeriodValue` saat berpindah.
+  `?date=` lama tetap terbaca. Parameter rusak jatuh ke hari ini (bukan 500).
+- **Domain baru** (+test): `periodRange` (rentang WIB `to` eksklusif, menolak
+  bulan/tahun tidak valid termasuk artefak tahun `0026`), `fitPeriodValue`,
+  `isInvoiceListed` (non-void **dan** — belum lunas kapan pun, **atau** dibuat
+  dalam rentang), `sortForCashier` (belum lunas dulu, lalu `updated_at` desc),
+  `UNPAID_INVOICE_STATUSES`.
+- **DB layer**: `INVOICE_COLUMNS` + `updated_at`; `listInvoiceSummaries`
+  menerima `{ range?, statuses?, limit? }` (filter tanggal lama dihapus);
+  fungsi baru `listInvoicedVisitIds` (kunjungan aktif yang sudah punya invoice
+  non-void — sebelumnya memakai seluruh invoice) ; `listQueueRows(date?)`
+  tanpa argumen mengembalikan semua antrean aktif (dipakai kasir).
+- **Fetch kasir**: `listQueueRows()` ∪ `listInvoiceSummaries({range})` ∪
+  `listInvoiceSummaries({statuses: unpaid})`, digabung+dedupe, difilter domain,
+  dicari `q` (no. invoice, antrean, hewan, klien, HP) lalu dipotong
+  `PAGE_SIZE` (20) dengan komponen `Pagination` yang sudah ada —
+  `hrefForPage` mempertahankan `q`/`period`/`value`. Kartu ringkasan dihitung
+  dari seluruh hasil filter (semua halaman), bukan hanya halaman tampil.
+- **Migrasi `0058_invoice_updated_at.sql`**: recreate `v_invoice_summary`
+  (definisi persis dari live + `i.updated_at` di posisi terakhir — syarat
+  `CREATE OR REPLACE VIEW`). View saja → RLS/GRANT tidak berubah; trigger
+  `invoices_set_updated_at` (0005) membuat kolom akurat saat pembayaran.
+
+Verifikasi: `npm run check` hijau (typecheck, lint 0 error / 2 warning lama di
+`portal/tagihan`, 358 test / 30 file, `validate:sql` 58/58) dan `npm run build`
+sukses (`/admin/kasir` dynamic). Shortcut: daftar invoice dibatasi 500 baris per
+query — bila klinik melewati batas itu, pindahkan ke paginasi SQL (`count:exact`
++ `.range()` + kolom pencarian di view). E2E belum dijalankan (butuh dev server +
+kredensial).

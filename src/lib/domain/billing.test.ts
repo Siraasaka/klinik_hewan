@@ -6,10 +6,12 @@ import {
   BillingError,
   invoiceItemSchema,
   invoiceItemUpdateSchema,
+  isInvoiceListed,
   parseReceiptFormat,
   paymentSchema,
   RECEIPT_FORMATS,
   remainingAmount,
+  sortForCashier,
 } from "./billing";
 
 describe("billing domain", () => {
@@ -172,6 +174,67 @@ describe("billing domain", () => {
       expect(parseReceiptFormat("80")).toBe("80");
       expect(parseReceiptFormat("a5")).toBe("a5");
       expect(RECEIPT_FORMATS.a5.widthMm).toBe(148);
+    });
+  });
+
+  describe("isInvoiceListed", () => {
+    const RANGE = {
+      from: "2026-12-01T00:00:00+07:00",
+      to: "2027-01-01T00:00:00+07:00",
+    };
+
+    it("tagihan belum lunas selalu tampil, kapan pun dibuat", () => {
+      expect(
+        isInvoiceListed({ status: "issued", created_at: "2024-05-01T09:00:00+07:00" }, RANGE),
+      ).toBe(true);
+      expect(
+        isInvoiceListed({ status: "partial", created_at: "2026-12-15T09:00:00+07:00" }, RANGE),
+      ).toBe(true);
+      expect(
+        isInvoiceListed({ status: "draft", created_at: "2026-11-15T09:00:00+07:00" }, RANGE),
+      ).toBe(true);
+    });
+
+    it("invoice lunas hanya tampil dalam rentang periode", () => {
+      expect(
+        isInvoiceListed({ status: "paid", created_at: "2026-12-31T23:00:00+07:00" }, RANGE),
+      ).toBe(true);
+      expect(
+        isInvoiceListed({ status: "paid", created_at: "2026-11-30T23:00:00+07:00" }, RANGE),
+      ).toBe(false);
+      // Batas `to` eksklusif.
+      expect(
+        isInvoiceListed({ status: "paid", created_at: "2027-01-01T00:00:00+07:00" }, RANGE),
+      ).toBe(false);
+    });
+
+    it("invoice batal tidak pernah tampil", () => {
+      expect(
+        isInvoiceListed({ status: "void", created_at: "2026-12-05T09:00:00+07:00" }, RANGE),
+      ).toBe(false);
+    });
+  });
+
+  describe("sortForCashier", () => {
+    const row = (id: string, status: string, updated_at: string) => ({ id, status, updated_at });
+
+    it("menaruh yang belum lunas di depan, lalu yang terakhir diubah", () => {
+      const sorted = sortForCashier([
+        row("a", "paid", "2026-12-02T10:00:00+07:00"),
+        row("b", "issued", "2026-11-01T10:00:00+07:00"),
+        row("c", "paid", "2026-12-03T10:00:00+07:00"),
+        row("d", "partial", "2026-12-01T10:00:00+07:00"),
+      ]);
+      expect(sorted.map((invoice) => invoice.id)).toEqual(["d", "b", "c", "a"]);
+    });
+
+    it("tidak mengubah array asal", () => {
+      const rows = [
+        row("a", "paid", "2026-12-02T10:00:00+07:00"),
+        row("b", "issued", "2026-11-01T10:00:00+07:00"),
+      ];
+      sortForCashier(rows);
+      expect(rows.map((invoice) => invoice.id)).toEqual(["a", "b"]);
     });
   });
 });
