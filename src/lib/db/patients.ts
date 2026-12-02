@@ -1,4 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { recordPetWeight } from "@/lib/db/pet-weights";
 import { normalizePhone, PatientError } from "@/lib/domain/patient";
 import type {
   AllergyInput,
@@ -332,7 +333,11 @@ export async function insertOwner(input: OwnerInput): Promise<string> {
   return (data as { id: string }).id;
 }
 
-export async function insertPet(ownerId: string, input: PetInput): Promise<string> {
+export async function insertPet(
+  ownerId: string,
+  input: PetInput,
+  recordedBy: string | null = null,
+): Promise<string> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
     .from("pets")
@@ -341,13 +346,24 @@ export async function insertPet(ownerId: string, input: PetInput): Promise<strin
     .single();
 
   if (error) throw error;
-  return (data as { id: string }).id;
+  const petId = (data as { id: string }).id;
+  if (input.weight_kg !== null) {
+    await recordPetWeight(petId, input.weight_kg, recordedBy);
+  }
+  return petId;
 }
 
-export async function updatePet(petId: string, input: PetInput): Promise<void> {
+export async function updatePet(
+  petId: string,
+  input: PetInput,
+  recordedBy: string | null = null,
+): Promise<void> {
   const supabase = await getSupabaseServerClient();
   const { error } = await supabase.from("pets").update(input).eq("id", petId);
   if (error) throw error;
+  if (input.weight_kg !== null) {
+    await recordPetWeight(petId, input.weight_kg, recordedBy);
+  }
 }
 
 export async function updateOwner(ownerId: string, input: OwnerInput): Promise<void> {

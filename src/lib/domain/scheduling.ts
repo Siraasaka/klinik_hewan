@@ -123,6 +123,66 @@ export function dayRange(date: string): { from: string; to: string } {
   return { from: `${date}T00:00:00${WIB}`, to: `${next}T00:00:00${WIB}` };
 }
 
+/** Granularitas filter periode di halaman kasir. */
+export const PERIOD_GRANULARITIES = ["day", "month", "year"] as const;
+export type PeriodGranularity = (typeof PERIOD_GRANULARITIES)[number];
+
+export const PERIOD_LABEL: Record<PeriodGranularity, string> = {
+  day: "Harian",
+  month: "Bulanan",
+  year: "Tahunan",
+};
+
+/**
+ * Rentang satu periode sebagai ISO WIB, `to` eksklusif — bentuk yang sama dengan
+ * `dayRange` sehingga bisa langsung dibandingkan dengan `created_at` invoice.
+ * Melempar `SchedulingError` bila nilai (dari URL) tidak cocok dengan granularitasnya.
+ */
+export function periodRange(
+  period: PeriodGranularity,
+  value: string,
+): { from: string; to: string } {
+  if (period === "day") return dayRange(value);
+
+  let from: string;
+  let to: string;
+  if (period === "month") {
+    const match = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(value);
+    if (!match) throw new SchedulingError("Bulan tidak valid.");
+    const month = Number(match[2]);
+    from = `${value}-01`;
+    to =
+      month === 12
+        ? `${Number(match[1]) + 1}-01-01`
+        : `${match[1]}-${String(month + 1).padStart(2, "0")}-01`;
+  } else {
+    const match = /^(\d{4})$/.exec(value);
+    if (!match) throw new SchedulingError("Tahun tidak valid.");
+    from = `${value}-01-01`;
+    to = `${Number(value) + 1}-01-01`;
+  }
+  // Arithmetika tahun aneh (mis. 0026 → "27-01-01") harus tolak, bukan 500.
+  parseDate(from);
+  parseDate(to);
+  return { from: `${from}T00:00:00${WIB}`, to: `${to}T00:00:00${WIB}` };
+}
+
+/**
+ * Sesuaikan nilai input periode dengan granularitas baru saat pengguna berpindah
+ * harian ↔ bulanan ↔ tahunan (2026-12-02 → 2026-12 → 2026). Nilai rusak → hari ini.
+ */
+export function fitPeriodValue(period: PeriodGranularity, value: string): string {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(value)
+    ? value
+    : /^\d{4}-\d{2}$/.test(value)
+      ? `${value}-01`
+      : /^\d{4}$/.test(value)
+        ? `${value}-01-01`
+        : todayWib();
+  if (period === "day") return date;
+  return period === "month" ? date.slice(0, 7) : date.slice(0, 4);
+}
+
 /** ISO instan awal slot dari tanggal (YYYY-MM-DD) dan jam (HH:MM). */
 export function slotIso(date: string, time: string): string {
   parseDate(date);

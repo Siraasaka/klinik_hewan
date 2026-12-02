@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { PetWeightCard } from "@/components/pet-weight-card";
 import {
   Card,
   CardContent,
@@ -26,6 +27,10 @@ import {
   getPetById,
   type PetWithWarnings,
 } from "@/lib/db/patients";
+import {
+  listPetWeights,
+  type PetWeightEntry,
+} from "@/lib/db/pet-weights";
 import {
   listMedicalHistoryByPet,
   type PetMedicalHistory,
@@ -213,6 +218,12 @@ export default async function PetDetailPage({
       historyUnavailable = true;
     }
   }
+  let weightEntries: PetWeightEntry[] = [];
+  try {
+    weightEntries = await listPetWeights(id);
+  } catch (error) {
+    console.error("[pet.weights]", error);
+  }
   const recordCount = history.reduce(
     (total, visit) => total + visit.records.length,
     0,
@@ -332,6 +343,8 @@ export default async function PetDetailPage({
           </CardContent>
         </Card>
       </div>
+
+      <PetWeightCard entries={weightEntries} />
 
       <Card>
         <CardHeader>

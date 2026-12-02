@@ -221,7 +221,7 @@ export async function checkInAction(
     }
 
     try {
-      petId = await insertPet(clientId, parsedPet.data);
+      petId = await insertPet(clientId, parsedPet.data, g.staff.id);
     } catch (error) {
       console.error("[visit.create] pet", error);
       return fail(PATH, { ok: false, message: "Gagal menyimpan hewan. Coba lagi." });

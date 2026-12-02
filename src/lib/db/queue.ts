@@ -17,18 +17,21 @@ import type { VisitStatus } from "@/lib/domain/visit-status";
  * Semua query memakai cookie sesi sehingga RLS staf ikut berlaku.
  */
 
-/** Baris antrean aktif hari ini, sudah diurutkan. */
-export async function listQueueRows(date: string): Promise<QueueRow[]> {
+/** Baris antrean aktif; tanpa `date`, semua tanggal ikut tampil (dipakai kasir). */
+export async function listQueueRows(date?: string): Promise<QueueRow[]> {
   const supabase = await getSupabaseServerClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from("v_visit_queue")
     .select(
       "id, queue_number, queue_date, status, priority, chief_complaint, checked_in_at, " +
         "pet_id, service_id, service_name, service_category, " +
         "pet_name, species, client_name, client_phone, doctor_name",
     )
-    .eq("queue_date", date)
     .order("queue_number");
+
+  if (date) query = query.eq("queue_date", date);
+
+  const { data, error } = await query;
 
   if (error) throw new Error(`Gagal memuat antrean: ${error.message}`);
   return (data ?? []) as unknown as QueueRow[];

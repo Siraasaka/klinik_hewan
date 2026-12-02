@@ -7,9 +7,11 @@ import {
   bookingRequestSchema,
   dayRange,
   findSlot,
+  fitPeriodValue,
   generateSlots,
   isSlotPast,
   isoToWibInput,
+  periodRange,
   scheduleRuleSchema,
   SchedulingError,
   slotIso,
@@ -64,6 +66,42 @@ describe("tanggal & jam", () => {
       from: "2026-11-23T00:00:00+07:00",
       to: "2026-11-24T00:00:00+07:00",
     });
+  });
+
+  it("menyusun rentang bulan dan tahun dalam WIB", () => {
+    expect(periodRange("day", MONDAY)).toEqual(dayRange(MONDAY));
+    expect(periodRange("month", "2026-11")).toEqual({
+      from: "2026-11-01T00:00:00+07:00",
+      to: "2026-12-01T00:00:00+07:00",
+    });
+    // Desember lintas tahun.
+    expect(periodRange("month", "2026-12")).toEqual({
+      from: "2026-12-01T00:00:00+07:00",
+      to: "2027-01-01T00:00:00+07:00",
+    });
+    expect(periodRange("year", "2026")).toEqual({
+      from: "2026-01-01T00:00:00+07:00",
+      to: "2027-01-01T00:00:00+07:00",
+    });
+  });
+
+  it("menolak nilai periode yang tidak valid", () => {
+    expect(() => periodRange("day", "2026-13-01")).toThrow(SchedulingError);
+    expect(() => periodRange("month", "2026-13")).toThrow(SchedulingError);
+    expect(() => periodRange("month", "2026-11-23")).toThrow(SchedulingError);
+    expect(() => periodRange("year", "2026-11")).toThrow(SchedulingError);
+    // Arithmetika tahun 0026 menghasilkan "27-01-01" — harus ditolak, bukan 500.
+    expect(() => periodRange("year", "0026")).toThrow(SchedulingError);
+    expect(() => periodRange("month", "0026-12")).toThrow(SchedulingError);
+  });
+
+  it("menyesuaikan nilai input saat granularitas berpindah", () => {
+    expect(fitPeriodValue("month", "2026-11-23")).toBe("2026-11");
+    expect(fitPeriodValue("year", "2026-11-23")).toBe("2026");
+    expect(fitPeriodValue("month", "2026")).toBe("2026-01");
+    expect(fitPeriodValue("day", "2026-11")).toBe("2026-11-01");
+    expect(fitPeriodValue("day", "2026")).toBe("2026-01-01");
+    expect(fitPeriodValue("month", "bukan-tanggal")).toBe(`${todayWib().slice(0, 7)}`);
   });
 
   it("menyusun ISO slot dari tanggal dan jam", () => {
