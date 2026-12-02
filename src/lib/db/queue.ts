@@ -1,4 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
+import { recordPetWeight } from "@/lib/db/pet-weights";
 import { isDuplicate, isQueueCollision } from "@/lib/action";
 import { addDays, todayWib } from "@/lib/domain/scheduling";
 import type { QueueRow } from "@/lib/domain/queue";
@@ -388,5 +389,14 @@ export async function insertVitals(input: {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase.from("vitals").insert(input).select("id").single();
   if (error) throw error;
+
+  // Berat hasil triase = berat terbaru hewan: masuk riwayat dan kartu hewan.
+  await recordPetWeight(input.pet_id, input.weight_kg, input.recorded_by);
+  const { error: petError } = await supabase
+    .from("pets")
+    .update({ weight_kg: input.weight_kg })
+    .eq("id", input.pet_id);
+  if (petError) throw petError;
+
   return (data as { id: string }).id;
 }

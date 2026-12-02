@@ -1512,3 +1512,33 @@ sukses (`/admin/kasir` dynamic). Shortcut: daftar invoice dibatasi 500 baris per
 query — bila klinik melewati batas itu, pindahkan ke paginasi SQL (`count:exact`
 + `.range()` + kolom pencarian di view). E2E belum dijalankan (butuh dev server +
 kredensial).
+
+## M4.22 - Riwayat berat badan: grafik area + tabel (2 Des 2026)
+
+Branch `feat/riwayat-berat-badan`. Migrasi `0059_pet_weight_history.sql`
+diterapkan ke Supabase live via MCP dan diverifikasi: policy insert
+`pet_weights` mencakup `receptionist`, RPC `list_pet_weights(uuid)` ada dengan
+ACL `authenticated`/`service_role`, dan backfill 6 baris dari `vitals` (total
+`pet_weights` 2 -> 8). Uji RLS lewat SQL: staf melihat riwayat + nama pencatat,
+klien pemilik 2 baris, klien lain 0 baris.
+
+- **Tabel `pet_weights` (0002) akhirnya dipakai.** `src/lib/db/pet-weights.ts`:
+  `listPetWeights` (RPC) dan `recordPetWeight` yang hanya menulis bila berat
+  berbeda dari penimbangan terakhir (append-only, hindari baris palsu saat edit
+  data hewan tanpa mengubah berat).
+- **Jalur tulis tersambung:** `insertPet`/`updatePet` menerima `recordedBy`
+  (dipanggil dari aksi admin pasien & antrean) dan `insertVitals` mencatat
+  riwayat sekaligus menyamakan `pets.weight_kg` - berat hasil triase kini ikut
+  memperbarui kartu hewan (sebelumnya tidak pernah tersinkron).
+- **UI satu komponen** `src/components/pet-weight-card.tsx`: berat terbaru +
+  selisih, terendah/rata-rata, grafik area-line recharts (dynamic import, tanpa
+  animasi) dan tabel Tanggal/Waktu/Berat/Diubah oleh, terbaru di atas.
+  Dipasang di `/admin/pasien/hewan/[id]` (full) dan `/portal/vaksin/[petId]`
+  (`compact`: jam menempel di bawah tanggal, role disembunyikan). Empty state
+  mengarahkan ke triase / Ubah data hewan.
+
+Verifikasi: `npm run check` hijau (typecheck, lint 0 error / 2 warning lama,
+358 test / 30 file, `validate:sql` 59/59). E2E belum dijalankan (butuh dev
+server + kredensial). Shortcut: riwayat dibatasi 100 baris terbaru per hewan -
+bila perlu rentang penuh, tambahkan paginasi di RPC. Pratinjau visual statis
+`preview-berat-badan.html` dibuat terpisah dan tidak ikut di-commit.
