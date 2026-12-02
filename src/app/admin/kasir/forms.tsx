@@ -1,13 +1,19 @@
 "use client";
 
-import { useActionState } from "react";
-import { Ban, PlusCircle, ReceiptText, Save, Trash2 } from "lucide-react";
+import { useActionState, useState } from "react";
+import { Ban, PlusCircle, ReceiptText, Save, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/action";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL } from "@/lib/domain/billing";
+import {
+  PERIOD_GRANULARITIES,
+  PERIOD_LABEL,
+  fitPeriodValue,
+  type PeriodGranularity,
+} from "@/lib/domain/scheduling";
 import { cn } from "@/lib/utils";
 import {
   addInvoiceItemAction,
@@ -79,6 +85,89 @@ function NativeSelect({ className, ...props }: React.ComponentProps<"select">) {
       )}
       {...props}
     />
+  );
+}
+
+const PERIOD_INPUT: Record<PeriodGranularity, "date" | "month" | "year"> = {
+  day: "date",
+  month: "month",
+  year: "year",
+};
+
+const PERIOD_FIELD_LABEL: Record<PeriodGranularity, string> = {
+  day: "Tanggal",
+  month: "Bulan",
+  year: "Tahun",
+};
+
+/**
+ * Filter kasir: pencarian + periode harian/bulanan/tahunan. GET biasa supaya
+ * hasilnya bisa di-bookmark dan `Pagination` tinggal mempertahankan parameternya.
+ */
+export function PeriodFilterForm({
+  period,
+  value,
+  query,
+}: {
+  period: PeriodGranularity;
+  value: string;
+  query: string;
+}) {
+  const [granularity, setGranularity] = useState<PeriodGranularity>(period);
+  const [picked, setPicked] = useState(value);
+
+  return (
+    <form action="/admin/kasir" className="flex flex-wrap items-end gap-2">
+      <label className="space-y-1 text-xs">
+        <span className="text-muted-foreground block font-medium">Cari</span>
+        <Input
+          name="q"
+          defaultValue={query}
+          placeholder="No. invoice, hewan, klien, HP"
+          className="h-8 w-56"
+        />
+      </label>
+
+      <label className="space-y-1 text-xs">
+        <span className="text-muted-foreground block font-medium">Periode</span>
+        <NativeSelect
+          value={granularity}
+          onChange={(event) => {
+            const next = PERIOD_GRANULARITIES.find(
+              (item) => item === event.target.value,
+            );
+            if (!next) return;
+            setGranularity(next);
+            setPicked(fitPeriodValue(next, picked));
+          }}
+          className="h-8 md:h-8"
+        >
+          {PERIOD_GRANULARITIES.map((item) => (
+            <option key={item} value={item}>
+              {PERIOD_LABEL[item]}
+            </option>
+          ))}
+        </NativeSelect>
+      </label>
+
+      <label className="space-y-1 text-xs">
+        <span className="text-muted-foreground block font-medium">
+          {PERIOD_FIELD_LABEL[granularity]}
+        </span>
+        <input
+          type={PERIOD_INPUT[granularity]}
+          name="value"
+          value={picked}
+          onChange={(event) => setPicked(event.target.value)}
+          className="border-input h-8 rounded-lg border bg-transparent px-2.5 text-sm"
+        />
+      </label>
+
+      <Button type="submit" size="sm" variant="outline">
+        <Search className="size-3.5" />
+        Tampilkan
+      </Button>
+    </form>
   );
 }
 
