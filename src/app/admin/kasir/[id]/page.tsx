@@ -25,6 +25,7 @@ import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status"
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { AddInvoiceItemForm, InvoiceItemEditor, PaymentForm, VoidInvoiceButton } from "../forms";
+import { BackLink } from "@/components/back-link";
 
 export const instant = false;
 
@@ -102,10 +103,10 @@ export default async function InvoiceDetailPage({
     <div className="mx-auto w-full max-w-4xl space-y-6">
       <div>
         <Button variant="ghost" size="sm" className="-ml-2 mb-2" asChild>
-          <Link href="/admin/kasir">
+          <BackLink href="/admin/kasir">
             <ArrowLeft className="size-4" />
-            Kembali ke kasir
-          </Link>
+            Kembali
+          </BackLink>
         </Button>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

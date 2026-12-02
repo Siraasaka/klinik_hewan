@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { PetWeightCard } from "@/components/pet-weight-card";
+import { BackLink } from "@/components/back-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requirePortalOwner } from "@/lib/auth/session";
@@ -39,10 +39,10 @@ export default async function PortalVaccinePage({
   return (
     <div className="mx-auto max-w-3xl space-y-5">
       <Button variant="ghost" size="sm" className="-ml-2" asChild>
-        <Link href="/portal/riwayat">
+        <BackLink href="/portal">
           <ArrowLeft className="size-4" />
-          Riwayat
-        </Link>
+          Kembali
+        </BackLink>
       </Button>
       <div>
         <h1 className="font-heading text-2xl font-semibold">

@@ -2,15 +2,12 @@ import { connection } from "next/server";
 import Link from "next/link";
 import {
   AlertTriangle,
-  CalendarCheck,
-  CheckCircle2,
   Clock,
   History,
   Inbox,
   ListOrdered,
   Search,
   Stethoscope,
-  Users,
 } from "lucide-react";
 import { FormSheet } from "@/components/form-sheet";
 import { PageHeader } from "@/components/page-header";
@@ -25,10 +22,10 @@ import { listOwnerPetOptions } from "@/lib/db/patients";
 import { listDoctors } from "@/lib/db/public-booking";
 import { listActiveVisitServices } from "@/lib/db/services";
 import {
-  countPendingBookings,
   listConfirmedVisits,
   listQueueHistory,
   listQueueRows,
+  listVisitIdsWithVitals,
   type QueueHistoryRow,
 } from "@/lib/db/queue";
 import { PET_SPECIES_LABEL, type PetSpecies } from "@/lib/domain/patient";
@@ -50,14 +47,6 @@ import { CheckInForm, QuickCheckIn, TriageForm } from "./forms";
 export const instant = false;
 
 const CLINICAL_ROLES: readonly StaffRole[] = ["admin", "vet", "paramedic"];
-/** Status yang langkah klinisnya dibuka di halaman periksa (/admin/medis). */
-const CLINICAL_STATUSES: readonly VisitStatus[] = ["triaged", "in_exam", "treatment"];
-
-/** Link "Buka pemeriksaan" hanya untuk peran klinis pada status terkait. */
-function canOpenExam(role: StaffRole, status: VisitStatus): boolean {
-  return CLINICAL_ROLES.includes(role) && CLINICAL_STATUSES.includes(status);
-}
-
 /** Urutan prioritas tombol di panel pasien aktif: selesai periksa dulu. */
 const PANEL_ORDER: Partial<Record<VisitStatus, number>> = {
   awaiting_payment: 0,
@@ -159,40 +148,6 @@ function hrefFor(params: { q: string; status: string }): string {
   return query ? `/admin/antrean?${query}` : "/admin/antrean";
 }
 
-function StatCard({
-  icon,
-  label,
-  value,
-  hint,
-  tone,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string | number;
-  hint: string;
-  tone?: string;
-}) {
-  return (
-    <Card className="flex-row items-center gap-3 px-4 py-3">
-      <span
-        className={cn(
-          "bg-accent text-accent-foreground grid size-9 shrink-0 place-items-center rounded-lg",
-          tone,
-        )}
-      >
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className="text-muted-foreground text-[11px] font-medium tracking-wide uppercase">
-          {label}
-        </p>
-        <p className="font-heading tabular text-xl leading-tight font-semibold">{value}</p>
-        <p className="text-muted-foreground truncate text-xs">{hint}</p>
-      </div>
-    </Card>
-  );
-}
-
 function ActivePanel({
   row,
   role,
@@ -225,7 +180,6 @@ function ActivePanel({
   );
   const showTriage = canClinical && status === "triaged" && !target;
   const showTransfer = target && status === "checked_in";
-  const openExam = canOpenExam(role, status) && !target;
 
   return (
     <Card
@@ -315,7 +269,7 @@ function ActivePanel({
         </div>
       )}
 
-      {(transitions.length > 0 || showTransfer || openExam) && (
+      {(transitions.length > 0 || showTransfer) && (
         <div className="mt-auto flex flex-wrap items-center gap-2 border-t px-5 py-3">
           {showTransfer && target && <TransferLink row={row} target={target} />}
           {transitions.length > 0 && (
@@ -326,14 +280,6 @@ function ActivePanel({
               size="default"
               className="w-auto"
             />
-          )}
-          {openExam && (
-            <Button asChild variant="outline" size="default">
-              <Link href={`/admin/medis?visit_id=${row.id}`}>
-                <Stethoscope className="size-4" />
-                Buka pemeriksaan
-              </Link>
-            </Button>
           )}
         </div>
       )}
@@ -349,7 +295,6 @@ function QueueRowItem({ row, role }: { row: QueueRow; role: StaffRole }) {
   // Baris antrean berikutnya tidak lagi mengisi triase: aksinya memanggil
   // (plus batal / lompat darurat), tanda vital diisi di panel "Sedang dilayani".
   const transitions = rowTransitions(row, role);
-  const openExam = canOpenExam(role, status) && !target;
   const showTransfer = target && status === "checked_in";
 
   return (
@@ -387,7 +332,7 @@ function QueueRowItem({ row, role }: { row: QueueRow; role: StaffRole }) {
             {row.client_name} · {row.doctor_name ?? "Dokter belum ditentukan"}
             {row.service_name ? ` · ${row.service_name}` : ""}
           </p>
-          {(transitions.length > 0 || openExam || showTransfer) && (
+          {(transitions.length > 0 || showTransfer) && (
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {showTransfer && target && <TransferLink row={row} target={target} />}
               {transitions.length > 0 && (
@@ -397,11 +342,6 @@ function QueueRowItem({ row, role }: { row: QueueRow; role: StaffRole }) {
                   priority={row.priority}
                   className="w-auto"
                 />
-              )}
-              {openExam && (
-                <Button asChild variant="outline" size="sm">
-                  <Link href={`/admin/medis?visit_id=${row.id}`}>Buka pemeriksaan</Link>
-                </Button>
               )}
             </div>
           )}
@@ -463,7 +403,7 @@ function HistoryTable({ rows }: { rows: QueueHistoryRow[] }) {
               </td>
               <td className="px-4 py-2.5 text-right">
                 <Button asChild variant="ghost" size="sm">
-                  <Link href={`/admin/medis?visit_id=${row.id}`}>Rekam medis</Link>
+                  <Link href={`/admin/pemeriksaan/${row.id}`}>Rekam medis</Link>
                 </Button>
               </td>
             </tr>
@@ -484,7 +424,7 @@ export default async function AntreanPage({
   const date = todayWib();
   const { q = "", status = "all" } = await searchParams;
 
-  const [rows, confirmed, owners, doctors, services, history, pendingBookings] =
+  const [rows, confirmed, owners, doctors, services, history] =
     await Promise.all([
       listQueueRows(date),
       listConfirmedVisits(date),
@@ -492,13 +432,16 @@ export default async function AntreanPage({
       listDoctors(),
       listActiveVisitServices(),
       listQueueHistory(date),
-      countPendingBookings(date),
     ]);
 
   const sorted = sortQueue(rows);
-  const current = selectActiveQueueRow(sorted);
+  const vitalsDone = await listVisitIdsWithVitals(
+    sorted.filter((row) => row.status === "triaged").map((row) => row.id),
+  );
+  const current = selectActiveQueueRow(sorted, vitalsDone);
   const waiting = sorted.filter((row) => row.id !== current?.id);
   const canClinical = CLINICAL_ROLES.includes(staff.role);
+  const urgentCount = waiting.filter((row) => row.priority).length;
 
   const query = q.trim().toLowerCase();
   const visibleWaiting = waiting.filter((row) => {
@@ -514,9 +457,6 @@ export default async function AntreanPage({
   const averageWait = waits.length
     ? Math.round(waits.reduce((total, minutes) => total + minutes, 0) / waits.length)
     : null;
-  const doneToday = history.filter(
-    (row) => row.status === "completed" || row.status === "paid",
-  ).length;
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5">
@@ -530,39 +470,6 @@ export default async function AntreanPage({
           />
         </FormSheet>
       </PageHeader>
-
-      <section aria-label="Ringkasan antrean" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard
-          icon={<Users className="size-4" />}
-          label="Menunggu"
-          value={waiting.length}
-          hint={
-            waiting.some((row) => row.priority)
-              ? `${waiting.filter((row) => row.priority).length} pasien darurat`
-              : "Di ruang tunggu"
-          }
-          tone={waiting.some((row) => row.priority) ? "bg-danger/10 text-danger" : undefined}
-        />
-        <StatCard
-          icon={<CalendarCheck className="size-4" />}
-          label="Booking belum datang"
-          value={pendingBookings}
-          hint={pendingBookings > 0 ? "Menunggu check-in" : "Belum ada booking"}
-        />
-        <StatCard
-          icon={<CheckCircle2 className="size-4" />}
-          label="Selesai hari ini"
-          value={doneToday}
-          hint="Kunjungan selesai"
-          tone="bg-success/10 text-success"
-        />
-        <StatCard
-          icon={<Clock className="size-4" />}
-          label="Rata-rata tunggu"
-          value={waitLabel(averageWait)}
-          hint={`Dari ${rows.length} pasien aktif`}
-        />
-      </section>
 
       {confirmed.length > 0 && (
         <Card className="border-primary/30 bg-accent/60 flex-row flex-wrap items-center gap-3 px-4 py-3">
@@ -610,8 +517,11 @@ export default async function AntreanPage({
               <ListOrdered className="size-4" />
               Antrean berikutnya
               <Badge variant="secondary">{waiting.length}</Badge>
+              {urgentCount > 0 && <Badge variant="destructive">{urgentCount} darurat</Badge>}
             </p>
-            <p className="text-muted-foreground text-xs">Urut sesuai prioritas dan nomor.</p>
+            <p className="text-muted-foreground text-xs">
+              {averageWait !== null ? `Rata-rata tunggu ${waitLabel(averageWait)}` : "Urut sesuai prioritas dan nomor."}
+            </p>
           </div>
 
           <div className="space-y-2 px-4 pb-3">

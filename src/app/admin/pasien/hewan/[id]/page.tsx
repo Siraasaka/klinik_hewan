@@ -49,6 +49,7 @@ import {
 import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status";
 import type { StaffRole } from "@/lib/nav";
 import { PetEditSheet } from "./edit-sheet";
+import { BackLink } from "@/components/back-link";
 
 export const instant = false;
 
@@ -235,10 +236,10 @@ export default async function PetDetailPage({
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <div>
         <Button variant="ghost" size="sm" className="-ml-2 mb-2" asChild>
-          <Link href="/admin/pasien/hewan">
+          <BackLink href="/admin/pasien/hewan">
             <ArrowLeft className="size-4" />
-            Daftar hewan
-          </Link>
+            Kembali
+          </BackLink>
         </Button>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>

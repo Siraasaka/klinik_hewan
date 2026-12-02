@@ -41,7 +41,7 @@
 
   /* Status operasional */
   --info: oklch(0.52 0.18 260);
-  --success: oklch(0.55 0.15 150);
+  --success: oklch(0.5 0.14 150);
   --warning: oklch(0.52 0.13 60);
   --danger: oklch(0.55 0.2 27);
 

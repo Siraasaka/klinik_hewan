@@ -49,12 +49,18 @@ export function sortQueue(rows: readonly QueueRow[]): QueueRow[] {
 }
 
 /**
- * Satu slot panel "Sedang dilayani": yang sedang diperiksa didahulukan,
- * baru pasien yang sudah dipanggil menunggu triase. Pasien lain tetap
- * tampil sebagai baris di antrean berikutnya — panel bukan ruangan fisik,
- * jadi tidak ada data yang berpindah ke riwayat.
+ * Satu slot panel "Sedang dilayani" di antrean. Pemeriksaan punya halaman
+ * sendiri (/admin/pemeriksaan), jadi panel mendahulukan pasien yang sudah
+ * dipanggil tetapi BELUM diisi tanda vital — tanpa ini pasien yang sedang
+ * diperiksa menahan panel dan pasien berikutnya tidak bisa ditriase.
+ * `vitalsDone` = id kunjungan yang sudah punya tanda vital.
  */
-export function selectActiveQueueRow(rows: readonly QueueRow[]): QueueRow | null {
+export function selectActiveQueueRow(
+  rows: readonly QueueRow[],
+  vitalsDone: ReadonlySet<string> = new Set(),
+): QueueRow | null {
+  const needsTriage = rows.find((row) => row.status === "triaged" && !vitalsDone.has(row.id));
+  if (needsTriage) return needsTriage;
   for (const status of ["in_exam", "treatment", "triaged"] as const) {
     const row = rows.find((candidate) => candidate.status === status);
     if (row) return row;

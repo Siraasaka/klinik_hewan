@@ -1,6 +1,6 @@
-# Klinik Hewan
+# Klinik Hewan 
 
-Sistem manajemen klinik hewan single-tenant dengan UI berbahasa Indonesia. Aplikasi mencakup booking publik, antrean dan triase, rekam medis SOAP, resep dan farmasi, kasir, vaksinasi, rawat inap, grooming, portal klien, laporan, serta notifikasi WhatsApp melalui worker terpisah.
+Sistem manajemen klinik hewan single-tenant dengan UI berbahasa Indonesia. Aplikasi mencakup booking publik, antrean dan triase, rekam medis SOAP, resep dan farmasi, kasir, vaksinasi, rawat inap, grooming, portal klien, laporan, serta notifikasi WhatsApp melalui worker terpisah. 
 
 ## Fitur utama
 

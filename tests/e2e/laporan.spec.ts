@@ -13,8 +13,8 @@ async function login(browser: Browser, email: string): Promise<Page> {
   return page;
 }
 
-test("laporan pendapatan hanya untuk owner/admin", async ({ browser }) => {
-  const owner = await login(browser, "owner@klinik.test");
+test("laporan pendapatan hanya untuk admin", async ({ browser }) => {
+  const owner = await login(browser, "admin@klinik.test");
   await owner.goto("/admin/laporan");
   await expect(owner.getByRole("heading", { name: "Laporan pendapatan", level: 2 })).toBeVisible();
   await expect(owner.getByText("Pendapatan", { exact: true })).toBeVisible();
