@@ -101,18 +101,41 @@ export type InvoiceListing = {
 };
 
 /**
- * Invoice tampil di daftar kasir bila bukan void dan (belum lunas — kapan pun
- * dibuat, supaya tagihan lama tidak hilang saat filter harian — atau dibuat
- * dalam rentang periode terpilih).
+ * Pencarian bebas yang aman untuk `or=()` PostgREST: buang koma/kurung/wildcard
+ * yang merusak sintaks filter, rapikan spasi. Kosong = pencarian diabaikan.
  */
-export function isInvoiceListed(
-  invoice: InvoiceListing,
+export function sanitizeSearch(value: string): string {
+  return value
+    .replace(/[,()%*\\]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export type InvoiceGroups<T> = {
+  /** Invoice yang dibuat dalam rentang periode (void sudah dibuang). */
+  period: T[];
+  /** Belum lunas di luar rentang — tagihan lama tidak hilang saat filter harian. */
+  unpaid: T[];
+};
+
+/**
+ * Bagi daftar kasir jadi dua kelompok tanpa duplikat: invoice periode berjalan,
+ * lalu tunggakan dari periode lain. Invoice void tidak pernah tampil.
+ */
+export function splitInvoiceRows<T extends InvoiceListing>(
+  rows: readonly T[],
   range: { from: string; to: string },
-): boolean {
-  if (invoice.status === "void") return false;
-  if (invoice.status !== "paid") return true;
-  const createdAt = Date.parse(invoice.created_at);
-  return createdAt >= Date.parse(range.from) && createdAt < Date.parse(range.to);
+): InvoiceGroups<T> {
+  const from = Date.parse(range.from);
+  const to = Date.parse(range.to);
+  const groups: InvoiceGroups<T> = { period: [], unpaid: [] };
+  for (const invoice of rows) {
+    if (invoice.status === "void") continue;
+    const createdAt = Date.parse(invoice.created_at);
+    if (createdAt >= from && createdAt < to) groups.period.push(invoice);
+    else if (invoice.status !== "paid") groups.unpaid.push(invoice);
+  }
+  return groups;
 }
 
 /** Urutan daftar kasir: yang belum lunas lebih dulu, lalu yang terakhir diubah. */
