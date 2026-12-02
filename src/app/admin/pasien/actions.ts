@@ -245,7 +245,7 @@ export async function createPetAction(
 
   let petId: string;
   try {
-    petId = await insertPet(ownerId, parsed.data);
+    petId = await insertPet(ownerId, parsed.data, g.staff.id);
   } catch (error) {
     console.error("[pet.create]", error);
     return fail(path, { ok: false, message: "Gagal menyimpan hewan. Coba lagi." });
@@ -321,7 +321,7 @@ export async function updatePetAction(
   }
 
   try {
-    await updatePet(petId, parsed.data);
+    await updatePet(petId, parsed.data, g.staff.id);
   } catch (error) {
     console.error("[pet.update]", error);
     return fail(path, { ok: false, message: "Gagal memperbarui hewan. Coba lagi." });
