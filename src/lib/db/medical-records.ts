@@ -363,16 +363,97 @@ export type VisitSummary = {
   priority: boolean;
   pet_id: string;
   doctor_id: string | null;
+  queue_number: number | null;
+  chief_complaint: string | null;
+  checked_in_at: string | null;
+  pet: {
+    name: string;
+    species: string;
+    breed: string | null;
+    sex: string | null;
+    birth_date: string | null;
+    client: { full_name: string; phone: string } | null;
+  } | null;
+  doctor: { full_name: string } | null;
+  service: { name: string } | null;
 };
 
+/** Kunjungan + identitas hewan/klien/dokter/layanan untuk kepala ruang periksa. */
 export async function getVisitForMedicalRecord(visitId: string): Promise<VisitSummary | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
     .from("visits")
-    .select("id, status, priority, pet_id, doctor_id")
+    .select(
+      "id, status, priority, pet_id, doctor_id, queue_number, chief_complaint, checked_in_at, " +
+        "pet:pets!visits_pet_client_fk(name, species, breed, sex, birth_date, client:clients(full_name, phone)), " +
+        "doctor:staff!visits_doctor_id_fkey(full_name), service:services(name)",
+    )
     .eq("id", visitId)
     .maybeSingle();
 
   if (error) throw new Error(`Gagal memuat kunjungan: ${error.message}`);
-  return (data as VisitSummary | null) ?? null;
+  return (data as unknown as VisitSummary | null) ?? null;
+}
+
+export type VitalsRow = {
+  temperature_c: number | null;
+  heart_rate: number | null;
+  respiratory_rate: number | null;
+  weight_kg: number | null;
+  body_condition_score: number | null;
+  mucous_membrane: string | null;
+  capillary_refill_time: number | null;
+  pain_score: number | null;
+  notes: string | null;
+  recorded_at: string;
+};
+
+/** Tanda vital terakhir kunjungan ini (dari triase). */
+export async function getLatestVitals(visitId: string): Promise<VitalsRow | null> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("vitals")
+    .select(
+      "temperature_c, heart_rate, respiratory_rate, weight_kg, body_condition_score, " +
+        "mucous_membrane, capillary_refill_time, pain_score, notes, recorded_at",
+    )
+    .eq("visit_id", visitId)
+    .order("recorded_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (error) throw new Error(`Gagal memuat tanda vital: ${error.message}`);
+  return (data as VitalsRow | null) ?? null;
+}
+
+/** Pasien hari ini yang sedang di tahap klinis (triase → tindakan). */
+export type ExamQueueRow = {
+  id: string;
+  queue_number: number;
+  status: string;
+  priority: boolean;
+  chief_complaint: string | null;
+  checked_in_at: string | null;
+  pet_name: string;
+  species: string;
+  client_name: string;
+  doctor_name: string | null;
+  service_name: string | null;
+  service_category: string | null;
+};
+
+export async function listExamQueue(date: string): Promise<ExamQueueRow[]> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("v_visit_queue")
+    .select(
+      "id, queue_number, status, priority, chief_complaint, checked_in_at, pet_name, species, " +
+        "client_name, doctor_name, service_name, service_category",
+    )
+    .eq("queue_date", date)
+    .in("status", ["triaged", "in_exam", "treatment"])
+    .order("queue_number");
+
+  if (error) throw new Error(`Gagal memuat daftar pemeriksaan: ${error.message}`);
+  return (data ?? []) as unknown as ExamQueueRow[];
 }

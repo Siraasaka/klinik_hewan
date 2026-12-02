@@ -54,13 +54,25 @@ describe("queue ordering", () => {
 });
 
 describe("panel aktif", () => {
-  it("mendahulukan yang sedang diperiksa", () => {
-    const active = selectActiveQueueRow([
-      row({ id: "v2", status: "triaged" }),
-      row({ id: "v1", status: "in_exam" }),
-      row({ id: "v3", status: "treatment" }),
-    ]);
+  it("mendahulukan yang sedang diperiksa bila triase sudah beres", () => {
+    const active = selectActiveQueueRow(
+      [
+        row({ id: "v2", status: "triaged" }),
+        row({ id: "v1", status: "in_exam" }),
+        row({ id: "v3", status: "treatment" }),
+      ],
+      new Set(["v2"]),
+    );
     expect(active?.id).toBe("v1");
+  });
+
+  it("mendahulukan pasien dipanggil yang belum diisi tanda vital", () => {
+    const rows = [
+      row({ id: "v1", status: "in_exam" }),
+      row({ id: "v2", status: "triaged" }),
+    ];
+    expect(selectActiveQueueRow(rows)?.id).toBe("v2");
+    expect(selectActiveQueueRow(rows, new Set(["v2"]))?.id).toBe("v1");
   });
 
   it("menampilkan pasien triaged bila tidak ada yang diperiksa", () => {

@@ -58,6 +58,26 @@ export async function listPortalVisits(): Promise<PortalVisit[]> {
   });
 }
 
+export type PortalBookingRequest = {
+  id: string;
+  reference: string;
+  scheduled_at: string;
+  pet_name: string;
+  service_name: string | null;
+  doctor_name: string | null;
+  status: "pending" | "rejected" | "cancelled";
+  decision_note: string | null;
+  created_at: string;
+};
+
+/** Permintaan booking milik klien yang login (belum/tidak jadi kunjungan). RPC 0060. */
+export async function listMyBookingRequests(): Promise<PortalBookingRequest[]> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase.rpc("my_booking_requests");
+  if (error) throw new Error(`Gagal memuat permintaan booking: ${error.message}`);
+  return (data ?? []) as PortalBookingRequest[];
+}
+
 export async function listPortalInvoices(): Promise<PortalInvoice[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase

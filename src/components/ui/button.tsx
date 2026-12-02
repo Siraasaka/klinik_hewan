@@ -1,4 +1,8 @@
+"use client"
+
 import * as React from "react"
+import { useFormStatus } from "react-dom"
+import { Loader2 } from "lucide-react"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
@@ -51,6 +55,27 @@ function Button({
     asChild?: boolean
   }) {
   const Comp = asChild ? Slot.Root : "button"
+  // Umpan balik global: tombol submit yang diklik langsung menampilkan putaran
+  // selama form diproses. Di form multi-tombol hanya tombol (name/value) yang
+  // diklik yang berputar; tombol lain cukup dinonaktifkan.
+  const { pending, data } = useFormStatus()
+  const isSubmit = !asChild && props.type !== "button" && props.type !== "reset"
+  const busy =
+    isSubmit &&
+    pending &&
+    (!props.name || data?.get(String(props.name)) === String(props.value ?? ""))
+
+  if (asChild) {
+    return (
+      <Comp
+        data-slot="button"
+        data-variant={variant}
+        data-size={size}
+        className={cn(buttonVariants({ variant, size, className }))}
+        {...props}
+      />
+    )
+  }
 
   return (
     <Comp
@@ -59,7 +84,12 @@ function Button({
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
-    />
+      disabled={props.disabled || (isSubmit && pending)}
+      aria-busy={busy || undefined}
+    >
+      {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
+      {props.children}
+    </Comp>
   )
 }
 

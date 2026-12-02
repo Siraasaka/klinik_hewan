@@ -474,7 +474,7 @@ export async function transitionVisitAction(
     });
 
     revalidatePath(PATH);
-    revalidatePath("/admin/medis");
+    revalidatePath("/admin/pemeriksaan", "layout");
     return { ok: true, message: "Status kunjungan diperbarui." };
   } catch (error) {
     console.error("[visit.transition]", error);

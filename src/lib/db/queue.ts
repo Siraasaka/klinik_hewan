@@ -1,5 +1,4 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import { recordPetWeight } from "@/lib/db/pet-weights";
 import { isDuplicate, isQueueCollision } from "@/lib/action";
 import { addDays, todayWib } from "@/lib/domain/scheduling";
 import type { QueueRow } from "@/lib/domain/queue";
@@ -389,14 +388,13 @@ export async function insertVitals(input: {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase.from("vitals").insert(input).select("id").single();
   if (error) throw error;
-
-  // Berat hasil triase = berat terbaru hewan: masuk riwayat dan kartu hewan.
-  await recordPetWeight(input.pet_id, input.weight_kg, input.recorded_by);
-  const { error: petError } = await supabase
-    .from("pets")
-    .update({ weight_kg: input.weight_kg })
-    .eq("id", input.pet_id);
-  if (petError) throw petError;
-
   return (data as { id: string }).id;
+}
+/** Id kunjungan (dari daftar) yang sudah punya tanda vital. */
+export async function listVisitIdsWithVitals(visitIds: readonly string[]): Promise<Set<string>> {
+  if (visitIds.length === 0) return new Set();
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase.from("vitals").select("visit_id").in("visit_id", [...visitIds]);
+  if (error) throw new Error(`Gagal memuat tanda vital: ${error.message}`);
+  return new Set((data ?? []).map((row) => row.visit_id as string));
 }

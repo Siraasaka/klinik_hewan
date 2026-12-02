@@ -1,4 +1,4 @@
--- 0059 — Riwayat berat badan: sambungkan pet_weights ke aplikasi.
+-- 0061 — Riwayat berat badan: sambungkan pet_weights ke aplikasi.
 --
 -- Tabel public.pet_weights sudah ada sejak 0002 ("pets.weight_kg hanyalah
 -- salinan berat terakhir") tetapi belum pernah ditulis kode. Migrasi ini:

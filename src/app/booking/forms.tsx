@@ -83,7 +83,11 @@ export function BookingForm({
             <Link href="/booking">Booking hewan lain</Link>
           </Button>
           <Button asChild variant="ghost">
-            <Link href="/">Kembali ke beranda</Link>
+            {prefill ? (
+              <Link href="/portal/booking">Lihat booking saya</Link>
+            ) : (
+              <Link href="/">Kembali ke beranda</Link>
+            )}
           </Button>
         </div>
       </div>

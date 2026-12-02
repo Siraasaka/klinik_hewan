@@ -22,6 +22,7 @@ import {
 import { formatRupiah } from "@/lib/domain/money";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
+import { BackLink } from "@/components/back-link";
 
 export const instant = false;
 
@@ -109,10 +110,10 @@ export default async function ReceiptPage({
 
       <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
         <Button variant="ghost" size="sm" asChild className="-ml-2">
-          <Link href={`/admin/kasir/${invoice.id}`}>
+          <BackLink href={`/admin/kasir/${invoice.id}`}>
             <ArrowLeft className="size-4" />
-            Kembali ke invoice
-          </Link>
+            Kembali
+          </BackLink>
         </Button>
 
         <div className="flex flex-wrap items-center gap-2">
