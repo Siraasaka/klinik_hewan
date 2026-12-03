@@ -12,6 +12,9 @@ const ACTION_LABEL: Record<string, string> = {
   "client.archive": "Arsipkan klien",
   "client.link_portal": "Tautkan portal",
   "client.self_update": "Klien ubah data diri",
+  "client.photo_update": "Ubah foto klien",
+  "auth.login": "Masuk",
+  "auth.login_failed": "Login gagal",
   "pet.self_create": "Klien tambah hewan",
   "service.create": "Tambah layanan",
   "service.update": "Ubah layanan",
@@ -31,12 +34,14 @@ const ACTION_LABEL: Record<string, string> = {
   "staff.reinvite": "Kirim ulang undangan",
   "pet.create": "Tambah hewan",
   "pet.update": "Ubah hewan",
+  "pet.photo_update": "Ubah foto hewan",
   "pet.archive": "Arsipkan hewan",
   "pet_allergy.create": "Tambah alergi",
   "pet_condition.create": "Tambah kondisi",
   "visit.create": "Buat kunjungan",
   "visit.check_in": "Check-in",
   "visit.transition": "Ubah status kunjungan",
+  "visit.transfer": "Pindah modul kunjungan",
   "vitals.record": "Catat tanda vital",
   "medical_record.create": "Tulis SOAP",
   "medical_record.supersede": "Revisi SOAP",
@@ -80,6 +85,7 @@ const ACTION_LABEL: Record<string, string> = {
 };
 
 const ENTITY_LABEL: Record<string, string> = {
+  auth: "Autentikasi",
   owners: "Klien",
   clients: "Klien",
   services: "Layanan",

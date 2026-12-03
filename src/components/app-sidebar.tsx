@@ -9,6 +9,7 @@ import {
   CalendarDays,
   ChartColumn,
   ChevronDown,
+  CircleHelp,
   FileText,
   LayoutDashboard,
   ListOrdered,
@@ -26,6 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
+import { TOUR_EVENT } from "@/components/staff-tour";
 import {
   STAFF_ROLE_LABEL,
   visibleNav,
@@ -51,6 +53,13 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   staff: UserCog,
   settings: Settings,
   audit: ScrollText,
+};
+
+const GROUP_TOUR: Record<string, string> = {
+  Operasional: "operasional",
+  Klinis: "klinis",
+  Keuangan: "keuangan",
+  Sistem: "sistem",
 };
 
 function initialsOf(name: string) {
@@ -85,6 +94,7 @@ export function AppSidebar({
       <Link
         href="/admin"
         onClick={onNavigate}
+        data-tour="beranda"
         className="flex h-16 shrink-0 items-center gap-2.5 px-5"
       >
         <span className="bg-sidebar-primary text-sidebar-primary-foreground grid size-8 place-items-center rounded-lg">
@@ -100,7 +110,7 @@ export function AppSidebar({
         className="no-scrollbar flex flex-1 flex-col gap-5 overflow-y-auto px-3 pt-2 pb-4"
       >
         {groups.map((group) => (
-          <div key={group.title}>
+          <div key={group.title} data-tour={GROUP_TOUR[group.title]}>
             <p className="text-sidebar-foreground/55 px-3 pb-1.5 text-[11px] font-medium tracking-wider uppercase">
               {group.title}
             </p>
@@ -291,6 +301,18 @@ export function AppSidebar({
               {STAFF_ROLE_LABEL[role]}
             </p>
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              window.dispatchEvent(new Event(TOUR_EVENT));
+              onNavigate?.();
+            }}
+            aria-label="Putar tur aplikasi"
+            title="Putar tur aplikasi"
+            className="text-sidebar-foreground/70 hover:bg-sidebar-accent/60 grid size-9 place-items-center rounded-lg hover:text-white"
+          >
+            <CircleHelp className="size-[18px]" />
+          </button>
           <form action={signOut}>
             <button
               type="submit"

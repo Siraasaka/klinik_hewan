@@ -74,17 +74,19 @@ export function nextStatuses(from: VisitStatus): readonly VisitStatus[] {
 export function canTransition(
   from: VisitStatus,
   to: VisitStatus,
-  opts: { priority?: boolean } = {},
+  opts: { priority?: boolean; transferred?: boolean } = {},
 ): boolean {
   if (from === to) return false;
   if (opts.priority && from === "checked_in" && to === "in_exam") return true;
+  // Layanan non-klinis selesai dari modulnya: kunjungan mentah langsung ke Kasir.
+  if (opts.transferred && from === "checked_in" && to === "awaiting_payment") return true;
   return TRANSITIONS[from].includes(to);
 }
 
 export function assertTransition(
   from: VisitStatus,
   to: VisitStatus,
-  opts: { priority?: boolean } = {},
+  opts: { priority?: boolean; transferred?: boolean } = {},
 ): void {
   if (!canTransition(from, to, opts)) throw new InvalidTransitionError(from, to);
 }

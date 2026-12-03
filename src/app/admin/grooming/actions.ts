@@ -8,7 +8,11 @@ import {
   insertGroomingBooking,
   transitionGroomingBooking,
 } from "@/lib/db/grooming";
-import { assertVisitTransferable, closeTransferredVisit } from "@/lib/db/queue";
+import {
+  assertVisitTransferable,
+  completeTransferredVisit,
+  markTransferredVisit,
+} from "@/lib/db/queue";
 import { idSchema } from "@/lib/domain/patient";
 import { serviceModule } from "@/lib/domain/visit-transfer";
 import {
@@ -68,16 +72,16 @@ export async function createGroomingBookingAction(
       after: result,
     });
 
-    const closed = transfer ? await closeTransferredVisit(transfer, target) : null;
-    if (transfer && closed) {
+    const moved = transfer ? await markTransferredVisit(transfer, target) : null;
+    if (transfer && moved) {
       await writeAudit({
         actorId: g.staff.id,
         actorRole: g.staff.role,
         action: "visit.transfer",
         entityType: "visits",
         entityId: transfer,
-        before: { status: closed.from },
-        after: { status: "cancelled", reason: closed.reason, module: target.label },
+        before: { status: moved.from },
+        after: { transferred_to: target.label, reason: moved.reason, module: target.label },
       });
     }
   } catch (error) {
@@ -97,6 +101,7 @@ export async function updateGroomingStatusAction(
 ): Promise<FormState> {
   const g = await guardStaff([...writeRoles], path);
   if ("error" in g) return g.error;
+  const target = serviceModule("grooming")!;
 
   const parsed = groomingStatusSchema.safeParse({
     booking_id: text(formData, "booking_id"),
@@ -113,11 +118,11 @@ export async function updateGroomingStatusAction(
   try {
     const current = await getGroomingStatus(parsed.data.booking_id);
     if (!current) return fail(path, { ok: false, message: "Jadwal grooming tidak ditemukan." });
-    assertGroomingTransition(current, parsed.data.status);
+    assertGroomingTransition(current.status, parsed.data.status);
 
     const result = await transitionGroomingBooking(
       parsed.data.booking_id,
-      current,
+      current.status,
       parsed.data.status,
     );
     if (!result) {
@@ -133,9 +138,24 @@ export async function updateGroomingStatusAction(
       action: "grooming.status",
       entityType: "grooming_bookings",
       entityId: result.id,
-      before: { status: current },
+      before: { status: current.status },
       after: result,
     });
+
+    if (parsed.data.status === "done" && result.visit_id) {
+      const completed = await completeTransferredVisit(result.visit_id, target);
+      if (completed) {
+        await writeAudit({
+          actorId: g.staff.id,
+          actorRole: g.staff.role,
+          action: "visit.transition",
+          entityType: "visits",
+          entityId: result.visit_id,
+          before: { status: completed.from },
+          after: { status: "awaiting_payment", reason: completed.reason, module: target.label },
+        });
+      }
+    }
   } catch (error) {
     console.error("[grooming.status]", error);
     if (error instanceof GroomingError) return fail(path, { ok: false, message: error.message });

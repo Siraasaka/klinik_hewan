@@ -24,7 +24,7 @@ import { formatRupiah } from "@/lib/domain/money";
 import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { AddInvoiceItemForm, InvoiceItemEditor, PaymentForm, VoidInvoiceButton } from "../forms";
+import { AddInvoiceItemForm, CompleteVisitButton, InvoiceItemEditor, PaymentForm, VoidInvoiceButton } from "../forms";
 import { BackLink } from "@/components/back-link";
 
 export const instant = false;
@@ -334,9 +334,14 @@ export default async function InvoiceDetailPage({
           )}
 
           {invoice.status === "paid" && (
-            <p className="rounded-lg border border-success/30 bg-success/5 px-3 py-2 text-sm text-success">
-              Invoice lunas. Struk siap dicetak dalam format 58 mm, 80 mm, atau A5.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-success/30 bg-success/5 px-3 py-2">
+              <p className="text-sm text-success">
+                Invoice lunas. Struk siap dicetak dalam format 58 mm, 80 mm, atau A5.
+              </p>
+              {invoice.visit_id && invoice.visit_status === "paid" && (
+                <CompleteVisitButton invoiceId={invoice.id} />
+              )}
+            </div>
           )}
         </CardContent>
       </Card>

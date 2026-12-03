@@ -199,8 +199,14 @@ export async function dischargeStay(stayId: string, dischargedAt: string) {
     .update({ status: "discharged", discharged_at: dischargedAt })
     .eq("id", stayId)
     .eq("status", "active")
-    .select("id, status, discharged_at")
+    .select("id, status, discharged_at, visit_id, kind")
     .maybeSingle();
   if (error) throw error;
-  return data as { id: string; status: string; discharged_at: string } | null;
+  return data as {
+    id: string;
+    status: string;
+    discharged_at: string;
+    visit_id: string | null;
+    kind: "inap" | "penitipan";
+  } | null;
 }

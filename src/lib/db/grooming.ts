@@ -169,14 +169,18 @@ export async function insertGroomingBooking(
   return data as { id: string; pet_id: string; status: string; scheduled_at: string; price: number };
 }
 
-export async function getGroomingStatus(id: string): Promise<GroomingStatus | null> {
+export async function getGroomingStatus(
+  id: string,
+): Promise<{ status: GroomingStatus; visit_id: string | null } | null> {
   const { data, error } = await (await getSupabaseServerClient())
     .from("grooming_bookings")
-    .select("status")
+    .select("status, visit_id")
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;
-  return (data?.status as GroomingStatus | undefined) ?? null;
+  return data
+    ? { status: data.status as GroomingStatus, visit_id: (data.visit_id as string | null) ?? null }
+    : null;
 }
 
 /** Update optimistis: hanya berhasil bila status masih `from`. */
@@ -190,8 +194,8 @@ export async function transitionGroomingBooking(
     .update({ status: to })
     .eq("id", id)
     .eq("status", from)
-    .select("id, status")
+    .select("id, status, visit_id")
     .maybeSingle();
   if (error) throw error;
-  return data as { id: string; status: string } | null;
+  return data as { id: string; status: string; visit_id: string | null } | null;
 }

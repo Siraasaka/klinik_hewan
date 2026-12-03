@@ -4,6 +4,7 @@ import { addDays, todayWib } from "@/lib/domain/scheduling";
 import type { QueueRow } from "@/lib/domain/queue";
 import {
   assertTransferAllowed,
+  assertTransferCompletion,
   matchesModule,
   transferReason,
   VisitTransferError,
@@ -283,6 +284,7 @@ export type VisitSummary = {
   service_id: string | null;
   service_category: string | null;
   scheduled_at: string | null;
+  transferred_to: string | null;
 };
 
 export async function getVisit(id: string): Promise<VisitSummary | null> {
@@ -291,7 +293,7 @@ export async function getVisit(id: string): Promise<VisitSummary | null> {
     .from("visits")
     .select(
       "id, status, priority, doctor_id, pet_id, client_id, chief_complaint, service_id, " +
-        "services(category), scheduled_at",
+        "services(category), scheduled_at, transferred_to",
     )
     .eq("id", id)
     .maybeSingle();
@@ -342,15 +344,17 @@ export async function assertVisitTransferable(
   const visit = await getVisit(visitId);
   if (!visit) throw new VisitTransferError("Kunjungan tidak ditemukan.");
   if (!matchesModule(visit.service_category, module)) return;
+  if (visit.transferred_to) {
+    throw new VisitTransferError("Kunjungan sudah dipindah ke modul lain.");
+  }
   assertTransferAllowed(visit.status as VisitStatus, await getVisitContent(visitId));
 }
 
 /**
- * Tutup kunjungan karena datanya sudah disimpan di modul tujuan. Mengembalikan
- * null bila layanan kunjungan bukan modul ini (tautan kunjungan biasa, bukan
- * alur pindah) — perilaku lama tetap berlaku.
+ * Tandai kunjungan sedang dikerjakan modul non-klinis (D6=B). Status tetap
+ * `checked_in`; view antrean menyaringnya lewat `transferred_to`.
  */
-export async function closeTransferredVisit(
+export async function markTransferredVisit(
   visitId: string,
   module: ServiceModule,
 ): Promise<{ from: VisitStatus; reason: string } | null> {
@@ -362,10 +366,30 @@ export async function closeTransferredVisit(
   assertTransferAllowed(from, await getVisitContent(visitId));
 
   const reason = transferReason(module);
+  await updateVisit(visitId, { transferred_to: module.label });
+  return { from, reason };
+}
+
+/**
+ * Modul selesai: kunjungan masuk jalur Kasir biasa. Hanya kunjungan mentah yang
+ * belum punya isi klinis; selain itu null supaya modul tidak menutup paksa.
+ */
+export async function completeTransferredVisit(
+  visitId: string,
+  module: ServiceModule,
+): Promise<{ from: VisitStatus; reason: string } | null> {
+  const visit = await getVisit(visitId);
+  if (!visit) throw new VisitTransferError("Kunjungan tidak ditemukan.");
+  if (!matchesModule(visit.service_category, module)) return null;
+
+  const from = visit.status as VisitStatus;
+  assertTransferCompletion(from);
+
+  const reason = transferReason(module);
   await updateVisit(visitId, {
-    status: "cancelled",
+    status: "awaiting_payment",
     finished_at: new Date().toISOString(),
-    cancellation_reason: reason,
+    transferred_to: null,
   });
   return { from, reason };
 }

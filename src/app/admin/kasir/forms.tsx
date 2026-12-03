@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Ban,
+  CircleCheck,
   ListFilter,
   PlusCircle,
   ReceiptText,
@@ -30,6 +31,7 @@ import { cn } from "@/lib/utils";
 import { kasirHref } from "./href";
 import {
   addInvoiceItemAction,
+  completeVisitAction,
   createInvoiceAction,
   recordPaymentAction,
   removeInvoiceItemAction,
@@ -283,6 +285,31 @@ export function CreateInvoiceButton({ visitId }: { visitId: string }) {
       </Button>
       {state.message && !state.ok && (
         <p role="alert" className="text-destructive max-w-52 text-right text-xs">
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Tutup kunjungan setelah invoice lunas (paid → completed). */
+export function CompleteVisitButton({ invoiceId }: { invoiceId: string }) {
+  const [state, action, pending] = useActionState(completeVisitAction, INITIAL);
+
+  return (
+    <form action={action} className="flex flex-col items-end gap-1">
+      <input type="hidden" name="invoice_id" value={invoiceId} />
+      <Button type="submit" size="sm" disabled={pending}>
+        <CircleCheck className="size-3.5" />
+        {pending ? "Menutup." : "Tandai selesai"}
+      </Button>
+      {state.message && (
+        <p
+          role="alert"
+          className={
+            state.ok ? "max-w-52 text-right text-xs text-success" : "text-destructive max-w-52 text-right text-xs"
+          }
+        >
           {state.message}
         </p>
       )}

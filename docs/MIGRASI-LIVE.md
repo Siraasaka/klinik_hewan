@@ -4,9 +4,9 @@ Sumber kebenaran skema adalah **database live**. File di `supabase/migrations/`
 adalah urutan replay untuk database baru. Dokumen ini mencatat semua tempat
 keduanya tidak 1:1, supaya sesi berikutnya tidak menebak atau bentrok nomor.
 
-Terakhir direkonsiliasi: **4 Des 2026** (Sesi 4). `list_migrations` mencatat 67
-entri live (termasuk `0068` sebagai `booking_client_link`); repo punya 68 file
-migrasi (setelah rename di bawah).
+Terakhir direkonsiliasi: **4 Des 2026** (Sesi 6). `list_migrations` mencatat 65
+entri live (terakhir `billing_non_clinical_profile_login_audit`); repo punya 68
+file migrasi (setelah rename di bawah).
 
 ## Aturan
 
@@ -51,7 +51,8 @@ kecuali memang ingin memperbarui definisinya (aman: `create or replace`).
 `rawat_inap_kandang`=0038 · `medical_record_read`=0039 ·
 `rls_initplan_wrap`=0046 · `perf_indexes`=0047 · `client_email_walkin`=0056 ·
 `pet_weight_history`=0061 · `admin_medical_writer`=0064 ·
-`mark_superseded_security_definer`=0065 · `booking_client_link`=0068.
+`mark_superseded_security_definer`=0065 · `booking_client_link`=0068 ·
+`billing_non_clinical_profile_login_audit`=0069.
 
 ## Catatan lain
 
