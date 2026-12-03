@@ -14,6 +14,11 @@ import {
   insertTreatment,
 } from "@/lib/db/medical-records";
 import {
+  archiveAttachment,
+  getAttachment,
+  insertAttachment,
+} from "@/lib/db/medical-record-attachments";
+import {
   dispensePrescription,
   getPetForPrescription,
   getPrescription,
@@ -36,6 +41,13 @@ import {
   soapSchema,
   treatmentSchema,
 } from "@/lib/domain/medical-record";
+import {
+  assertAttachmentFile,
+  attachmentFileName,
+  attachmentStoragePath,
+  AttachmentError,
+  canDownloadAttachment,
+} from "@/lib/domain/medical-record-attachment";
 import {
   assertAllItemsApproved,
   assertCanDispense,
@@ -761,4 +773,165 @@ export async function dispensePrescriptionAction(
     }
     return fail(PATH, { ok: false, message: "Gagal menyerahkan obat. Coba lagi." });
   }
+}
+
+const ATTACHMENT_BUCKET = "medical-attachments";
+
+/**
+ * Unggah lampiran rekam medis (D3). Admin/dokter/paramedis, maks 10 MB.
+ * File disimpan di bucket privat; baris DB hanya dibuat setelah upload berhasil.
+ */
+export async function uploadAttachmentAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(["admin", "vet", "paramedic"], PATH);
+  if ("error" in g) return g.error;
+
+  const recordId = text(formData, "medical_record_id");
+  if (!idSchema.safeParse(recordId).success) {
+    return fail(PATH, { ok: false, message: "Rekam medis tidak valid." });
+  }
+
+  const record = await getMedicalRecord(recordId);
+  if (!record) return fail(PATH, { ok: false, message: "Rekam medis tidak ditemukan." });
+  if (record.archived_at) return fail(PATH, { ok: false, message: "Rekam medis diarsipkan." });
+  if (record.superseded_at) {
+    return fail(PATH, { ok: false, message: "Versi ini sudah digantikan; buka versi terbaru." });
+  }
+
+  const file = formData.get("file");
+  if (!(file instanceof File)) return fail(PATH, { ok: false, message: "Pilih file lampiran." });
+
+  try {
+    assertAttachmentFile({ name: file.name, type: file.type, size: file.size });
+  } catch (error) {
+    if (error instanceof AttachmentError) return fail(PATH, { ok: false, message: error.message });
+    throw error;
+  }
+
+  const storagePath = attachmentStoragePath(recordId, file.type);
+  const supabase = await getSupabaseServerClient();
+  const { error: uploadError } = await supabase.storage
+    .from(ATTACHMENT_BUCKET)
+    .upload(storagePath, file, { contentType: file.type, upsert: false });
+
+  if (uploadError) {
+    console.error("[medical_record.attachment_upload]", uploadError);
+    return fail(PATH, { ok: false, message: "Gagal mengunggah file. Coba lagi." });
+  }
+
+  let attachmentId: string;
+  try {
+    attachmentId = await insertAttachment({
+      medical_record_id: recordId,
+      file_name: attachmentFileName(file.name),
+      mime_type: file.type,
+      size_bytes: file.size,
+      storage_path: storagePath,
+      uploaded_by: g.staff.id,
+    });
+  } catch (error) {
+    console.error("[medical_record.attachment_add] file tanpa baris", storagePath, error);
+    return fail(PATH, { ok: false, message: "Gagal menyimpan lampiran. Coba lagi." });
+  }
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "medical_record.attachment_add",
+    entityType: "medical_record_attachments",
+    entityId: attachmentId,
+    after: {
+      medical_record_id: recordId,
+      file_name: attachmentFileName(file.name),
+      mime_type: file.type,
+      size_bytes: file.size,
+    },
+  });
+
+  revalidatePath(PATH, "layout");
+  revalidatePath(ARCHIVE_PATH, "layout");
+  return { ok: true, message: "Lampiran diunggah." };
+}
+
+/** Unduh lampiran lewat signed URL berumur pendek. Tidak pernah getPublicUrl. */
+export async function downloadAttachmentAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(["admin", "vet", "paramedic"], PATH);
+  if ("error" in g) return g.error;
+
+  const id = text(formData, "attachment_id");
+  if (!idSchema.safeParse(id).success) {
+    return fail(PATH, { ok: false, message: "Lampiran tidak valid." });
+  }
+
+  const attachment = await getAttachment(id);
+  if (!attachment) return fail(PATH, { ok: false, message: "Lampiran tidak ditemukan." });
+  if (!canDownloadAttachment(g.staff.role, attachment.archived_at !== null)) {
+    return fail(PATH, { ok: false, message: "Lampiran yang diarsipkan hanya bisa dibuka admin." });
+  }
+
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase.storage
+    .from(ATTACHMENT_BUCKET)
+    .createSignedUrl(attachment.storage_path, 60);
+
+  if (error || !data?.signedUrl) {
+    console.error("[medical_record.attachment_download]", error);
+    return fail(PATH, { ok: false, message: "Gagal membuka lampiran. Coba lagi." });
+  }
+
+  redirect(data.signedUrl);
+}
+
+/** Arsipkan lampiran (soft delete, file tetap di storage). Admin saja. */
+export async function archiveAttachmentAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(["admin"], ARCHIVE_PATH);
+  if ("error" in g) return g.error;
+
+  const id = text(formData, "attachment_id");
+  if (!idSchema.safeParse(id).success) {
+    return fail(ARCHIVE_PATH, { ok: false, message: "Lampiran tidak valid." });
+  }
+
+  const reason = text(formData, "reason").trim();
+  if (reason.length < 3 || reason.length > 300) {
+    return fail(ARCHIVE_PATH, {
+      ok: false,
+      message: "Alasan arsip wajib diisi (3–300 karakter).",
+    });
+  }
+
+  const attachment = await getAttachment(id);
+  if (!attachment) return fail(ARCHIVE_PATH, { ok: false, message: "Lampiran tidak ditemukan." });
+  if (attachment.archived_at) {
+    return fail(ARCHIVE_PATH, { ok: false, message: "Lampiran sudah diarsipkan." });
+  }
+
+  try {
+    await archiveAttachment(id, g.staff.id, reason);
+  } catch (error) {
+    console.error("[medical_record.attachment_archive]", error);
+    return fail(ARCHIVE_PATH, { ok: false, message: "Gagal mengarsipkan lampiran. Coba lagi." });
+  }
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "medical_record.attachment_archive",
+    entityType: "medical_record_attachments",
+    entityId: id,
+    before: { archived_at: null },
+    after: { archived_at: new Date().toISOString(), reason, storage_path: attachment.storage_path },
+  });
+
+  revalidatePath(PATH, "layout");
+  revalidatePath(ARCHIVE_PATH, "layout");
+  return { ok: true, message: "Lampiran diarsipkan." };
 }

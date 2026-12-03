@@ -40,6 +40,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Lampiran rekam medis maks 10 MB; default Server Action hanya 1 MB.
+  experimental: {
+    serverActions: { bodySizeLimit: "12mb" },
+  },
   // Gambar profil klinik dari Supabase Storage (Pengaturan → Profil).
   images: supabaseUrl
     ? { remotePatterns: [new URL(`${supabaseUrl}/storage/v1/object/public/clinic-assets/**`)] }
