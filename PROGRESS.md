@@ -1618,7 +1618,8 @@ tidak ikut di-commit.
 ## M4.23 - Kasir: toolbar Notion + pencarian lintas arsip (2 Des 2026)
 
 Branch `feat/kasir-filter-notion`, dibuat dari `master` karena branch
-`feat/kasir-sederhana` sudah basi (commit `27ee6e6` sudah ada di master). Tindak
+`feat/kasir-sederhana` sudah basi (commit `27ee6e6` sudah ada di master), lalu
+di-merge ke `master` (`29d2730`) setelah `npm run build` sukses. Tindak
 lanjut critique (24/40) dengan pola Notion: hanya **satu input cari + satu
 tombol Filter** yang terlihat; periode baru terbuka di popover.
 
