@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { fail, fieldErrors, type FormState, guardStaff, text } from "@/lib/action";
 import { writeAudit } from "@/lib/auth/audit";
 import {
@@ -147,6 +149,114 @@ export async function createMedicalRecordAction(
     console.error("[medical_record.create]", error);
     return fail(PATH, { ok: false, message: "Gagal menyimpan rekam medis. Coba lagi." });
   }
+}
+
+const ARCHIVE_PATH = "/admin/medis";
+
+/**
+ * Ubah rekam medis dari menu Rekam medis: simpan sebagai versi baru
+ * (supersedes_id) dengan catatan perubahan wajib. Versi lama tetap utuh.
+ */
+export async function amendMedicalRecordAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(["vet"], ARCHIVE_PATH);
+  if ("error" in g) return g.error;
+
+  const recordId = text(formData, "record_id");
+  const changeNote = text(formData, "change_note").trim();
+  if (!idSchema.safeParse(recordId).success) return { ok: false, message: "Rekam medis tidak valid." };
+  if (!changeNote) return { ok: false, message: "Tulis catatan perubahan.", errors: { change_note: ["Wajib diisi."] } };
+
+  const parsed = soapSchema.safeParse({
+    subjective: text(formData, "subjective"),
+    objective: text(formData, "objective"),
+    assessment: text(formData, "assessment"),
+    plan: text(formData, "plan"),
+    follow_up_on: text(formData, "follow_up_on"),
+  });
+  if (!parsed.success) {
+    return { ok: false, message: "Periksa kembali isian.", errors: fieldErrors(parsed.error) };
+  }
+
+  const record = await getMedicalRecord(recordId);
+  if (!record) return { ok: false, message: "Rekam medis tidak ditemukan." };
+  if (record.archived_at) return { ok: false, message: "Rekam medis ini diarsipkan; pulihkan dulu." };
+  if (record.superseded_at) return { ok: false, message: "Sudah ada versi lebih baru. Muat ulang halaman." };
+
+  let newId: string;
+  try {
+    newId = await insertMedicalRecord({
+      visit_id: record.visit_id,
+      pet_id: record.pet_id,
+      author_id: g.staff.id,
+      ...parsed.data,
+      supersedes_id: record.id,
+      change_note: changeNote,
+    });
+  } catch (error) {
+    console.error("[medical_record.amend]", error);
+    return { ok: false, message: "Gagal menyimpan perubahan. Coba lagi." };
+  }
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "medical_record.amend",
+    entityType: "medical_records",
+    entityId: newId,
+    before: { id: record.id },
+    after: { supersedes_id: record.id, change_note: changeNote },
+  });
+
+  revalidatePath(ARCHIVE_PATH, "layout");
+  redirect(`${ARCHIVE_PATH}/${newId}`);
+}
+
+/** Arsipkan (soft delete) versi terbaru rekam medis. Hanya admin; alasan wajib. */
+export async function archiveMedicalRecordAction(recordId: string, formData: FormData): Promise<void> {
+  const g = await guardStaff(["admin"], ARCHIVE_PATH);
+  if ("error" in g) return;
+  const reason = text(formData, "reason").trim();
+  if (!idSchema.safeParse(recordId).success || !reason) return;
+
+  const supabase = await getSupabaseServerClient();
+  const { error } = await supabase.rpc("archive_medical_record", { p_id: recordId, p_reason: reason });
+  if (error) throw new Error(`Gagal mengarsipkan rekam medis: ${error.message}`);
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "medical_record.archive",
+    entityType: "medical_records",
+    entityId: recordId,
+    after: { reason },
+  });
+
+  revalidatePath(ARCHIVE_PATH, "layout");
+  redirect(ARCHIVE_PATH);
+}
+
+/** Pulihkan rekam medis dari arsip. Hanya admin. */
+export async function restoreMedicalRecordAction(recordId: string): Promise<void> {
+  const g = await guardStaff(["admin"], ARCHIVE_PATH);
+  if ("error" in g) return;
+  if (!idSchema.safeParse(recordId).success) return;
+
+  const supabase = await getSupabaseServerClient();
+  const { error } = await supabase.rpc("restore_medical_record", { p_id: recordId });
+  if (error) throw new Error(`Gagal memulihkan rekam medis: ${error.message}`);
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "medical_record.restore",
+    entityType: "medical_records",
+    entityId: recordId,
+  });
+
+  revalidatePath(ARCHIVE_PATH, "layout");
 }
 
 /**
