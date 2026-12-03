@@ -6,12 +6,13 @@ import {
   BillingError,
   invoiceItemSchema,
   invoiceItemUpdateSchema,
-  isInvoiceListed,
   parseReceiptFormat,
   paymentSchema,
   RECEIPT_FORMATS,
   remainingAmount,
+  sanitizeSearch,
   sortForCashier,
+  splitInvoiceRows,
 } from "./billing";
 
 describe("billing domain", () => {
@@ -177,41 +178,54 @@ describe("billing domain", () => {
     });
   });
 
-  describe("isInvoiceListed", () => {
+  describe("sanitizeSearch", () => {
+    it("membuang karakter yang merusak sintaks or=() PostgREST", () => {
+      expect(sanitizeSearch("a,b(c)%d*e\\f")).toBe("a b c d e f");
+    });
+
+    it("merapikan spasi dan mengembalikan kosong untuk input sampah", () => {
+      expect(sanitizeSearch("  budi   santoso  ")).toBe("budi santoso");
+      expect(sanitizeSearch(",,,()%%")).toBe("");
+      expect(sanitizeSearch("")).toBe("");
+    });
+  });
+
+  describe("splitInvoiceRows", () => {
     const RANGE = {
       from: "2026-12-01T00:00:00+07:00",
       to: "2027-01-01T00:00:00+07:00",
     };
-
-    it("tagihan belum lunas selalu tampil, kapan pun dibuat", () => {
-      expect(
-        isInvoiceListed({ status: "issued", created_at: "2024-05-01T09:00:00+07:00" }, RANGE),
-      ).toBe(true);
-      expect(
-        isInvoiceListed({ status: "partial", created_at: "2026-12-15T09:00:00+07:00" }, RANGE),
-      ).toBe(true);
-      expect(
-        isInvoiceListed({ status: "draft", created_at: "2026-11-15T09:00:00+07:00" }, RANGE),
-      ).toBe(true);
+    const row = (id: string, status: string, created_at: string) => ({
+      id,
+      status,
+      created_at,
     });
 
-    it("invoice lunas hanya tampil dalam rentang periode", () => {
-      expect(
-        isInvoiceListed({ status: "paid", created_at: "2026-12-31T23:00:00+07:00" }, RANGE),
-      ).toBe(true);
-      expect(
-        isInvoiceListed({ status: "paid", created_at: "2026-11-30T23:00:00+07:00" }, RANGE),
-      ).toBe(false);
-      // Batas `to` eksklusif.
-      expect(
-        isInvoiceListed({ status: "paid", created_at: "2027-01-01T00:00:00+07:00" }, RANGE),
-      ).toBe(false);
+    it("memisahkan invoice periode dan tunggakan lama tanpa duplikat", () => {
+      const groups = splitInvoiceRows(
+        [
+          row("a", "issued", "2024-05-01T09:00:00+07:00"),
+          row("b", "partial", "2026-12-15T09:00:00+07:00"),
+          row("c", "paid", "2026-11-30T23:00:00+07:00"),
+          row("d", "paid", "2026-12-31T23:00:00+07:00"),
+          row("e", "void", "2026-12-10T09:00:00+07:00"),
+        ],
+        RANGE,
+      );
+      expect(groups.period.map((invoice) => invoice.id)).toEqual(["b", "d"]);
+      expect(groups.unpaid.map((invoice) => invoice.id)).toEqual(["a"]);
     });
 
-    it("invoice batal tidak pernah tampil", () => {
-      expect(
-        isInvoiceListed({ status: "void", created_at: "2026-12-05T09:00:00+07:00" }, RANGE),
-      ).toBe(false);
+    it("batas `to` eksklusif dan invoice lunas lama tidak masuk tunggakan", () => {
+      const groups = splitInvoiceRows(
+        [
+          row("late", "paid", "2027-01-01T00:00:00+07:00"),
+          row("old", "paid", "2025-01-01T00:00:00+07:00"),
+        ],
+        RANGE,
+      );
+      expect(groups.period).toEqual([]);
+      expect(groups.unpaid).toEqual([]);
     });
   });
 

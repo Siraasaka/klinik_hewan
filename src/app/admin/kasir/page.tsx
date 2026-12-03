@@ -11,9 +11,10 @@ import { listQueueRows } from "@/lib/db/queue";
 import {
   INVOICE_STATUS_LABEL,
   UNPAID_INVOICE_STATUSES,
-  isInvoiceListed,
   remainingAmount,
+  sanitizeSearch,
   sortForCashier,
+  splitInvoiceRows,
   type InvoiceStatus,
 } from "@/lib/domain/billing";
 import { formatRupiah } from "@/lib/domain/money";
@@ -28,7 +29,8 @@ import {
 import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { CreateInvoiceButton, PeriodFilterForm } from "./forms";
+import { CreateInvoiceButton, KasirToolbar } from "./forms";
+import { kasirHref } from "./href";
 
 export const instant = false;
 
@@ -36,8 +38,8 @@ const CASHIER_ROLES: readonly StaffRole[] = ["admin", "receptionist"];
 const BILLABLE_STATUSES: readonly string[] = ["in_exam", "treatment", "awaiting_payment"];
 
 /**
- * shortcut: 500 invoice per query (periode ∪ belum lunas); bila klinik
- * melewati batas ini, pindahkan daftar invoice ke paginasi SQL.
+ * shortcut: 500 invoice per query. Pencarian lintas arsip dan tunggakan global
+ * berbagi cap ini; bila klinik melewatinya, pindahkan daftar ke paginasi SQL.
  */
 const INVOICE_FETCH_LIMIT = 500;
 
@@ -165,6 +167,13 @@ function periodLabel(period: PeriodGranularity, value: string): string {
   }).format(new Date(`${value}T00:00:00Z`));
 }
 
+/** Satu baris per id — satu invoice bisa muncul di beberapa query. */
+function uniqueInvoices(rows: readonly InvoiceSummaryRow[]): InvoiceSummaryRow[] {
+  const map = new Map<string, InvoiceSummaryRow>();
+  for (const row of rows) map.set(row.id, row);
+  return [...map.values()];
+}
+
 export default async function KasirPage({
   searchParams,
 }: {
@@ -184,20 +193,25 @@ export default async function KasirPage({
     return <NoAccessNotice />;
   }
 
+  const rawQuery = (params.q ?? "").trim();
+  const search = sanitizeSearch(rawQuery);
+  const searching = search !== "";
   const { period, value, range } = resolveFilter(params);
-  const query = (params.q ?? "").trim();
   const label = periodLabel(period, value);
 
-  const [queueRows, periodInvoices, unpaidInvoices] = await Promise.all([
+  const [queueRows, periodInvoices, unpaidInvoices, searchInvoices] = await Promise.all([
     listQueueRows(),
     listInvoiceSummaries({ range, limit: INVOICE_FETCH_LIMIT }),
     listInvoiceSummaries({ statuses: UNPAID_INVOICE_STATUSES, limit: INVOICE_FETCH_LIMIT }),
+    searching
+      ? listInvoiceSummaries({ search, limit: INVOICE_FETCH_LIMIT })
+      : Promise.resolve([] as InvoiceSummaryRow[]),
   ]);
   const invoicedVisitIds = await listInvoicedVisitIds(queueRows.map((row) => row.id));
 
-  const needle = query.toLowerCase();
+  const needle = search.toLowerCase();
   const match = (...fields: Array<string | number | null>) =>
-    needle === "" ||
+    !searching ||
     fields.some((field) => String(field ?? "").toLowerCase().includes(needle));
 
   // Kunjungan siap ditagih tidak ikut filter periode: pekerjaan menunggu
@@ -209,43 +223,30 @@ export default async function KasirPage({
       match(row.pet_name, row.client_name, row.client_phone, row.queue_number),
   );
 
-  const listed = new Map<string, InvoiceSummaryRow>();
-  for (const invoice of [...periodInvoices, ...unpaidInvoices]) {
-    listed.set(invoice.id, invoice);
-  }
-  const invoices = sortForCashier(
-    [...listed.values()]
-      .filter((invoice) => isInvoiceListed(invoice, range))
-      .filter((invoice) =>
-        match(
-          invoice.number,
-          invoice.queue_number,
-          invoice.pet_name,
-          invoice.client_name,
-          invoice.client_phone,
-        ),
-      ),
+  const periodRows = uniqueInvoices(periodInvoices).filter(
+    (invoice) => invoice.status !== "void",
+  );
+  const { period: periodGroup, unpaid: unpaidGroup } = splitInvoiceRows(
+    uniqueInvoices([...periodInvoices, ...unpaidInvoices]),
+    range,
   );
 
-  const totalTagihan = invoices.reduce((sum, invoice) => sum + invoice.total, 0);
-  const sudahDibayar = invoices.reduce((sum, invoice) => sum + invoice.paid_amount, 0);
-  const belumDibayar = invoices.reduce((sum, invoice) => sum + remainingAmount(invoice), 0);
-  const belumLunasCount = invoices.filter(
-    (invoice) => remainingAmount(invoice) > 0,
-  ).length;
+  const totalTagihan = periodRows.reduce((sum, invoice) => sum + invoice.total, 0);
+  const sudahDibayar = periodRows.reduce((sum, invoice) => sum + invoice.paid_amount, 0);
+  const belumDibayar = unpaidInvoices.reduce(
+    (sum, invoice) => sum + remainingAmount(invoice),
+    0,
+  );
 
-  const totalPages = Math.max(1, Math.ceil(invoices.length / PAGE_SIZE));
+  const sortedSearch = searching ? sortForCashier(uniqueInvoices(searchInvoices)) : null;
+  const mainInvoices = sortedSearch ?? sortForCashier(periodGroup);
+  const totalPages = Math.max(1, Math.ceil(mainInvoices.length / PAGE_SIZE));
   const page = parsePage(params.page, totalPages);
-  const pageInvoices = invoices.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-
-  const hrefForPage = (target: number) => {
-    const next = new URLSearchParams();
-    if (query) next.set("q", query);
-    next.set("period", period);
-    next.set("value", value);
-    next.set("page", String(target));
-    return `/admin/kasir?${next.toString()}`;
-  };
+  const pageInvoices = mainInvoices.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const empty =
+    visits.length === 0 &&
+    mainInvoices.length === 0 &&
+    (searching || unpaidGroup.length === 0);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
@@ -257,20 +258,20 @@ export default async function KasirPage({
           </p>
         </div>
 
-        <PeriodFilterForm period={period} value={value} query={query} />
+        <KasirToolbar period={period} value={value} query={rawQuery} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <SummaryCard
-          title={`Tagihan ${label}`}
+          title={`Tagihan · ${label}`}
           value={formatRupiah(totalTagihan)}
-          hint={`${invoices.length} invoice`}
+          hint={`${periodRows.length} invoice dalam periode`}
         />
-        <SummaryCard title="Sudah dibayar" value={formatRupiah(sudahDibayar)} />
+        <SummaryCard title="Sudah dibayar" value={formatRupiah(sudahDibayar)} hint={`dari periode ${label}`} />
         <SummaryCard
-          title="Belum dibayar"
+          title="Belum lunas · semua periode"
           value={formatRupiah(belumDibayar)}
-          hint={`${belumLunasCount} invoice`}
+          hint={`${unpaidInvoices.length} invoice`}
         />
       </div>
 
@@ -278,18 +279,33 @@ export default async function KasirPage({
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
             <ReceiptText className="size-4" />
-            Tagihan · {label}
+            {searching ? `Hasil pencarian “${rawQuery}”` : `Tagihan · ${label}`}
           </CardTitle>
           <CardDescription>
-            Kunjungan yang menunggu invoice selalu tampil penuh; tagihan belum lunas
-            tetap muncul walau di luar periode ini.
+            {searching
+              ? "Seluruh arsip — filter periode diabaikan selama pencarian."
+              : "Kunjungan yang menunggu invoice selalu tampil penuh; tagihan belum lunas tetap muncul walau di luar periode ini."}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {visits.length === 0 && invoices.length === 0 ? (
-            <p className="text-muted-foreground py-6 text-center text-sm">
-              Tidak ada kunjungan atau invoice yang cocok dengan filter.
-            </p>
+          {empty ? (
+            <div className="space-y-3 py-6 text-center">
+              <p className="text-muted-foreground text-sm">
+                {searching
+                  ? `Tidak ada invoice atau kunjungan yang cocok dengan “${rawQuery}”.`
+                  : "Tidak ada kunjungan atau invoice pada periode ini."}
+              </p>
+              <div className="flex flex-wrap justify-center gap-2">
+                {searching && (
+                  <Button asChild size="sm" variant="outline">
+                    <Link href={kasirHref({ period, value })}>Bersihkan pencarian</Link>
+                  </Button>
+                )}
+                <Button asChild size="sm" variant="ghost">
+                  <Link href="/admin/kasir">Reset filter</Link>
+                </Button>
+              </div>
+            </div>
           ) : (
             <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Daftar tagihan">
               <table className="w-full text-sm">
@@ -310,43 +326,39 @@ export default async function KasirPage({
                     <VisitRow key={visit.id} visit={visit} />
                   ))}
 
-                  <GroupRow label={`Invoice · ${label} (${invoices.length})`} colSpan={7} />
-                  {pageInvoices.map((invoice) => (
-                    <tr key={invoice.id} className="border-t">
-                      <td className="py-3 pr-4">
-                        <p className="font-medium tabular-nums">{invoice.number}</p>
-                        <p className="text-muted-foreground text-xs">
-                          {invoice.queue_number
-                            ? `Antrean ${String(invoice.queue_number).padStart(2, "0")}`
-                            : "Tanpa antrean"}
-                        </p>
-                      </td>
-                      <td className="py-3 pr-4">
-                        <p className="font-medium">{invoice.pet_name ?? "—"}</p>
-                        <p className="text-muted-foreground text-xs">
-                          {invoice.client_name} ·{" "}
-                          <span className="tabular">{invoice.client_phone}</span>
-                        </p>
-                      </td>
-                      <td className="py-3 pr-4 text-right tabular-nums">
-                        {formatRupiah(invoice.total)}
-                      </td>
-                      <td className="py-3 pr-4 text-right tabular-nums">
-                        {formatRupiah(remainingAmount(invoice))}
-                      </td>
-                      <td className="py-3 pr-4">
-                        <InvoiceStatusBadge status={invoice.status} />
-                      </td>
-                      <td className="text-muted-foreground py-3 pr-4 text-xs tabular-nums">
-                        {UPDATED_AT_FORMAT.format(new Date(invoice.updated_at))}
-                      </td>
-                      <td className="py-3 text-right">
-                        <Button asChild size="sm" variant="outline">
-                          <Link href={`/admin/kasir/${invoice.id}`}>Buka</Link>
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
+                  {searching ? (
+                    <>
+                      <GroupRow
+                        label={`Invoice cocok · seluruh arsip (${mainInvoices.length})`}
+                        colSpan={7}
+                      />
+                      {pageInvoices.map((invoice) => (
+                        <InvoiceRow key={invoice.id} invoice={invoice} />
+                      ))}
+                    </>
+                  ) : (
+                    <>
+                      <GroupRow
+                        label={`Invoice · ${label} (${periodGroup.length})`}
+                        colSpan={7}
+                      />
+                      {pageInvoices.map((invoice) => (
+                        <InvoiceRow key={invoice.id} invoice={invoice} />
+                      ))}
+
+                      {unpaidGroup.length > 0 && (
+                        <>
+                          <GroupRow
+                            label={`Tunggakan · belum lunas di luar periode (${unpaidGroup.length})`}
+                            colSpan={7}
+                          />
+                          {unpaidGroup.map((invoice) => (
+                            <InvoiceRow key={invoice.id} invoice={invoice} />
+                          ))}
+                        </>
+                      )}
+                    </>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -355,13 +367,50 @@ export default async function KasirPage({
           <Pagination
             page={page}
             totalPages={totalPages}
-            totalItems={invoices.length}
+            totalItems={mainInvoices.length}
             pageSize={PAGE_SIZE}
-            hrefForPage={hrefForPage}
+            hrefForPage={(target) => kasirHref({ q: rawQuery, period, value, page: target })}
           />
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** Baris invoice di daftar kasir. */
+function InvoiceRow({ invoice }: { invoice: InvoiceSummaryRow }) {
+  return (
+    <tr className="border-t">
+      <td className="py-3 pr-4">
+        <p className="font-medium tabular-nums">{invoice.number}</p>
+        <p className="text-muted-foreground text-xs">
+          {invoice.queue_number
+            ? `Antrean ${String(invoice.queue_number).padStart(2, "0")}`
+            : "Tanpa antrean"}
+        </p>
+      </td>
+      <td className="py-3 pr-4">
+        <p className="font-medium">{invoice.pet_name ?? "—"}</p>
+        <p className="text-muted-foreground text-xs">
+          {invoice.client_name} · <span className="tabular">{invoice.client_phone}</span>
+        </p>
+      </td>
+      <td className="py-3 pr-4 text-right tabular-nums">{formatRupiah(invoice.total)}</td>
+      <td className="py-3 pr-4 text-right tabular-nums">
+        {formatRupiah(remainingAmount(invoice))}
+      </td>
+      <td className="py-3 pr-4">
+        <InvoiceStatusBadge status={invoice.status} />
+      </td>
+      <td className="text-muted-foreground py-3 pr-4 text-xs tabular-nums">
+        {UPDATED_AT_FORMAT.format(new Date(invoice.updated_at))}
+      </td>
+      <td className="py-3 text-right">
+        <Button asChild size="sm" variant="outline">
+          <Link href={`/admin/kasir/${invoice.id}`}>Buka</Link>
+        </Button>
+      </td>
+    </tr>
   );
 }
 
