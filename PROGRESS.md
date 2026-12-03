@@ -1657,3 +1657,9 @@ URL), live search + Enter, invoice lunas lama di luar periode tetap ketemu
 (`INV-20261129-0004`) sementara invoice void tidak (`INV-20261130-0006`), Back
 mengembalikan isi input, Reset mempertahankan `q`. Shortcut lama tetap: 500
 invoice per query; bila terlampaui, pindahkan ke paginasi SQL.
+
+## Rencana pasca-audit (3 Des 2026)
+
+Audit menyeluruh selesai (riwayat sesi, kode, git, DB live) — belum ada kode yang
+diubah. Temuan, keputusan yang menunggu, pembagian sesi, dan prompt lanjutan ada di
+`docs/RENCANA-PASCA-AUDIT.md`.
