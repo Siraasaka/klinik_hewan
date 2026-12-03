@@ -134,7 +134,7 @@ Sebelum go-live, ikuti checklist [`docs/GO-LIVE-M4.3.md`](docs/GO-LIVE-M4.3.md),
 
 - [`AGENTS.md`](AGENTS.md) — aturan domain dan workflow repository.
 - [`PROGRESS.md`](PROGRESS.md) — status milestone dan catatan verifikasi.
-- [`docs/ALUR-APLIKASI.md`](docs/ALUR-APLIKASI.md) — alur aplikasi.
+- [`docs/ALUR-FITUR.md`](docs/ALUR-FITUR.md) — alur fitur untuk pengguna.
 - [`docs/GO-LIVE-M4.3.md`](docs/GO-LIVE-M4.3.md) — hardening dan recovery.
 - [`docs/adr/`](docs/adr/) — keputusan arsitektur.
 - [`docs/SPEC/`](docs/SPEC/) — spesifikasi fitur.

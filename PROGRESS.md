@@ -567,9 +567,11 @@ Verifikasi slice QRIS:
   (27 Nov 2026). Hanya tampilan, tanpa migrasi atau perubahan logika server.
   Rincian: `UI-AUDIT-AREN.md`.
 - [!] Alamat klinik di `src/lib/clinic-info.ts` masih contoh; ganti sebelum rilis.
-- [ ] Pengaturan klinik (alamat, Maps, WA, sosmed) dari admin: butuh tabel baru.
-- [ ] Beranda admin masih data contoh di kode; sambungkan ke data asli.
-- [ ] Booking portal tersambung ke akun klien (sekarang hanya isi otomatis di form).
+  (Dikoreksi M4.28: alamat kini dari Pengaturan; nilai di kode hanya cadangan.)
+- [x] Pengaturan klinik (alamat, Maps, WA, sosmed) dari admin — selesai, DB-backed.
+  (Dikoreksi M4.28: klaim lama "butuh tabel baru" sudah tidak berlaku.)
+- [x] Beranda admin memakai data asli sejak M4.5.
+- [x] Booking portal tersambung ke akun klien sejak M4.27 (D5).
 
 Verifikasi 27 Nov 2026:
 
@@ -772,9 +774,10 @@ Masih terbuka dari branch itu:
   contoh; harus diganti data klinik sebenarnya.
 - Foto landing: `ui/revisi-aren` memakai foto sementara Unsplash di
   `public/hero-klinik.jpg`; ganti dengan foto klinik asli.
-- Booking dari portal belum menautkan akun klien.
+- Booking dari portal belum menautkan akun klien. (Dikoreksi M4.28: sudah terikat
+  sejak M4.27/D5.)
 - Halaman "segera": Pengingat. Pengaturan & Pegawai sudah di-merge di M4.6
-  (UI data contoh, belum tersambung database).
+  (Dikoreksi M4.28: keduanya sudah DB-backed.)
 
 ## M4.6 - Rekonsiliasi UI `ui/revisi-aren` + CRUD pasien (28 Nov 2026)
 
@@ -797,8 +800,8 @@ Langkah 2 (`/admin/pasien/hewan/[id]` dan riwayat medis per hewan).
   `v_patient_directory` agar hanya menampilkan pemilik/hewan aktif.
   Mengarsipkan pemilik otomatis mengarsipkan semua hewannya.
   Audit: `owner.update`, `owner.archive`, `pet.archive`.
-- [x] Pengaturan & Pegawai masih memakai data contoh dengan penanda
-  `TODO(backend)`; pembuatan password pegawai masih di browser.
+- [x] Pengaturan & Pegawai dulu data contoh dengan penanda `TODO(backend)`.
+  (Dikoreksi M4.28: sekarang DB-backed; password dibuat di server.)
 - [x] E2E disesuaikan dengan form sheet. `visit-to-receipt` menambah 10 unit
   Amoxicillin per run supaya dispense tidak bergantung pada sisa stok seed.
 
@@ -814,7 +817,8 @@ Verifikasi sesi 28 Nov 2026:
 Catatan/risiko:
 
 - Soft delete belum mencabut akses login portal pemilik yang diarsipkan.
-- Pengaturan & Pegawai belum tersambung ke database.
+- Pengaturan & Pegawai belum tersambung ke database. (Dikoreksi M4.28: sudah
+  DB-backed.)
 - Arsip pemilik dilakukan dua update berurutan (hewan lalu pemilik), belum
   dalam satu transaksi; kegagalan langkah kedua menyisakan pemilik aktif tanpa
   hewan dan bisa diulang.
@@ -1476,10 +1480,10 @@ berdampingan. Verifikasi pasca-merge: `npm run check` hijau (350 test / 30 file,
 - Audit log: tombol **Unduh CSV** (`/api/admin/audit-log.csv`, tercatat
   `audit.export_csv`), banner di beranda admin 5 hari sebelum tanggal 1.
   Migrasi `0058` (guard append-only + `purge_audit_logs()` + pg_cron harian
-  00.05 WIB) — **BELUM diterapkan ke live**.
+  00.05 WIB) — **sudah diterapkan ke live** (dikoreksi M4.28; lihat `docs/MIGRASI-LIVE.md`).
 - Bug: berat triase tidak pernah ke `pets.weight_kg`/`pet_weights` (dosis
   pakai berat lama). Migrasi `0059` trigger `vitals_sync_pet_weight` + isi ulang —
-  **BELUM diterapkan ke live**.
+  **sudah diterapkan ke live** (dikoreksi M4.28).
 - Hapus `src/app/admin/[section]/page.tsx` (placeholder mati).
 - `npm run check` hijau (353 test, 59/59 SQL, 2 warning lama). Belum commit.
 - Tombol lag: `Button` kini client + `useFormStatus` → tombol submit yang
@@ -1806,3 +1810,39 @@ Catatan/risiko:
 - Kabar menampilkan hunian `active` saja; riwayat setelah pulang belum punya
   halaman (bisa ditambah tanpa migrasi).
 - E2E spec lain belum dijalankan ulang di sesi ini (dijadwalkan Sesi 6).
+
+## M4.28 — Pengaturan → landing + dokumentasi, Sesi 5 (4 Des 2026)
+
+Branch `feat/pengaturan-landing-docs` dari `master` `6987761`.
+
+- [x] `src/lib/clinic-info.ts` memetakan `name`, `tagline`, dan `opening_hours`
+  dari `clinic_settings`; `openingHourLines()` menggabungkan hari berurutan
+  ("Senin - Sabtu · 09.00 - 16.00") dan memakai jam bawaan bila DB kosong.
+- [x] Landing `src/app/page.tsx`: nama klinik di header/footer, tagline di hero,
+  jam buka di hero + blok "Jam buka" dari DB; alamat/peta/WA/sosmed tetap.
+  Label sosial yang tidak dikenal diabaikan (ikon hanya untuk platform yang ada
+  di `BrandIcon`).
+- [x] Root layout `generateMetadata()` memakai nama/tagline dari DB dan
+  `favicon_url` / `app_icon_url` untuk ikon bila diisi.
+- [x] `docs/ALUR-FITUR.md` dibuat (alur per fitur untuk pengguna);
+  `docs/ALUR-APLIKASI.md` dipindah ke `docs/archive/`; tautan README diperbarui.
+- [x] Klaim basi `PROGRESS.md` dikoreksi: Pengaturan/Pegawai sudah DB-backed,
+  beranda admin data asli, booking portal terikat akun, retensi audit + sinkron
+  berat sudah live.
+- [x] Test `src/lib/clinic-info.test.ts` untuk pengelompokan jam dan pemetaan
+  profil (termasuk fallback nama/tagline dan label sosial tak dikenal).
+
+Verifikasi 4 Des 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 379 test / 33 file, 68/68 SQL valid, 2 warning lama |
+| `npm run build` | sukses |
+| Smoke landing 390px / 1440px | nama & tagline dari DB tampil; jam "Senin - Sabtu 09.00 - 16.00", Minggu Tutup; 0 overflow horizontal; 0 error konsol |
+
+Catatan/risiko:
+
+- Bila `opening_hours` di Pengaturan hanya berisi sebagian hari, hari yang tidak
+  diisi tampil "Tutup"; isi ketujuh hari agar tampilan lengkap.
+- simple-icons v16 tidak mengekspor ikon LinkedIn, jadi label "LinkedIn" belum
+  punya ikon di landing; platform lain (IG/TikTok/Facebook/YouTube/X) tampil.
