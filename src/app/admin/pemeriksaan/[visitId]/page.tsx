@@ -16,6 +16,7 @@ import {
   type MedicalRecordRow,
   type VitalsRow,
 } from "@/lib/db/medical-records";
+import { listAttachmentsByRecordIds } from "@/lib/db/medical-record-attachments";
 import {
   getPetForPrescription,
   listActiveDrugs,
@@ -23,6 +24,7 @@ import {
   listPrescriptionsByVisit,
 } from "@/lib/db/prescriptions";
 import { getSevereAllergens } from "@/lib/domain/medical-record";
+import { canUploadAttachment } from "@/lib/domain/medical-record-attachment";
 import { PET_SEX_LABEL, PET_SPECIES_LABEL, type PetSex, type PetSpecies } from "@/lib/domain/patient";
 import { availableTransitions } from "@/lib/domain/queue";
 import type { VisitStatus } from "@/lib/domain/visit-status";
@@ -75,11 +77,19 @@ function ageLabel(birthDate: string | null): string | null {
 }
 
 async function loadRecordDetails(records: MedicalRecordRow[]) {
-  const [diagnoses, treatments] = await Promise.all([
+  const [diagnoses, treatments, attachments] = await Promise.all([
     Promise.all(records.map(async (r) => [r.id, await listDiagnosesByRecord(r.id)] as const)),
     Promise.all(records.map(async (r) => [r.id, await listTreatmentsByRecord(r.id)] as const)),
+    listAttachmentsByRecordIds(records.map((r) => r.id)),
   ]);
-  return { diagnosesMap: Object.fromEntries(diagnoses), treatmentsMap: Object.fromEntries(treatments) };
+  const attachmentsMap = Object.fromEntries(
+    records.map((r) => [r.id, attachments.filter((a) => a.medical_record_id === r.id)]),
+  );
+  return {
+    diagnosesMap: Object.fromEntries(diagnoses),
+    treatmentsMap: Object.fromEntries(treatments),
+    attachmentsMap,
+  };
 }
 
 function Stepper({ status }: { status: VisitStatus }) {
@@ -174,7 +184,7 @@ export default async function RuangPeriksaPage({ params }: { params: Promise<{ v
   if (!visit) notFound();
 
   const recordsPromise = listMedicalRecordsByVisit(visitId);
-  const [records, { diagnosesMap, treatmentsMap }, vitals, allergies, prescriptions, drugs, petForRx] =
+  const [records, { diagnosesMap, treatmentsMap, attachmentsMap }, vitals, allergies, prescriptions, drugs, petForRx] =
     await Promise.all([
       recordsPromise,
       recordsPromise.then(loadRecordDetails),
@@ -190,6 +200,7 @@ export default async function RuangPeriksaPage({ params }: { params: Promise<{ v
   const status = visit.status as VisitStatus;
   const canWrite = staff.role === "vet";
   const canWriteClinical = CLINICAL_WRITERS.includes(staff.role);
+  const canAttach = canUploadAttachment(staff.role);
   const pet = visit.pet;
   const petName = pet?.name ?? "Hewan";
   const allergenNames = allergies.map((allergy) => allergy.allergen);
@@ -355,6 +366,11 @@ export default async function RuangPeriksaPage({ params }: { params: Promise<{ v
                   allergens={allergenNames}
                   canWrite={canWrite}
                   canWriteClinical={canWriteClinical}
+                  attachments={attachmentsMap[record.id] ?? []}
+                  canUploadAttachments={
+                    canAttach && record.superseded_at === null && record.archived_at === null
+                  }
+                  canArchiveAttachments={staff.role === "admin"}
                 />
               ))}
             </section>

@@ -13,6 +13,7 @@ import { Separator } from "@/components/ui/separator";
 import type { FormState } from "@/lib/action";
 import { cn } from "@/lib/utils";
 import { findDrugAllergyConflicts } from "@/lib/domain/prescription";
+import { AttachmentPanel, type AttachmentItem } from "./attachments";
 import {
   createDiagnosisAction,
   amendMedicalRecordAction,
@@ -491,6 +492,9 @@ export function MedicalRecordCard({
   allergens,
   canWrite,
   canWriteClinical,
+  attachments,
+  canUploadAttachments,
+  canArchiveAttachments,
 }: {
   record: {
     id: string;
@@ -510,6 +514,9 @@ export function MedicalRecordCard({
   allergens: readonly string[];
   canWrite: boolean;
   canWriteClinical: boolean;
+  attachments?: readonly AttachmentItem[];
+  canUploadAttachments?: boolean;
+  canArchiveAttachments?: boolean;
 }) {
   const isSuperseded = record.superseded_at !== null;
   const isRevision = record.supersedes_id !== null;
@@ -595,6 +602,14 @@ export function MedicalRecordCard({
           recordIndex={recordIndex}
           allergens={allergens}
           canWrite={canWriteClinical}
+        />
+
+        <Separator />
+        <AttachmentPanel
+          recordId={record.id}
+          attachments={attachments ?? []}
+          canUpload={!!canUploadAttachments}
+          canArchive={!!canArchiveAttachments}
         />
       </CardContent>
     </Card>

@@ -1679,3 +1679,53 @@ diubah. Temuan, keputusan yang menunggu, pembagian sesi, dan prompt lanjutan ada
   audit, sinkron berat badan, booking portal).
 - Verifikasi: `npm run check` hijau (63/63 SQL valid).
 - Berikutnya: Sesi 2 (admin penulis rekam medis) — lihat rencana.
+
+## M4.26 — Lampiran rekam medis, D3 (4 Des 2026)
+
+Branch `feat/lampiran-rekam-medis` dari `master` `7c45bf9`. Branch ini sengaja
+independen dari Sesi 2 (`feat/admin-penulis-rekam-medis`); live sudah punya
+migrasi 0064/0065 milik Sesi 2.
+
+- [x] Migrasi `0066_medical_record_attachments.sql`: tabel lampiran FK ke versi
+  `medical_records` (`on delete restrict`), RLS + policy baca/insert/arsip,
+  guard trigger (tanpa hard delete), bucket privat `medical-attachments`
+  (10 MB, PNG/JPEG/WebP/PDF), policy storage per `medical_record_id/...`.
+  `0067_medical_record_attachments_acl.sql` mencabut TRUNCATE/REFERENCES/TRIGGER
+  dari `authenticated`/`anon` (TRUNCATE melewati RLS).
+- [x] Domain `src/lib/domain/medical-record-attachment.ts` + 5 test: MIME,
+  ukuran, peran, path `<record_id>/<uuid>.<ext>`, nama file.
+- [x] DB layer `src/lib/db/medical-record-attachments.ts`; Server Actions
+  `uploadAttachmentAction`, `downloadAttachmentAction` (signed URL 60 dtk,
+  tidak pernah `getPublicUrl`), `archiveAttachmentAction`; audit
+  `medical_record.attachment_add` / `_archive`.
+- [x] UI `src/app/admin/medis/attachments.tsx` dipasang di ruang periksa dan
+  arsip rekam medis; unggah hanya versi terbaru yang aktif; arsip admin.
+- [x] `next.config.ts`: `serverActions.bodySizeLimit: "12mb"` — default Next 1 MB
+  akan menolak file 10 MB.
+
+Verifikasi 4 Des 2026:
+
+| Cek | Hasil |
+|---|---|
+| Migrasi 0066/0067 live | diterapkan via MCP; RLS aktif, 3 policy tabel, 2 policy storage, bucket privat + limit benar |
+| Unggah PDF + PNG (admin) | baris + objek storage dibuat |
+| Unggah 2 MB lewat UI | sukses (batas body Server Action terbukti) |
+| Signed URL | HTTP 200 |
+| URL publik tanpa sesi | HTTP 400 |
+| Resepsionis & klien | unggah + insert ditolak RLS |
+| Klien baca lampiran | 0 baris |
+| delete | ditolak `23001` oleh trigger; API admin juga tanpa GRANT DELETE |
+| update non-arsip / arsip kedua | ditolak trigger |
+| Arsip admin + audit | berhasil; `medical_record.attachment_archive` tercatat |
+| `npm run check` | hijau; 372 test / 32 file, 65/65 SQL valid, 2 warning lama |
+
+Catatan/risiko:
+
+- Lampiran arsip disembunyikan dari daftar; file tetap di storage. Hanya admin
+  yang boleh membuka baris arsip, tetapi UI belum punya daftar arsip lampiran.
+- Bila insert baris gagal setelah upload, file bisa tertinggal tanpa baris
+  (tercatat di log); bucket privat sehingga tidak bisa diakses publik.
+- Tipe file dipercaya dari metadata `File.type`; bucket + CHECK membatasi nilai,
+  bukan sniffing isi biner.
+- Data uji sudah dibersihkan: 0 baris lampiran, 0 objek storage. Tiga audit uji
+  tetap ada (append-only).

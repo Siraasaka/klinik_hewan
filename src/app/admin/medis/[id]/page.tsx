@@ -16,11 +16,14 @@ import {
   listMedicalRecordsByVisit,
   listTreatmentsByRecord,
 } from "@/lib/db/medical-records";
+import { listAttachmentsByRecordIds } from "@/lib/db/medical-record-attachments";
 import { listPrescriptionItems, listPrescriptionsByVisit } from "@/lib/db/prescriptions";
 import { PET_SPECIES_LABEL, type PetSpecies } from "@/lib/domain/patient";
+import { canUploadAttachment } from "@/lib/domain/medical-record-attachment";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { archiveMedicalRecordAction, restoreMedicalRecordAction } from "../actions";
+import { AttachmentPanel } from "../attachments";
 import { AmendRecordForm } from "../forms";
 
 export const instant = false;
@@ -64,12 +67,13 @@ export default async function MedicalRecordDetailPage({
 
   // Diagnosis & tindakan ditulis ke versi yang aktif saat itu → tampilkan dari seluruh rantai.
   const versionIds = versions.map((v) => v.id);
-  const [diagnoses, treatments, rxItems] = await Promise.all([
+  const [diagnoses, treatments, rxItems, attachments] = await Promise.all([
     Promise.all(versionIds.map(listDiagnosesByRecord)).then((r) => r.flat()),
     Promise.all(versionIds.map(listTreatmentsByRecord)).then((r) => r.flat()),
     Promise.all(
       prescriptions.filter((p) => p.status !== "cancelled").map((p) => listPrescriptionItems(p.id)),
     ).then((r) => r.flat()),
+    listAttachmentsByRecordIds(versionIds),
   ]);
 
   const versionNo = versions.findIndex((v) => v.id === record.id) + 1;
@@ -195,6 +199,20 @@ export default async function MedicalRecordDetailPage({
               </p>
             ))
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Lampiran</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <AttachmentPanel
+            recordId={record.id}
+            attachments={attachments}
+            canUpload={canUploadAttachment(staff.role) && isLatest && !archived}
+            canArchive={isAdmin}
+          />
         </CardContent>
       </Card>
 
