@@ -14,7 +14,7 @@ Revisi dari klien (1 Des 2026). Rekam medis = arsip catatan setelah pemeriksaan,
 
 Daftar rekam medis hanya menampilkan versi terbaru tiap kunjungan. Rekam medis yang diarsipkan juga disembunyikan dari riwayat medis di detail hewan.
 
-## Database (migrasi `0061_medical_record_amend_archive.sql`, sudah diterapkan di live)
+## Database (live: `0061_medical_record_amend_archive`; file repo: `0062_medical_record_amend_archive.sql`)
 
 - Kolom baru `medical_records`: `change_note`, `archived_at`, `archived_by`, `archive_reason`.
 - Trigger `app.medical_record_guard` diperbarui: isi klinis tetap tidak bisa di-UPDATE/DELETE; hanya kolom supersede & arsip yang boleh berubah.

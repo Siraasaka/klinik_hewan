@@ -1568,7 +1568,7 @@ posisi 22), `reloptions = security_invoker=true`, sample select mengembalikan
   `PAGE_SIZE` (20) dengan komponen `Pagination` yang sudah ada —
   `hrefForPage` mempertahankan `q`/`period`/`value`. Kartu ringkasan dihitung
   dari seluruh hasil filter (semua halaman), bukan hanya halaman tampil.
-- **Migrasi `0058_invoice_updated_at.sql`**: recreate `v_invoice_summary`
+- **Migrasi `0063_invoice_updated_at.sql`** (live mencatat `0058`): recreate `v_invoice_summary`
   (definisi persis dari live + `i.updated_at` di posisi terakhir — syarat
   `CREATE OR REPLACE VIEW`). View saja → RLS/GRANT tidak berubah; trigger
   `invoices_set_updated_at` (0005) membuat kolom akurat saat pembayaran.
@@ -1663,3 +1663,19 @@ invoice per query; bila terlampaui, pindahkan ke paginasi SQL.
 Audit menyeluruh selesai (riwayat sesi, kode, git, DB live) — belum ada kode yang
 diubah. Temuan, keputusan yang menunggu, pembagian sesi, dan prompt lanjutan ada di
 `docs/RENCANA-PASCA-AUDIT.md`.
+
+## M4.24 — Rekonsiliasi migrasi & merge rekam medis arsip (3 Des 2026)
+
+- [x] Branch `fitur/rekam-medis-versi-arsip` di-merge: ubah rekam medis = versi
+  baru + `change_note` wajib (dokter), arsip/pulihkan oleh admin. Halaman
+  `/admin/medis` (tab Aktif/Diarsipkan) + `/admin/medis/[id]`.
+- [x] Migrasi live `0061_medical_record_amend_archive` → file repo
+  `0062_medical_record_amend_archive.sql` (idempotent; kolom + RPC sudah ada di
+  live).
+- [x] `0058_invoice_updated_at.sql` → `0063_invoice_updated_at.sql` (0058 sudah
+  dipakai retensi audit).
+- [x] `docs/MIGRASI-LIVE.md` mencatat pemetaan versi live ↔ file, termasuk 3
+  migrasi yang ada di live tetapi tidak tercatat di `list_migrations` (retensi
+  audit, sinkron berat badan, booking portal).
+- Verifikasi: `npm run check` hijau (63/63 SQL valid).
+- Berikutnya: Sesi 2 (admin penulis rekam medis) — lihat rencana.
