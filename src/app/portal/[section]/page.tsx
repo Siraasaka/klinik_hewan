@@ -1,6 +1,13 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, CalendarPlus, ChevronRight, Clock, LogOut } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarPlus,
+  ChevronRight,
+  ClipboardList,
+  Clock,
+  LogOut,
+} from "lucide-react";
 import { BackLink } from "@/components/back-link";
 import { VisitStatusBadge } from "@/components/visit-status-badge";
 import { cn } from "@/lib/utils";
@@ -12,9 +19,11 @@ import { requirePortalOwner } from "@/lib/auth/session";
 import { getOwnerWithPets } from "@/lib/db/patients";
 import {
   listMyBookingRequests,
+  listPortalBoarding,
   listPortalInvoices,
   listPortalVisits,
   type PortalBookingRequest,
+  type PortalBoardingLog,
 } from "@/lib/db/portal";
 import { INVOICE_STATUS_LABEL, type InvoiceStatus } from "@/lib/domain/billing";
 import { formatRupiah } from "@/lib/domain/money";
@@ -22,6 +31,10 @@ import { AddPetSheet, EditProfileSheet } from "../akun-forms";
 
 const SECTIONS: Record<string, { title: string; description: string }> = {
   booking: { title: "Booking", description: "Buat booking baru dan pantau statusnya." },
+  kabar: {
+    title: "Kabar",
+    description: "Catatan harian hewan yang sedang dirawat atau dititipkan.",
+  },
   tagihan: { title: "Tagihan", description: "Invoice terbuka dan riwayat pembayaran." },
   akun: { title: "Akun", description: "Data kontak dan hewan." },
 };
@@ -63,6 +76,8 @@ export default async function PortalSectionPage({
         <InvoiceContent />
       ) : section === "booking" ? (
         <BookingContent dateTimeFormat={dateTimeFormat} />
+      ) : section === "kabar" ? (
+        <KabarContent dateTimeFormat={dateTimeFormat} />
       ) : (
         <AccountContent ownerId={session.ownerId} />
       )}
@@ -202,6 +217,77 @@ async function BookingContent({ dateTimeFormat }: { dateTimeFormat: Intl.DateTim
           )}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+const BOARDING_KIND_LABEL = { inap: "Rawat inap", penitipan: "Penitipan" } as const;
+
+const LOG_KIND_LABEL: Record<PortalBoardingLog["kind"], string> = {
+  note: "Catatan",
+  feeding: "Makan",
+  medication: "Obat",
+  vitals: "Tanda vital",
+  photo: "Foto",
+};
+
+async function KabarContent({ dateTimeFormat }: { dateTimeFormat: Intl.DateTimeFormat }) {
+  const stays = await listPortalBoarding();
+  if (stays.length === 0) {
+    return (
+      <Card>
+        <CardContent className="py-10 text-center">
+          <ClipboardList className="text-muted-foreground/50 mx-auto size-10" />
+          <p className="mt-3 text-sm font-medium">
+            Tidak ada hewan yang sedang dirawat atau dititipkan.
+          </p>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Kabar harian muncul di sini selama hewan berada di klinik.
+          </p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {stays.map((stay) => (
+        <Card key={stay.id}>
+          <CardHeader className="pb-2">
+            <CardTitle className="flex flex-wrap items-center gap-2 text-base">
+              {stay.pet_name}
+              <span className="bg-accent text-accent-foreground rounded-full px-2 py-0.5 text-xs font-medium">
+                {BOARDING_KIND_LABEL[stay.kind]}
+              </span>
+            </CardTitle>
+            <p className="text-muted-foreground text-xs">
+              {stay.kennel_code ? `Kandang ${stay.kennel_code} · ` : ""}
+              Masuk {dateTimeFormat.format(new Date(stay.admitted_at))}
+            </p>
+          </CardHeader>
+          <CardContent className="px-0">
+            {stay.logs.length === 0 ? (
+              <p className="text-muted-foreground px-4 text-sm">
+                Belum ada catatan harian. Petugas akan memperbarui saat ada kabar.
+              </p>
+            ) : (
+              <ul className="divide-y">
+                {stay.logs.map((log) => (
+                  <li key={log.id} className="px-4 py-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-sm font-medium">{LOG_KIND_LABEL[log.kind]}</span>
+                      <span className="text-muted-foreground tabular text-xs">
+                        {dateTimeFormat.format(new Date(log.recorded_at))}
+                      </span>
+                    </div>
+                    {log.body && <p className="mt-1 text-sm whitespace-pre-line">{log.body}</p>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      ))}
     </div>
   );
 }

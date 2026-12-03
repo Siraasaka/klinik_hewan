@@ -50,13 +50,17 @@ const COLUMNS =
 /**
  * Satu-satunya jalur insert booking publik. Anon tidak punya INSERT langsung
  * pada tabel; RPC ini memvalidasi jadwal, jam libur, jendela 60 hari, dan
- * limiter di dalam satu transaksi.
+ * limiter di dalam satu transaksi. `useSession` mengirim JWT klien supaya RPC
+ * mengisi `client_id` dari auth.uid() (D5 hibrida).
  */
 export async function createBookingRequest(
   input: NewBookingRequest,
   ipDigest: string,
+  useSession = false,
 ): Promise<string> {
-  const supabase = getSupabasePublicClient();
+  const supabase = useSession
+    ? await getSupabaseServerClient()
+    : getSupabasePublicClient();
   const { data, error } = await supabase.rpc("create_booking", {
     p_doctor_id: input.doctor_id,
     p_service_id: input.service_id,

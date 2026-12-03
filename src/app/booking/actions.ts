@@ -20,7 +20,8 @@ import {
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { bookingRateLimitDigest } from "@/lib/db/booking-rate-limit";
 import { verifyTurnstile } from "@/lib/security/turnstile";
-import { headers } from "next/headers";
+import { hasAuthCookie } from "@/lib/auth/session";
+import { cookies, headers } from "next/headers";
 
 export type BookingFormState = {
   ok: boolean;
@@ -161,6 +162,7 @@ export async function createBookingAction(
         complaint: input.complaint,
       },
       ipDigest,
+      hasAuthCookie((await cookies()).getAll()),
     );
 
     return {

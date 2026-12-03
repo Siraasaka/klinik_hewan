@@ -22,8 +22,21 @@ test("portal klien: beranda, booking, kartu vaksin, tagihan", async ({ page }) =
   await page.getByRole("link", { name: "Booking baru" }).click();
   await page.waitForURL(/\/booking(\?|$)/);
   await expect(page.getByRole("heading", { name: "Booking jadwal" })).toBeVisible();
+  // Sesi klien aktif: halaman booking mendeteksi akun (form memakai data akun).
+  await expect(
+    page.getByText("Data kamu dan hewanmu sudah terisi dari akun."),
+  ).toBeVisible();
   await page.getByRole("link", { name: "Kembali" }).click();
   await page.waitForURL(/\/portal\/booking/);
+
+  // Kabar rawat inap: halaman read-only dari boarding_logs (RLS per pemilik).
+  await page.goto("/portal/kabar");
+  await expect(page.getByRole("heading", { name: "Kabar", exact: true })).toBeVisible();
+  await expect(
+    page
+      .getByText("Tidak ada hewan yang sedang dirawat atau dititipkan.")
+      .or(page.getByText(/Kandang|Belum ada catatan harian/).first()),
+  ).toBeVisible();
 
   await page.goto("/portal");
   const cardLinks = page.locator('a[href^="/portal/vaksin/"]');

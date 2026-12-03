@@ -78,6 +78,75 @@ export async function listMyBookingRequests(): Promise<PortalBookingRequest[]> {
   return (data ?? []) as PortalBookingRequest[];
 }
 
+export type PortalBoardingLog = {
+  id: string;
+  stay_id: string;
+  kind: "note" | "feeding" | "medication" | "vitals" | "photo";
+  body: string | null;
+  recorded_at: string;
+};
+
+export type PortalBoardingStay = {
+  id: string;
+  pet_name: string;
+  pet_species: string;
+  kind: "inap" | "penitipan";
+  kennel_code: string | null;
+  admitted_at: string;
+  notes: string | null;
+  logs: PortalBoardingLog[];
+};
+
+/**
+ * Hunian aktif milik klien + catatan hariannya. RLS `boarding_stays_read` /
+ * `boarding_logs_read` sudah membatasi ke hewan milik akun yang login, jadi
+ * tidak perlu RPC atau migrasi.
+ */
+export async function listPortalBoarding(): Promise<PortalBoardingStay[]> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("boarding_stays")
+    .select("id, kind, admitted_at, notes, pets(name, species), kennels(code)")
+    .eq("status", "active")
+    .order("admitted_at", { ascending: false });
+  if (error) throw new Error(`Gagal memuat kabar rawat inap: ${error.message}`);
+
+  const rows = data ?? [];
+  const ids = rows.map((row) => row.id as string);
+  let logs: PortalBoardingLog[] = [];
+  if (ids.length > 0) {
+    const { data: logRows, error: logError } = await supabase
+      .from("boarding_logs")
+      .select("id, stay_id, kind, body, recorded_at")
+      .in("stay_id", ids)
+      .order("recorded_at", { ascending: false })
+      .limit(200);
+    if (logError) throw new Error(`Gagal memuat catatan harian: ${logError.message}`);
+    logs = (logRows ?? []).map((row) => ({
+      id: row.id as string,
+      stay_id: row.stay_id as string,
+      kind: row.kind as PortalBoardingLog["kind"],
+      body: (row.body as string | null) ?? null,
+      recorded_at: row.recorded_at as string,
+    }));
+  }
+
+  return rows.map((row) => {
+    const pet = Array.isArray(row.pets) ? row.pets[0] : row.pets;
+    const kennel = Array.isArray(row.kennels) ? row.kennels[0] : row.kennels;
+    return {
+      id: row.id as string,
+      pet_name: pet?.name ?? "Hewan",
+      pet_species: pet?.species ?? "-",
+      kind: row.kind as PortalBoardingStay["kind"],
+      kennel_code: kennel?.code ?? null,
+      admitted_at: row.admitted_at as string,
+      notes: (row.notes as string | null) ?? null,
+      logs: logs.filter((log) => log.stay_id === row.id),
+    };
+  });
+}
+
 export async function listPortalInvoices(): Promise<PortalInvoice[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase

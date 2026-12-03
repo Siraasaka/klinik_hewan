@@ -75,7 +75,7 @@ const SERVICES: Array<{
   {
     icon: BedDouble,
     title: "Rawat inap & penitipan",
-    body: "Hewan dirawat atau dititipkan. Kabar harian dikirim ke klien.",
+    body: "Hewan dirawat atau dititipkan. Kabar harian tersedia di portal klien.",
     tone: "bg-pastel-butter",
     iconTone: "text-[oklch(0.5_0.11_80)]",
     span: "sm:col-span-2 lg:col-span-3",

@@ -3,6 +3,7 @@ import {
   ArrowRight,
   CalendarClock,
   Cat,
+  ClipboardList,
   Dog,
   Receipt,
   Syringe,
@@ -180,6 +181,22 @@ export default async function PortalHomePage() {
                 )}
               </CardContent>
             </Card>
+
+            <Link
+              href="/portal/kabar"
+              className="bg-card hover:border-primary flex items-center gap-3 rounded-xl border p-4 transition-colors"
+            >
+              <span className="bg-accent text-accent-foreground grid size-9 shrink-0 place-items-center rounded-lg">
+                <ClipboardList className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">Kabar rawat inap</p>
+                <p className="text-muted-foreground text-xs">
+                  Catatan harian hewan yang dirawat atau dititipkan.
+                </p>
+              </div>
+              <ArrowRight className="text-muted-foreground size-4" />
+            </Link>
           </section>
 
           <div className="grid grid-cols-2 gap-2">
