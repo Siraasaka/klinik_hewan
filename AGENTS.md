@@ -48,7 +48,7 @@ docs/SPEC/           spesifikasi per fitur
 ## 4 aturan yang tidak bisa dilanggar
 
 1. **Dosis adalah saran.** `calculated_dose` tidak pernah menjadi keputusan. Simpan
-   `approved_dose` + `approved_by` (harus dokter).
+   `approved_dose` + `approved_by` (dokter atau admin, ADR 0009).
 2. **Uang tidak pernah float.** Semua nominal integer rupiah (`bigint` di DB). Lewat
    `src/lib/domain/money.ts`.
 3. **Stok hanya berubah lewat ledger.** Tidak ada `UPDATE ... SET stock`. Tulis ke
@@ -72,7 +72,9 @@ docs/SPEC/           spesifikasi per fitur
 - **Setiap aksi sensitif** (status kunjungan, rekam medis, resep, stok, pembayaran,
   harga, hak akses) menulis `audit_logs`.
 - **Peran:** klien (portal, tabel `clients`) · resepsionis · dokter · paramedis · admin (peran `owner` dihapus di 0054).
-  Hanya dokter yang boleh menulis rekam medis dan menyetujui dosis.
+  Dokter **dan admin** boleh menulis rekam medis, resep, dan menyetujui dosis;
+  dispense tetap dokter/paramedis. Pengecualian aturan "hanya dokter" ini dikunci
+  di ADR 0009.
 - **Nomor WA khusus.** open-wa bukan API resmi; jangan broadcast massal.
 
 ## Gaya

@@ -776,7 +776,7 @@ export function PrescriptionItemForm({
             <div className="rounded-lg border border-info/40 bg-info/5 px-3 py-2 text-sm">
               <p className="font-medium text-info">Berat hewan: {petWeightKg} kg</p>
               <p className="text-xs text-info/80">
-                Sistem tidak menghitung saran dosis. Dokter WAJIB mengisi dosis yang disetujui
+                Sistem tidak menghitung saran dosis. Dokter/admin WAJIB mengisi dosis yang disetujui
                 (approved_dose_mg) sebelum resep difinalkan.
               </p>
             </div>

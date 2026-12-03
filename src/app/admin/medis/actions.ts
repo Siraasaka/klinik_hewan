@@ -65,14 +65,14 @@ const PATH = "/admin/pemeriksaan";
 
 /**
  * Buat rekam medis baru (atau revisi).
- * Hanya dokter — guard peran ini sejalan dengan policy RLS `medical_records_write`.
+ * Dokter & admin — guard peran ini sejalan dengan policy RLS `medical_records_write`.
  * Status kunjungan harus memungkinkan. Append-only: revisi = baris baru dengan supersedes_id.
  */
 export async function createMedicalRecordAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const g = await guardStaff(["vet"], PATH);
+  const g = await guardStaff(["vet", "admin"], PATH);
   if ("error" in g) return g.error;
 
   const visitId = text(formData, "visit_id");
@@ -173,7 +173,7 @@ export async function amendMedicalRecordAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const g = await guardStaff(["vet"], ARCHIVE_PATH);
+  const g = await guardStaff(["vet", "admin"], ARCHIVE_PATH);
   if ("error" in g) return g.error;
 
   const recordId = text(formData, "record_id");
@@ -273,13 +273,13 @@ export async function restoreMedicalRecordAction(recordId: string): Promise<void
 
 /**
  * Tambah diagnosis ke rekam medis.
- * Hanya dokter — sejalan dengan policy RLS `diagnoses_write`.
+ * Dokter & admin — sejalan dengan policy RLS `diagnoses_insert`.
  */
 export async function createDiagnosisAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const g = await guardStaff(["vet"], PATH);
+  const g = await guardStaff(["vet", "admin"], PATH);
   if ("error" in g) return g.error;
 
   const medicalRecordId = text(formData, "medical_record_id");
@@ -330,14 +330,14 @@ export async function createDiagnosisAction(
 
 /**
  * Tambah tindakan ke rekam medis.
- * Dokter & paramedis — sejalan dengan policy RLS `treatments_write`.
+ * Dokter, admin & paramedis — sejalan dengan policy RLS `treatments_insert`.
  * Tindakan yang menyebut alergen aktif wajib dikonfirmasi eksplisit.
  */
 export async function createTreatmentAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const g = await guardStaff(["vet", "paramedic"], PATH);
+  const g = await guardStaff(["vet", "paramedic", "admin"], PATH);
   if ("error" in g) return g.error;
 
   const medicalRecordId = text(formData, "medical_record_id");
@@ -410,13 +410,13 @@ export async function createTreatmentAction(
 
 /**
  * Buat resep baru (status draft).
- * Hanya dokter.
+ * Dokter & admin.
  */
 export async function createPrescriptionAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const g = await guardStaff(["vet"], PATH);
+  const g = await guardStaff(["vet", "admin"], PATH);
   if ("error" in g) return g.error;
 
   const visitId = text(formData, "visit_id");
@@ -465,13 +465,13 @@ export async function createPrescriptionAction(
 
 /**
  * Tambah item ke resep draft.
- * Hanya dokter. Sistem tidak menghitung saran dosis; dokter wajib approve.
+ * Dokter & admin. Sistem tidak menghitung saran dosis; dokter/admin wajib approve.
  */
 export async function addPrescriptionItemAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const g = await guardStaff(["vet"], PATH);
+  const g = await guardStaff(["vet", "admin"], PATH);
   if ("error" in g) return g.error;
 
   const prescriptionId = text(formData, "prescription_id");
@@ -565,15 +565,15 @@ export async function addPrescriptionItemAction(
 }
 
 /**
- * Setujui dosis item resep (dokter mengisi approved_dose_mg).
- * Hanya dokter. Dosis yang sudah disetujui bersifat tetap (koreksi = item/resep baru).
+ * Setujui dosis item resep (dokter/admin mengisi approved_dose_mg).
+ * Dosis yang sudah disetujui bersifat tetap (koreksi = item/resep baru).
  * Memicu trigger DB check_dose_approver & prescription_items_append_only.
  */
 export async function approvePrescriptionItemAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const g = await guardStaff(["vet"], PATH);
+  const g = await guardStaff(["vet", "admin"], PATH);
   if ("error" in g) return g.error;
 
   const itemId = text(formData, "item_id");
@@ -645,13 +645,13 @@ export async function approvePrescriptionItemAction(
 
 /**
  * Finalkan resep (draft → final).
- * Hanya dokter. Memicu trigger DB require_approved_doses.
+ * Dokter & admin. Memicu trigger DB require_approved_doses.
  */
 export async function finalizePrescriptionAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const g = await guardStaff(["vet"], PATH);
+  const g = await guardStaff(["vet", "admin"], PATH);
   if ("error" in g) return g.error;
 
   const prescriptionId = text(formData, "prescription_id");
