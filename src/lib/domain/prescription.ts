@@ -3,7 +3,7 @@
  *
  * ATURAN:
  * - calculated_dose_mg hanyalah SARAN. Tidak pernah menjadi keputusan.
- * - Yang disimpan dan dipakai: approved_dose_mg + approved_by (harus dokter aktif).
+ * - Yang disimpan dan dipakai: approved_dose_mg + approved_by (dokter atau admin aktif, ADR 0009).
  * - Resep append-only: tidak ada UPDATE/DELETE pada items; koreksi = item baru dengan status cancelled.
  * - Status resep: draft → final (semua item approved) → dispensed.
  * - Dispense (menyerahkan obat) hanya oleh dokter/paramedis, dan stok selalu
@@ -47,10 +47,10 @@ export const prescriptionItemFinalSchema = prescriptionItemDraftSchema.extend({
 export type PrescriptionItemDraftInput = z.output<typeof prescriptionItemDraftSchema>;
 export type PrescriptionItemFinalInput = z.output<typeof prescriptionItemFinalSchema>;
 
-/** Validasi: hanya dokter yang boleh menulis resep & item. */
+/** Validasi: dokter & admin boleh menulis resep & item. */
 export function assertVet(role: string): void {
-  if (role !== "vet") {
-    throw new PrescriptionError("Hanya dokter yang boleh melakukan aksi ini.");
+  if (!["vet", "admin"].includes(role)) {
+    throw new PrescriptionError("Hanya dokter atau admin yang boleh melakukan aksi ini.");
   }
 }
 

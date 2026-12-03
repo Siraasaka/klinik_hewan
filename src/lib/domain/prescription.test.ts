@@ -135,6 +135,10 @@ describe("prescription domain", () => {
       expect(() => assertVet("vet")).not.toThrow();
     });
 
+    it("allows admin role (ADR 0009)", () => {
+      expect(() => assertVet("admin")).not.toThrow();
+    });
+
     it("rejects paramedic", () => {
       expect(() => assertVet("paramedic")).toThrow(PrescriptionError);
     });
