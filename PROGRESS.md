@@ -1614,3 +1614,45 @@ E2E belum dijalankan (butuh dev server + kredensial). Shortcut: riwayat dibatasi
 100 baris terbaru per hewan - bila perlu rentang penuh, tambahkan paginasi di
 RPC. Pratinjau visual statis `preview-berat-badan.html` dibuat terpisah dan
 tidak ikut di-commit.
+
+## M4.23 - Kasir: toolbar Notion + pencarian lintas arsip (2 Des 2026)
+
+Branch `feat/kasir-filter-notion`, dibuat dari `master` karena branch
+`feat/kasir-sederhana` sudah basi (commit `27ee6e6` sudah ada di master). Tindak
+lanjut critique (24/40) dengan pola Notion: hanya **satu input cari + satu
+tombol Filter** yang terlihat; periode baru terbuka di popover.
+
+- **P0 struktural — periode tidak pernah hilang lagi.** `src/app/admin/kasir/href.ts`
+  (`kasirHref({q,period,value,page})`) dipakai toolbar dan `hrefForPage`, jadi
+  `period`+`value` selalu ditulis (sebelumnya select periode tanpa `name`
+  membuat filter bulanan/tahunan tidak pernah terkirim). Ada test kolokasi.
+- **Toolbar** (`KasirToolbar` di `forms.tsx`, menggantikan `PeriodFilterForm`):
+  input cari live debounce 300 ms lewat `router.replace(..., {scroll:false})`,
+  Enter langsung menerapkan, dan form GET tetap jadi fallback tanpa JS. Popover
+  berisi chip Harian/Bulanan/Tahunan + input `date|month|year`; keduanya
+  auto-apply dan popover tetap terbuka. Reset mengembalikan ke hari ini tanpa
+  membuang `q`. Tinggi input/tombol seragam `h-9`. Draft input menempel pada
+  nilai URL saat mulai diketik sehingga Back/Forward dan hasil debounce tidak
+  saling menimpa (tanpa `useEffect` setState — aturan lint React 19).
+  Komponen baru `src/components/ui/popover.tsx` (radix-ui, gaya `dropdown-menu`).
+- **Pencarian di SQL, lintas periode.** `InvoiceQuery.search` menerjemahkan
+  `q` ke `or=(number,pet_name,client_name,client_phone).ilike` + `queue_number.eq`
+  untuk angka, dan `.neq("status","void")` — lepas dari cap periode/arsip.
+  `sanitizeSearch` (domain, bertes) membuang `, ( ) % * \` yang merusak sintaks
+  PostgREST; q yang hanya berisi sampah dianggap kosong.
+- **Kartu jujur.** `Tagihan · {periode}` dan `Sudah dibayar` hanya dari invoice
+  dalam rentang; `Belum lunas · semua periode` dari query tunggakan global.
+  Helper domain `splitInvoiceRows` (menggantikan `isInvoiceListed`, bertes)
+  membagi tabel jadi **Invoice · periode** dan **Tunggakan · belum lunas di luar
+  periode** tanpa duplikat dan tanpa void. Saat `q` terisi tabel jadi satu grup
+  "seluruh arsip — periode diabaikan"; paginasi lalu mengikuti hasil cari.
+  Empty state menawarkan "Bersihkan pencarian" (pertahankan periode) dan
+  "Reset filter". Kunjungan siap ditagih tetap tidak ikut filter periode.
+
+Verifikasi: `npm run check` hijau (typecheck, lint 0 error / 2 warning lama,
+367 test / 31 file, `validate:sql` 62/62). Uji browser nyata (Playwright +
+Edge, admin@klinik.test): popover auto-apply (`period=month|year` muncul di
+URL), live search + Enter, invoice lunas lama di luar periode tetap ketemu
+(`INV-20261129-0004`) sementara invoice void tidak (`INV-20261130-0006`), Back
+mengembalikan isi input, Reset mempertahankan `q`. Shortcut lama tetap: 500
+invoice per query; bila terlampaui, pindahkan ke paginasi SQL.

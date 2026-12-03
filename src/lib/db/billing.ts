@@ -1,5 +1,6 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import { dayRange } from "@/lib/domain/scheduling";
+import { sanitizeSearch } from "@/lib/domain/billing";
 import { assertRevenueAmount, assertRevenueReportDate, sumRevenue } from "@/lib/domain/revenue-report";
 
 /**
@@ -111,6 +112,8 @@ export type InvoiceQuery = {
   range?: { from: string; to: string };
   /** Hanya status ini, mis. daftar tagihan belum lunas. */
   statuses?: readonly string[];
+  /** Cari di seluruh arsip: nomor invoice, hewan, klien, HP, nomor antrean. */
+  search?: string;
   /** Default 100 invoice terbaru. */
   limit?: number;
 };
@@ -132,6 +135,16 @@ export async function listInvoiceSummaries(
   }
   if (query.statuses) {
     builder = builder.in("status", [...query.statuses]);
+  }
+  if (query.search !== undefined) {
+    const needle = sanitizeSearch(query.search);
+    if (!needle) return [];
+    const clauses = ["number", "pet_name", "client_name", "client_phone"].map(
+      (column) => `${column}.ilike.%${needle}%`,
+    );
+    // queue_number bertipe integer — ilike tidak bisa, jadi cocokkan persis.
+    if (/^\d+$/.test(needle)) clauses.push(`queue_number.eq.${Number(needle)}`);
+    builder = builder.or(clauses.join(",")).neq("status", "void");
   }
 
   const { data, error } = await builder;
