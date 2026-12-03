@@ -1,4 +1,5 @@
--- 0061 — Rekam medis: catatan perubahan per versi + arsip (soft delete).
+-- 0062 — Rekam medis: catatan perubahan per versi + arsip (soft delete).
+-- (Live mencatatnya sebagai `0061_medical_record_amend_archive`; lihat docs/MIGRASI-LIVE.md.)
 -- Ubah = baris versi baru (supersedes_id) dengan change_note wajib dari aplikasi.
 -- Arsip = tandai archived_* pada versi terbaru; data tidak pernah dihapus.
 
