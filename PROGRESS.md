@@ -1763,3 +1763,46 @@ Catatan/risiko:
   bukan sniffing isi biner.
 - Data uji sudah dibersihkan: 0 baris lampiran, 0 objek storage. Tiga audit uji
   tetap ada (append-only).
+
+## M4.27 — Booking terikat akun + Kabar rawat inap, D5/D4 (4 Des 2026)
+
+Branch `feat/booking-klien-kabar` dari `master` `af1f451` (rekonsiliasi Sesi 2+3).
+Keputusan D5 hibrida dan D4=A.
+
+- [x] **D5** Migrasi `0068_booking_client_link.sql` (live `booking_client_link`):
+  `booking_requests.client_id` (FK `clients`, `on delete set null`) + indeks
+  parsial. `create_booking` mengisi `client_id` dari `auth.uid()` lewat
+  `client_users`, bukan dari argumen; pengunjung anonim tetap `null`.
+  `my_booking_requests` memakai FK `client_id` untuk data baru, dengan email/nomor
+  sebagai cadangan baris lama. `confirm_booking` memakai `client_id` booking bila
+  ada, jadi tidak membuat klien ganda.
+- [x] Server Action booking memakai client sesi saat cookie auth ada
+  (`hasAuthCookie`), client anonim tetap memakai `getSupabasePublicClient`.
+- [x] **D4=A Kabar**: `/portal/kabar` read-only dari `boarding_stays` aktif +
+  `boarding_logs` (RLS `owns_pet`), tanpa chat dan tanpa migrasi. Item nav portal
+  "Kabar", tautan dari beranda portal, dan klaim landing diperbaiki menjadi
+  "Kabar harian tersedia di portal klien".
+- [x] E2E `portal.spec.ts` diperluas: halaman booking mendeteksi sesi klien
+  ("Data kamu dan hewanmu sudah terisi dari akun"), halaman Kabar tampil, dan
+  IDOR kartu vaksin hewan klien lain tetap tertutup.
+
+Verifikasi 4 Des 2026:
+
+| Cek | Hasil |
+|---|---|
+| Migrasi `0068` live | diterapkan via MCP; kolom `client_id` + indeks parsial ada |
+| Booking sesi klien (transaksi ROLLBACK) | `client_id` terisi benar; `my_booking_requests` mengembalikan 1 baris |
+| Konfirmasi booking terikat (ROLLBACK) | visit & pet memakai `client_id` yang sama; tidak ada klien baru |
+| Booking anonim (ROLLBACK) | `client_id` tetap `null` |
+| RLS Kabar (ROLLBACK) | klien membaca hunian/log miliknya, 0 baris milik klien lain |
+| `npm run check` | hijau; 375 test / 32 file, 68/68 SQL valid, 2 warning lama |
+| `npm run build` | sukses |
+| E2E `portal.spec.ts` | 1 passed (Edge) |
+
+Catatan/risiko:
+
+- Booking yang dibuat dari portal tetap harus dikonfirmasi staf; `client_id`
+  hanya menautkan permintaan, belum membuat kunjungan.
+- Kabar menampilkan hunian `active` saja; riwayat setelah pulang belum punya
+  halaman (bisa ditambah tanpa migrasi).
+- E2E spec lain belum dijalankan ulang di sesi ini (dijadwalkan Sesi 6).

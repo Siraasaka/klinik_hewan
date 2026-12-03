@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import {
   CalendarPlus,
   CircleUser,
+  ClipboardList,
   House,
   Wallet,
   type LucideIcon,
@@ -14,6 +15,7 @@ import { cn } from "@/lib/utils";
 const ITEMS: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: "/portal", label: "Beranda", icon: House },
   { href: "/portal/booking", label: "Booking", icon: CalendarPlus },
+  { href: "/portal/kabar", label: "Kabar", icon: ClipboardList },
   { href: "/portal/tagihan", label: "Tagihan", icon: Wallet },
   { href: "/portal/akun", label: "Akun", icon: CircleUser },
 ];
