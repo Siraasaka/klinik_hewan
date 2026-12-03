@@ -25,7 +25,7 @@ import { BrandIcon } from "@/components/brand-icon";
 import { FaqChat } from "@/components/faq-chat";
 import { RevealOnScroll } from "@/components/reveal-on-scroll";
 import { Button } from "@/components/ui/button";
-import { clinicInfoFromProfile, SOCIAL_LABEL } from "@/lib/clinic-info";
+import { clinicInfoFromProfile, openingHourLines, SOCIAL_LABEL } from "@/lib/clinic-info";
 import { getPublicClinic } from "@/lib/db/clinic";
 import { cn } from "@/lib/utils";
 
@@ -154,7 +154,8 @@ function Sticker({
 
 export default async function Home() {
   const profile = await getPublicClinic();
-  const CLINIC_INFO = clinicInfoFromProfile(profile);
+  const clinic = clinicInfoFromProfile(profile);
+  const hours = openingHourLines(clinic.openingHours);
   // Foto dari Pengaturan (Storage); tanpa itu pakai foto bawaan yang di-blur.
   const customHero = profile?.landing_photo_url?.startsWith("https://") ? profile.landing_photo_url : null;
   return (
@@ -174,7 +175,7 @@ export default async function Home() {
               <PawPrint className="size-5" />
             </span>
             <span className={cn(cute.className, "text-xl font-semibold")}>
-              Klinik Hewan
+              {clinic.name}
             </span>
           </Link>
           <nav className="flex items-center gap-1 text-sm">
@@ -240,6 +241,14 @@ export default async function Home() {
               Klinik hewan untuk{" "}
               <span className="text-primary">si kesayangan</span> di rumah.
             </h1>
+            {clinic.tagline && (
+              <p
+                className="intro-up text-primary mt-3 text-base font-medium"
+                style={{ "--i": 3 } as React.CSSProperties}
+              >
+                {clinic.tagline}
+              </p>
+            )}
             <p
               className="intro-up text-muted-foreground mt-4 max-w-md text-lg"
               style={{ "--i": 3 } as React.CSSProperties}
@@ -263,7 +272,7 @@ export default async function Home() {
               </Button>
               <span className="text-muted-foreground inline-flex items-center gap-2 text-sm">
                 <Clock className="size-4" />
-                Senin - Sabtu, 09.00 - 16.00
+                {hours[0] ? `${hours[0].label}, ${hours[0].value}` : "Jam buka menyusul"}
               </span>
             </div>
           </div>
@@ -435,25 +444,20 @@ export default async function Home() {
                   Jam buka
                 </h3>
                 <dl className="relative mt-5 space-y-4">
-                  <div>
-                    <dt className="opacity-90">Senin - Sabtu</dt>
-                    <dd
-                      className={cn(
-                        cute.className,
-                        "tabular text-4xl font-semibold",
-                      )}
-                    >
-                      09.00 - 16.00
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="opacity-90">Minggu & tanggal merah</dt>
-                    <dd
-                      className={cn(cute.className, "text-2xl font-semibold")}
-                    >
-                      Tutup
-                    </dd>
-                  </div>
+                  {hours.map((line, index) => (
+                    <div key={line.label}>
+                      <dt className="opacity-90">{line.label}</dt>
+                      <dd
+                        className={cn(
+                          cute.className,
+                          "tabular font-semibold",
+                          index === 0 ? "text-4xl" : "text-2xl",
+                        )}
+                      >
+                        {line.value}
+                      </dd>
+                    </div>
+                  ))}
                 </dl>
                 <Button
                   asChild
@@ -483,10 +487,10 @@ export default async function Home() {
             </div>
             <div className="space-y-4">
               <div className="reveal bg-pastel-sky overflow-hidden rounded-3xl">
-                {CLINIC_INFO.address ? (
+                {clinic.address ? (
                   <iframe
-                    title="Peta lokasi Klinik Hewan"
-                    src={`https://www.google.com/maps?q=${encodeURIComponent(CLINIC_INFO.address)}&output=embed`}
+                    title={`Peta lokasi ${clinic.name}`}
+                    src={`https://www.google.com/maps?q=${encodeURIComponent(clinic.address)}&output=embed`}
                     loading="lazy"
                     referrerPolicy="no-referrer-when-downgrade"
                     className="block h-56 w-full border-0 md:h-60"
@@ -501,13 +505,13 @@ export default async function Home() {
                       Alamat
                     </h3>
                     <p className="text-foreground/80 mt-0.5">
-                      {CLINIC_INFO.address ?? "Alamat lengkap menyusul."}
+                      {clinic.address ?? "Alamat lengkap menyusul."}
                     </p>
-                    {CLINIC_INFO.address && (
+                    {clinic.address && (
                       <a
                         href={
-                          CLINIC_INFO.mapsUrl ??
-                          `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(CLINIC_INFO.address)}`
+                          clinic.mapsUrl ??
+                          `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(clinic.address)}`
                         }
                         target="_blank"
                         rel="noreferrer"
@@ -529,9 +533,9 @@ export default async function Home() {
                   <h3 className={cn(cute.className, "text-2xl font-semibold")}>
                     Hubungi kami
                   </h3>
-                  {CLINIC_INFO.whatsapp ? (
+                  {clinic.whatsapp ? (
                     <a
-                      href={`https://wa.me/${CLINIC_INFO.whatsapp}`}
+                      href={`https://wa.me/${clinic.whatsapp}`}
                       target="_blank"
                       rel="noreferrer"
                       className="mt-3 inline-flex h-11 items-center gap-2 rounded-full bg-[#1f9d55] px-5 font-medium text-white hover:bg-[#1f9d55]/90"
@@ -545,8 +549,8 @@ export default async function Home() {
                     </p>
                   )}
                   <ul className="mt-4 flex flex-wrap gap-2">
-                    {CLINIC_INFO.socials.length > 0
-                      ? CLINIC_INFO.socials.map((social) => (
+                    {clinic.socials.length > 0
+                      ? clinic.socials.map((social) => (
                           <li key={social.platform + social.handle}>
                             <a
                               href={social.url}
@@ -607,10 +611,10 @@ export default async function Home() {
         <div className="text-muted-foreground mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-6 text-sm md:px-6">
           <span className="flex items-center gap-2">
             <PawPrint className="size-4" />
-            Klinik Hewan
+            {clinic.name}
           </span>
           <nav className="flex items-center gap-5">
-            {CLINIC_INFO.socials.map((social) => (
+            {clinic.socials.map((social) => (
               <a
                 key={social.platform + social.handle}
                 href={social.url}

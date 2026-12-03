@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, Poppins } from "next/font/google";
 import "./globals.css";
+import { clinicInfoFromProfile } from "@/lib/clinic-info";
+import { getPublicClinic } from "@/lib/db/clinic";
 import { cn } from "@/lib/utils";
 
 // Inter + Poppins saja. Geist pernah dihapus karena variabel `--font-sans`
@@ -18,14 +20,22 @@ const poppins = Poppins({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: {
-    default: "Klinik Hewan — Sistem Terpadu",
-    template: "%s · Klinik Hewan",
-  },
-  description:
-    "Booking, antrean, rekam medis, resep, kasir, dan pengingat vaksin dalam satu platform.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const profile = await getPublicClinic();
+  const clinic = clinicInfoFromProfile(profile);
+  const icon = profile?.favicon_url ?? undefined;
+  const apple = profile?.app_icon_url ?? undefined;
+  return {
+    title: {
+      default: `${clinic.name} — Sistem Terpadu`,
+      template: `%s · ${clinic.name}`,
+    },
+    description:
+      clinic.tagline ??
+      "Booking, antrean, rekam medis, resep, kasir, dan pengingat vaksin dalam satu platform.",
+    ...(icon || apple ? { icons: { ...(icon ? { icon } : {}), ...(apple ? { apple } : {}) } } : {}),
+  };
+}
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
