@@ -40,8 +40,14 @@ import { BackLink } from "@/components/back-link";
 
 export const instant = false;
 
-/** Peran yang boleh menulis tindakan & menyerahkan obat. */
-const CLINICAL_WRITERS: readonly StaffRole[] = ["vet", "paramedic"];
+/** Peran yang boleh menulis SOAP, diagnosis, resep & approve dosis (ADR 0009). */
+const MEDICAL_WRITERS: readonly StaffRole[] = ["admin", "vet"];
+
+/** Peran yang boleh menulis tindakan. */
+const TREATMENT_WRITERS: readonly StaffRole[] = ["admin", "vet", "paramedic"];
+
+/** Peran yang boleh menyerahkan obat (dispense tetap dokter/paramedis). */
+const DISPENSE_ROLES: readonly StaffRole[] = ["vet", "paramedic"];
 
 /** Hanya langkah maju; batal & lompat darurat tetap di antrean. */
 const CLINICAL_LABELS: Partial<Record<VisitStatus, string>> = {
@@ -188,8 +194,9 @@ export default async function RuangPeriksaPage({ params }: { params: Promise<{ v
     ]);
 
   const status = visit.status as VisitStatus;
-  const canWrite = staff.role === "vet";
-  const canWriteClinical = CLINICAL_WRITERS.includes(staff.role);
+  const canWrite = MEDICAL_WRITERS.includes(staff.role);
+  const canTreat = TREATMENT_WRITERS.includes(staff.role);
+  const canDispense = DISPENSE_ROLES.includes(staff.role);
   const pet = visit.pet;
   const petName = pet?.name ?? "Hewan";
   const allergenNames = allergies.map((allergy) => allergy.allergen);
@@ -329,7 +336,7 @@ export default async function RuangPeriksaPage({ params }: { params: Promise<{ v
                     petWeightKg={petForRx?.weight_kg ?? null}
                     allergens={allergenNames}
                     canWrite={canWrite}
-                    canDispense={canWriteClinical}
+                    canDispense={canDispense}
                   />
                 ))}
               </CardContent>
@@ -354,7 +361,7 @@ export default async function RuangPeriksaPage({ params }: { params: Promise<{ v
                   treatments={treatmentsMap[record.id] ?? []}
                   allergens={allergenNames}
                   canWrite={canWrite}
-                  canWriteClinical={canWriteClinical}
+                  canWriteClinical={canTreat}
                 />
               ))}
             </section>

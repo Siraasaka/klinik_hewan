@@ -4,8 +4,8 @@
  * ATURAN:
  * - Rekam medis append-only. Tidak ada UPDATE/DELETE pada medical_records.
  * - Koreksi = baris baru dengan supersedes_id.
- * - Hanya dokter yang boleh menulis medical_records dan diagnoses.
- * - Dokter & paramedis boleh menulis treatments.
+ * - Dokter & admin boleh menulis medical_records dan diagnoses (ADR 0009).
+ * - Dokter, admin & paramedis boleh menulis treatments.
  * - Peringatan alergi ditampilkan sebelum tindakan/resep dibuat.
  */
 
@@ -65,17 +65,17 @@ export type TreatmentInput = z.output<typeof treatmentSchema>;
 
 export const idSchema = z.uuid("ID tidak valid");
 
-/** Validasi: hanya dokter yang boleh menulis rekam medis & diagnosis. */
+/** Validasi: dokter & admin boleh menulis rekam medis & diagnosis. */
 export function assertVet(role: string): void {
-  if (role !== "vet") {
-    throw new MedicalRecordError("Hanya dokter yang boleh melakukan aksi ini.");
+  if (!["vet", "admin"].includes(role)) {
+    throw new MedicalRecordError("Hanya dokter atau admin yang boleh melakukan aksi ini.");
   }
 }
 
-/** Validasi: dokter & paramedis boleh menulis tindakan. */
+/** Validasi: dokter, admin & paramedis boleh menulis tindakan. */
 export function assertClinical(role: string): void {
-  if (!["vet", "paramedic"].includes(role)) {
-    throw new MedicalRecordError("Hanya dokter atau paramedis yang boleh melakukan aksi ini.");
+  if (!["vet", "admin", "paramedic"].includes(role)) {
+    throw new MedicalRecordError("Hanya dokter, admin, atau paramedis yang boleh melakukan aksi ini.");
   }
 }
 

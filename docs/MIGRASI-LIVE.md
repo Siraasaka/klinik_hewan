@@ -4,8 +4,8 @@ Sumber kebenaran skema adalah **database live**. File di `supabase/migrations/`
 adalah urutan replay untuk database baru. Dokumen ini mencatat semua tempat
 keduanya tidak 1:1, supaya sesi berikutnya tidak menebak atau bentrok nomor.
 
-Terakhir direkonsiliasi: **3 Des 2026** (Sesi 1). Saat itu `list_migrations`
-mencatat 60 entri live; repo punya 61 file (setelah rename di bawah).
+Terakhir direkonsiliasi: **3 Des 2026** (Sesi 2). Saat itu `list_migrations`
+mencatat 61 entri live; repo punya 65 file (setelah rename di bawah).
 
 ## Aturan
 
@@ -49,7 +49,8 @@ kecuali memang ingin memperbarui definisinya (aman: `create or replace`).
 `rawat_inap_hardening`=0026 · `automation_wib_dates`=0030 ·
 `rawat_inap_kandang`=0038 · `medical_record_read`=0039 ·
 `rls_initplan_wrap`=0046 · `perf_indexes`=0047 · `client_email_walkin`=0056 ·
-`pet_weight_history`=0061.
+`pet_weight_history`=0061 · `admin_medical_writer`=0064 ·
+`mark_superseded_security_definer`=0065.
 
 ## Catatan lain
 

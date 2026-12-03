@@ -1,8 +1,9 @@
 # Rencana Pasca-Audit — Kerja Multi-Sesi
 
 > Dibuat 3 Des 2026 setelah audit menyeluruh (riwayat sesi, kode, git, DB live).
-> Status: **Sesi 1 selesai** (3 Des 2026, commit `1c1aabc`, sudah di-push).
-> Berikutnya: **Sesi 2**.
+> Status: **Sesi 2 selesai** (3 Des 2026). Sesi 1 commit `1c1aabc`; Sesi 2 di
+> branch `feat/admin-penulis-rekam-medis`.
+> Berikutnya: **Sesi 3** (lampiran rekam medis).
 > **Belum ada kode/database yang diubah.** Dokumen ini hanya rencana.
 > Status detail per sesi tetap dicatat di `PROGRESS.md` saat sesi itu selesai.
 

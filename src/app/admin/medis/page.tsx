@@ -35,8 +35,7 @@ function NoAccessNotice() {
           <ShieldAlert className="mx-auto size-10 text-warning" aria-hidden="true" />
           <p className="font-medium">Akses terbatas</p>
           <p className="text-muted-foreground text-sm">
-            Rekam medis hanya dapat dibuka oleh owner, admin, dokter, dan
-            paramedis.
+            Rekam medis hanya dapat dibuka oleh admin, dokter, dan paramedis.
           </p>
         </CardContent>
       </Card>
