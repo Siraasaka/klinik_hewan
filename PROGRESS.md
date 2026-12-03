@@ -1680,10 +1680,44 @@ diubah. Temuan, keputusan yang menunggu, pembagian sesi, dan prompt lanjutan ada
 - Verifikasi: `npm run check` hijau (63/63 SQL valid).
 - Berikutnya: Sesi 2 (admin penulis rekam medis) — lihat rencana.
 
+## M4.25 — Admin penulis penuh rekam medis, D1=A (3 Des 2026)
+
+Branch `feat/admin-penulis-rekam-medis` (dari `master` `7c45bf9`). Keputusan D1=A:
+admin boleh menulis SOAP, diagnosis, tindakan, resep, dan menyetujui dosis.
+Dispense tetap dokter/paramedis. Pengecualian aturan "hanya dokter" dikunci di
+`docs/adr/0009-admin-medical-writer.md`.
+
+- [x] Domain: `assertVet`/`assertClinical` (`medical-record.ts`) dan `assertVet`
+  resep menerima `admin`; test diperbarui (admin diterima, admin tetap ditolak
+  untuk dispense).
+- [x] Server Actions `src/app/admin/medis/actions.ts`: guard SOAP/amend, diagnosis,
+  resep, item, approval dosis = `vet|admin`; tindakan = `vet|paramedic|admin`;
+  dispense tetap `vet|paramedic`.
+- [x] UI: `/admin/pemeriksaan/[visitId]` dan `/admin/medis/[id]` memakai
+  `MEDICAL_WRITERS`/`TREATMENT_WRITERS`/`DISPENSE_ROLES`; salinan "owner" usang
+  dibersihkan.
+- [x] Migrasi live `admin_medical_writer` → file `0064_admin_medical_writer.sql`:
+  policy insert/update/delete diagnosis, tindakan, resep, item + approver dosis
+  menerima admin aktif.
+- [x] Migrasi live `mark_superseded_security_definer` → file
+  `0065_mark_superseded_security_definer.sql`: memperbaiki bug lama — trigger
+  supersede berjalan sebagai pemanggil sehingga UPDATE kena RLS (tidak ada policy
+  UPDATE) dan **semua** revisi rekam medis gagal, bukan hanya admin. Guard tetap
+  membatasi perubahan ke kolom `superseded_at/by`.
+- Verifikasi RLS live dalam transaksi `ROLLBACK`:
+  - Admin `2222…`: insert rekam medis → revisi `supersedes_id` → diagnosis →
+    tindakan → resep draft → item → setujui dosis = lolos.
+  - Klien `6666…`: insert `medical_records`, `diagnoses`, `treatments`,
+    `prescriptions`, `prescription_items` = ditolak `42501`.
+- `npm run check` hijau: typecheck, lint (2 warning lama di portal/tagihan),
+  31 file / 370 test, 65/65 SQL valid.
+- `docs/MIGRASI-LIVE.md` diperbarui (0064 & 0065 nama live tanpa prefix).
+- Berikutnya: Sesi 3 di `docs/RENCANA-PASCA-AUDIT.md`.
+
 ## M4.26 — Lampiran rekam medis, D3 (4 Des 2026)
 
-Branch `feat/lampiran-rekam-medis` dari `master` `7c45bf9`. Branch ini sengaja
-independen dari Sesi 2 (`feat/admin-penulis-rekam-medis`); live sudah punya
+Branch `feat/lampiran-rekam-medis` dari `master` `7c45bf9`, lalu direkonsiliasi
+dengan Sesi 2 (`feat/admin-penulis-rekam-medis`, D1=A). Live sudah punya
 migrasi 0064/0065 milik Sesi 2.
 
 - [x] Migrasi `0066_medical_record_attachments.sql`: tabel lampiran FK ke versi

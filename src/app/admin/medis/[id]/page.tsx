@@ -82,7 +82,8 @@ export default async function MedicalRecordDetailPage({
   const archived = latest.archived_at !== null;
   const pet = visit?.pet;
   const isAdmin = staff.role === "admin";
-  const canAmend = staff.role === "vet" && isLatest && !archived;
+  // Admin ikut menulis (ADR 0009); ubah tetap = versi baru, bukan UPDATE isi klinis.
+  const canAmend = ["vet", "admin"].includes(staff.role) && isLatest && !archived;
 
   return (
     <div className="mx-auto w-full max-w-4xl space-y-6">

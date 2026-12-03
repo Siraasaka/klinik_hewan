@@ -143,6 +143,10 @@ describe("medical-record domain", () => {
       expect(() => assertVet("vet")).not.toThrow();
     });
 
+    it("allows admin role (ADR 0009)", () => {
+      expect(() => assertVet("admin")).not.toThrow();
+    });
+
     it("rejects paramedic", () => {
       expect(() => assertVet("paramedic")).toThrow(MedicalRecordError);
     });
@@ -159,6 +163,10 @@ describe("medical-record domain", () => {
 
     it("allows paramedic", () => {
       expect(() => assertClinical("paramedic")).not.toThrow();
+    });
+
+    it("allows admin (ADR 0009)", () => {
+      expect(() => assertClinical("admin")).not.toThrow();
     });
 
     it("rejects receptionist", () => {
