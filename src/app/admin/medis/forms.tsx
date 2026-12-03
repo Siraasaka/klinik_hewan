@@ -15,6 +15,7 @@ import { cn } from "@/lib/utils";
 import { findDrugAllergyConflicts } from "@/lib/domain/prescription";
 import {
   createDiagnosisAction,
+  amendMedicalRecordAction,
   createMedicalRecordAction,
   createTreatmentAction,
   createPrescriptionAction,
@@ -173,6 +174,86 @@ export function SoapForm({
           <div className="flex justify-end">
             <Button type="submit" disabled={pending} className="w-full sm:w-auto">
               {pending ? "Menyimpan…" : isRevision ? "Simpan Revisi" : "Simpan SOAP"}
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * Ubah rekam medis dari menu Rekam medis. Disimpan sebagai versi baru;
+ * catatan perubahan wajib supaya riwayat versi bisa dibaca.
+ */
+export function AmendRecordForm({
+  record,
+}: {
+  record: {
+    id: string;
+    subjective: string | null;
+    objective: string | null;
+    assessment: string | null;
+    plan: string | null;
+    follow_up_on: string | null;
+  };
+}) {
+  const [open, setOpen] = useState(false);
+  const [state, action, pending] = useActionState(amendMedicalRecordAction, INITIAL);
+
+  if (!open) {
+    return (
+      <Button variant="outline" size="sm" onClick={() => setOpen(true)}>
+        Ubah
+      </Button>
+    );
+  }
+
+  const fields = [
+    ["subjective", "Subjektif (keluhan, riwayat)", 4],
+    ["objective", "Objektif (temuan fisik, vital)", 4],
+    ["assessment", "Asesmen (diagnosis kerja)", 3],
+    ["plan", "Rencana (terapi, tindakan)", 3],
+  ] as const;
+
+  return (
+    <Card className="w-full">
+      <CardHeader>
+        <CardTitle className="text-base">Ubah rekam medis</CardTitle>
+        <CardDescription>Disimpan sebagai versi baru. Versi lama tetap tersimpan.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form action={action} className="space-y-4">
+          <input type="hidden" name="record_id" value={record.id} />
+          <FormAlert state={state} />
+          {fields.map(([name, label, rows]) => (
+            <Field key={name} label={label} htmlFor={`amend-${name}`} error={state.errors?.[name]}>
+              <Textarea id={`amend-${name}`} name={name} rows={rows} defaultValue={record[name] ?? ""} />
+            </Field>
+          ))}
+          <Field label="Follow-up pada (opsional)" htmlFor="amend-follow_up_on" error={state.errors?.follow_up_on}>
+            <Input
+              id="amend-follow_up_on"
+              name="follow_up_on"
+              type="date"
+              defaultValue={record.follow_up_on ?? ""}
+              className="sm:max-w-56"
+            />
+          </Field>
+          <Field label="Catatan perubahan" htmlFor="amend-change_note" error={state.errors?.change_note}>
+            <Input
+              id="amend-change_note"
+              name="change_note"
+              required
+              placeholder="Misal: hasil lab keluar, dosis antibiotik dikurangi"
+            />
+          </Field>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+              Batal
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {pending ? "Menyimpan…" : "Simpan versi baru"}
             </Button>
           </div>
         </form>
