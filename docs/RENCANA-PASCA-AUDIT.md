@@ -1,22 +1,23 @@
 # Rencana Pasca-Audit — Kerja Multi-Sesi
 
 > Dibuat 3 Des 2026 setelah audit menyeluruh (riwayat sesi, kode, git, DB live).
+> Status: **Sesi 1 selesai** (3 Des 2026, commit `1c1aabc`, sudah di-push).
+> Berikutnya: **Sesi 2**.
 > **Belum ada kode/database yang diubah.** Dokumen ini hanya rencana.
 > Status detail per sesi tetap dicatat di `PROGRESS.md` saat sesi itu selesai.
 
 ## 0. Fakta baseline yang harus diketahui setiap sesi
 
-1. **DB live ≠ repo `master`**
-   - Live punya migrasi `0061_medical_record_amend_archive` (kolom `change_note`,
-     `archived_at/by/reason` + RPC `archive_medical_record`/`restore_medical_record`).
-     File & UI-nya hanya di branch `origin/fitur/rekam-medis-versi-arsip`, **tidak di master**.
-   - `master` memakai nomor `0061` untuk `0061_pet_weight_history` → bentrok.
-   - Dua file `0058_*` (`audit_log_retention`, `invoice_updated_at`), `0050` tidak ada,
-     `rls_initplan_wrap` tercatat 2× di live.
-   - `0058_audit_log_retention`, `0059_vitals_weight_sync`, `0060_portal_booking_requests`
-     **sudah aktif di live** walau tidak muncul di daftar `list_migrations` (diterapkan
-     lewat jalur yang tidak mencatat versi).
-2. **Deploy bisa tertinggal**: `master` un-pushed 3 commit (`e710b48`, `29d2730`, `0e81370`).
+1. **DB live ↔ repo** — ✅ direkonsiliasi di Sesi 1. Pemetaan lengkap ada di
+   `docs/MIGRASI-LIVE.md`. Ringkasnya:
+   - Migrasi live `0061_medical_record_amend_archive` → file repo `0062_...`
+     (kolom + RPC arsip sudah live; migrasi idempotent).
+   - `0058_invoice_updated_at` → file repo `0063_...` (0058 dipakai retensi audit).
+   - `0058_audit_log_retention`, `0059_vitals_weight_sync`,
+     `0060_portal_booking_requests` ada di live walau tidak tercatat di
+     `list_migrations`.
+2. **Deploy**: `master` sudah di-push (3 Des 2026). Vercel tetap perlu dipastikan
+   menjalankan commit `1c1aabc` — cek dashboard setelah sesi ini.
 3. **Dua kebutuhan eksplisit belum ada**: lampiran rekam medis (gambar/PDF) dan
    admin menulis/mengedit rekam medis (diblokir di UI, Server Action, dan RLS).
 4. **Dokumentasi basi**: `docs/ALUR-APLIKASI.md` dan `PROGRESS.md` memuat klaim lama.
@@ -89,6 +90,9 @@ diganti dan antrean perlu tahu status "di modul lain".
 ## 3. Urutan sesi
 
 ### Sesi 1 — Rekonsiliasi skema & deploy (Critical, memblokir sesi lain)
+
+**Status: selesai 3 Des 2026** (commit `1c1aabc`). Hasil: branch arsip di-merge,
+`0062`/`0063`, `docs/MIGRASI-LIVE.md`, `npm run check` hijau, master ter-push.
 
 **Tujuan:** satu sumber kebenaran migrasi; deploy = commit terbaru.
 
