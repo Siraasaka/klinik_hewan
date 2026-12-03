@@ -75,7 +75,7 @@ export function assertVisitUntouched(content: VisitContent): void {
   }
 }
 
-/** Guard penuh: status masih di antrean awal dan belum ada isi klinis. */
+/** Guard pindah: status masih di antrean awal dan belum ada isi klinis. */
 export function assertTransferAllowed(status: VisitStatus, content: VisitContent): void {
   if (status !== "checked_in") {
     throw new VisitTransferError(
@@ -83,7 +83,19 @@ export function assertTransferAllowed(status: VisitStatus, content: VisitContent
     );
   }
   assertVisitUntouched(content);
-  assertTransition(status, "cancelled");
+}
+
+/**
+ * Guard modul selesai: kunjungan mentah pindah ke Kasir tanpa melewati
+ * triase/pemeriksaan. Transisi ini sengaja tidak muncul di tombol antrean.
+ */
+export function assertTransferCompletion(status: VisitStatus): void {
+  if (status !== "checked_in") {
+    throw new VisitTransferError(
+      "Kunjungan sudah diproses; tidak bisa ditutup dari modul non-klinis.",
+    );
+  }
+  assertTransition(status, "awaiting_payment", { transferred: true });
 }
 
 export function transferReason(module: ServiceModule): string {

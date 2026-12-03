@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   assertTransferAllowed,
+  assertTransferCompletion,
   assertVisitUntouched,
   isClinicalService,
   isTransferred,
@@ -60,6 +61,12 @@ describe("guard masih mentah", () => {
     expect(() =>
       assertTransferAllowed("checked_in", { ...empty, medicalRecords: 1 }),
     ).toThrow("rekam medis");
+  });
+
+  it("modul hanya menutup kunjungan mentah ke awaiting_payment", () => {
+    expect(() => assertTransferCompletion("checked_in")).not.toThrow();
+    expect(() => assertTransferCompletion("triaged")).toThrow(VisitTransferError);
+    expect(() => assertTransferCompletion("awaiting_payment")).toThrow(VisitTransferError);
   });
 
   it("mencocokkan kategori layanan dengan modul tujuan", () => {

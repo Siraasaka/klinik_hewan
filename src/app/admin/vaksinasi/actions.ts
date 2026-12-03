@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { fail, fieldErrors, guardStaff, text, type FormState } from "@/lib/action";
 import { writeAudit } from "@/lib/auth/audit";
-import { assertVisitTransferable, closeTransferredVisit } from "@/lib/db/queue";
+import { assertVisitTransferable, completeTransferredVisit } from "@/lib/db/queue";
 import { insertVaccination } from "@/lib/db/vaccinations";
 import { idSchema } from "@/lib/domain/patient";
 import { vaccinationSchema, vaccinationDate } from "@/lib/domain/vaccination";
@@ -32,9 +32,9 @@ export async function createVaccinationAction(_prev: FormState, formData: FormDa
     const result = await insertVaccination({ ...parsed.data, visit_id: transfer }, g.staff.id);
     await writeAudit({ actorId: g.staff.id, actorRole: g.staff.role, action: "vaccination.create", entityType: "vaccinations", entityId: result.id, after: result });
 
-    const closed = transfer ? await closeTransferredVisit(transfer, target) : null;
-    if (transfer && closed) {
-      await writeAudit({ actorId: g.staff.id, actorRole: g.staff.role, action: "visit.transfer", entityType: "visits", entityId: transfer, before: { status: closed.from }, after: { status: "cancelled", reason: closed.reason, module: target.label } });
+    const completed = transfer ? await completeTransferredVisit(transfer, target) : null;
+    if (transfer && completed) {
+      await writeAudit({ actorId: g.staff.id, actorRole: g.staff.role, action: "visit.transition", entityType: "visits", entityId: transfer, before: { status: completed.from }, after: { status: "awaiting_payment", reason: completed.reason, module: target.label } });
     }
   } catch (error) {
     console.error("[vaccination.create]", error);

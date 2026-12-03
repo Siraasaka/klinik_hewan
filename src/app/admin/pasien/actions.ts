@@ -16,7 +16,9 @@ import {
   getPetById,
   linkOwnerPortal,
   updateOwner,
+  updateOwnerPhoto,
   updatePet,
+  updatePetPhoto,
 } from "@/lib/db/patients";
 import {
   allergySchema,
@@ -27,7 +29,14 @@ import {
   PatientError,
   petSchema,
 } from "@/lib/domain/patient";
+import {
+  assertProfilePhoto,
+  PROFILE_PHOTO_BUCKET,
+  profilePhotoPath,
+  ProfilePhotoError,
+} from "@/lib/domain/profile-photo";
 import type { StaffRole } from "@/lib/nav";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export type PatientFormState = FormState;
 
@@ -446,6 +455,79 @@ export async function addConditionAction(
 
   revalidatePath(path);
   redirect(path);
+}
+
+/**
+ * Unggah/ganti foto profil klien atau hewan. Bucket privat; path tetap per
+ * entitas sehingga foto baru menimpa yang lama.
+ */
+export async function uploadProfilePhotoAction(
+  _prev: PatientFormState,
+  formData: FormData,
+): Promise<PatientFormState> {
+  const kind = text(formData, "kind");
+  const entityId = text(formData, "entity_id");
+  if (kind !== "client" && kind !== "pet") {
+    return fail("/admin/pasien", { ok: false, message: "Jenis foto tidak valid." });
+  }
+
+  const path =
+    kind === "client"
+      ? `/admin/pasien/klien/${entityId}`
+      : `/admin/pasien/hewan/${entityId}`;
+  const g = await guardStaff(ALL_STAFF, path);
+  if ("error" in g) return g.error;
+
+  if (!idSchema.safeParse(entityId).success) {
+    return fail(path, { ok: false, message: "Data tidak valid." });
+  }
+
+  const entity = kind === "client" ? await getOwnerDetail(entityId) : await getPetById(entityId);
+  if (!entity) return fail(path, { ok: false, message: "Data tidak ditemukan." });
+
+  const file = formData.get("file");
+  if (!(file instanceof File)) {
+    return fail(path, { ok: false, message: "Pilih foto terlebih dahulu." });
+  }
+
+  try {
+    assertProfilePhoto({ name: file.name, type: file.type, size: file.size });
+  } catch (error) {
+    if (error instanceof ProfilePhotoError) return fail(path, { ok: false, message: error.message });
+    throw error;
+  }
+
+  const storagePath = profilePhotoPath(kind, entityId);
+  const supabase = await getSupabaseServerClient();
+  const { error: uploadError } = await supabase.storage
+    .from(PROFILE_PHOTO_BUCKET)
+    .upload(storagePath, file, { contentType: file.type, upsert: true });
+
+  if (uploadError) {
+    console.error("[profile-photo.upload]", uploadError);
+    return fail(path, { ok: false, message: "Gagal mengunggah foto. Coba lagi." });
+  }
+
+  try {
+    if (kind === "client") await updateOwnerPhoto(entityId, storagePath);
+    else await updatePetPhoto(entityId, storagePath);
+  } catch (error) {
+    console.error("[profile-photo.save]", error);
+    return fail(path, { ok: false, message: "Gagal menyimpan foto. Coba lagi." });
+  }
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: kind === "client" ? "client.photo_update" : "pet.photo_update",
+    entityType: kind === "client" ? "clients" : "pets",
+    entityId,
+    after: { photo_path: storagePath },
+  });
+
+  revalidatePath("/admin/pasien");
+  revalidatePath(path);
+  return { ok: true, message: "Foto diperbarui." };
 }
 
 export async function archiveOwnerAction(ownerId: string): Promise<void> {

@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { AdminTopbar } from "@/components/admin-topbar";
 import { AppSidebar } from "@/components/app-sidebar";
+import { StaffTour } from "@/components/staff-tour";
 import { getSession } from "@/lib/auth/session";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 
@@ -43,6 +44,8 @@ export default async function AdminLayout({
         </div>
         <main className="flex-1 px-4 py-6 md:px-8 md:py-8 print:p-0">{children}</main>
       </div>
+
+      <StaffTour userId={session?.userId ?? "demo"} />
     </div>
   );
 }

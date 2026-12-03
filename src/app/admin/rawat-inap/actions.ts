@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 import { fail, fieldErrors, guardStaff, isDuplicate, text, type FormState } from "@/lib/action";
 import { writeAudit } from "@/lib/auth/audit";
 import { dischargeStay, insertBoarding, insertBoardingNote, insertKennel, updateKennel } from "@/lib/db/boarding";
-import { assertVisitTransferable, closeTransferredVisit } from "@/lib/db/queue";
+import {
+  assertVisitTransferable,
+  completeTransferredVisit,
+  markTransferredVisit,
+} from "@/lib/db/queue";
 import {
   boardingNoteSchema,
   boardingStaySchema,
@@ -73,18 +77,18 @@ export async function createStay(_prev: FormState, formData: FormData): Promise<
       after: result,
     });
 
-    const closed = parsed.data.visit_id
-      ? await closeTransferredVisit(parsed.data.visit_id, target)
+    const moved = parsed.data.visit_id
+      ? await markTransferredVisit(parsed.data.visit_id, target)
       : null;
-    if (parsed.data.visit_id && closed) {
+    if (parsed.data.visit_id && moved) {
       await writeAudit({
         actorId: g.staff.id,
         actorRole: g.staff.role,
         action: "visit.transfer",
         entityType: "visits",
         entityId: parsed.data.visit_id,
-        before: { status: closed.from },
-        after: { status: "cancelled", reason: closed.reason, module: target.label },
+        before: { status: moved.from },
+        after: { transferred_to: target.label, reason: moved.reason, module: target.label },
       });
     }
   } catch (error) {
@@ -165,6 +169,22 @@ export async function dischargeStayAction(_prev: FormState, formData: FormData):
       before: { status: "active" },
       after: result,
     });
+
+    if (result.visit_id) {
+      const target = serviceModule(result.kind === "penitipan" ? "penitipan" : "rawat_inap")!;
+      const completed = await completeTransferredVisit(result.visit_id, target);
+      if (completed) {
+        await writeAudit({
+          actorId: g.staff.id,
+          actorRole: g.staff.role,
+          action: "visit.transition",
+          entityType: "visits",
+          entityId: result.visit_id,
+          before: { status: completed.from },
+          after: { status: "awaiting_payment", reason: completed.reason, module: target.label },
+        });
+      }
+    }
   } catch (error) {
     console.error("[boarding.discharge]", error);
     return fail(path, { ok: false, message: "Gagal menandai pulang. Coba lagi." });

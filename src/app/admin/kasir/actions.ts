@@ -15,7 +15,9 @@ import {
   updateInvoiceItem,
   voidInvoice,
 } from "@/lib/db/billing";
+import { getVisit, updateVisit } from "@/lib/db/queue";
 import { idSchema } from "@/lib/domain/patient";
+import { assertTransition, type VisitStatus } from "@/lib/domain/visit-status";
 import {
   assertInvoiceEditable,
   assertInvoicePayable,
@@ -48,6 +50,56 @@ function billingMessage(error: unknown, fallback: string): string {
     return message;
   }
   return fallback;
+}
+
+/** Tutup kunjungan yang sudah lunas: paid → completed. */
+export async function completeVisitAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff([...CASHIER_ROLES], PATH);
+  if ("error" in g) return g.error;
+
+  const invoiceId = text(formData, "invoice_id");
+  if (!idSchema.safeParse(invoiceId).success) {
+    return fail(PATH, { ok: false, message: "Invoice tidak valid." });
+  }
+
+  const invoice = await getInvoiceSummary(invoiceId);
+  if (!invoice) return fail(PATH, { ok: false, message: "Invoice tidak ditemukan." });
+  if (!invoice.visit_id || invoice.status !== "paid") {
+    return fail(PATH, { ok: false, message: "Invoice belum lunas atau tidak terhubung ke kunjungan." });
+  }
+
+  const visit = await getVisit(invoice.visit_id);
+  if (!visit) return fail(PATH, { ok: false, message: "Kunjungan tidak ditemukan." });
+
+  try {
+    assertTransition(visit.status as VisitStatus, "completed");
+  } catch {
+    return fail(PATH, {
+      ok: false,
+      message: `Kunjungan berstatus ${visit.status}, bukan paid.`,
+    });
+  }
+
+  try {
+    await updateVisit(visit.id, { status: "completed" });
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "visit.transition",
+      entityType: "visits",
+      entityId: visit.id,
+      before: { status: visit.status },
+      after: { status: "completed", invoice_id: invoiceId },
+    });
+    revalidateInvoice(invoiceId);
+    return { ok: true, message: "Kunjungan ditandai selesai." };
+  } catch (error) {
+    console.error("[visit.complete]", error);
+    return fail(PATH, { ok: false, message: "Gagal menutup kunjungan. Coba lagi." });
+  }
 }
 
 /** Buat invoice dari kunjungan, lalu buka halaman rinciannya. */

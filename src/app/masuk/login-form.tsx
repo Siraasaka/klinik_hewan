@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { FormState } from "@/lib/action";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { requestPasswordReset, resolveLanding, signUpAction } from "./actions";
+import { auditFailedLogin, requestPasswordReset, resolveLanding, signUpAction } from "./actions";
 
 const INITIAL: FormState = { ok: false };
 
@@ -246,6 +246,7 @@ function LoginPanel({
         if (signInError.message !== "Invalid login credentials") {
           console.error("[login]", signInError.message);
         }
+        await auditFailedLogin(email);
         setError(signInMessage(signInError.message));
         setUnconfirmed(signInError.message.toLowerCase().includes("email not confirmed"));
         return;

@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  ImageUp,
   Mail,
   MapPin,
   PawPrint,
@@ -25,6 +26,7 @@ import { requireStaff } from "@/lib/auth/session";
 import {
   getOwnerWithPets,
   getPetById,
+  getProfilePhotoUrl,
   type PetWithWarnings,
 } from "@/lib/db/patients";
 import {
@@ -49,6 +51,8 @@ import {
 import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status";
 import type { StaffRole } from "@/lib/nav";
 import { PetEditSheet } from "./edit-sheet";
+import { ProfilePhotoForm } from "../../photo-form";
+import { FormSheet } from "@/components/form-sheet";
 import { BackLink } from "@/components/back-link";
 
 export const instant = false;
@@ -193,6 +197,7 @@ export default async function PetDetailPage({
   };
   const { owner } = data;
   const age = petAgeLabel(pet.birth_date);
+  const photoUrl = await getProfilePhotoUrl(pet.photo_path);
   const severeAllergies = petData.allergies.filter(
     (allergy) => allergy.severity === "berat",
   );
@@ -242,15 +247,42 @@ export default async function PetDetailPage({
           </BackLink>
         </Button>
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="font-heading text-2xl font-semibold">{pet.name}</h1>
-            <p className="text-muted-foreground mt-1">
-              {species(pet.species)}
-              {pet.breed ? ` · ${pet.breed}` : ""} · {sex(pet.sex)}
-              {age ? ` · ${age}` : ""}
-            </p>
+          <div className="flex items-center gap-3">
+            {photoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- signed URL bucket privat, bukan aset statis.
+              <img
+                src={photoUrl}
+                alt={`Foto ${pet.name}`}
+                className="size-14 shrink-0 rounded-full border object-cover"
+              />
+            ) : (
+              <span className="bg-secondary grid size-14 shrink-0 place-items-center rounded-full">
+                <PawPrint className="size-6" aria-hidden="true" />
+              </span>
+            )}
+            <div>
+              <h1 className="font-heading text-2xl font-semibold">{pet.name}</h1>
+              <p className="text-muted-foreground mt-1">
+                {species(pet.species)}
+                {pet.breed ? ` · ${pet.breed}` : ""} · {sex(pet.sex)}
+                {age ? ` · ${age}` : ""}
+              </p>
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
+            <FormSheet
+              label={pet.photo_path ? "Ganti foto" : "Foto hewan"}
+              title="Foto profil hewan"
+              variant="outline"
+              size="sm"
+              icon={<ImageUp className="size-4" />}
+            >
+              <ProfilePhotoForm
+                kind="pet"
+                entityId={pet.id}
+                hasPhoto={Boolean(pet.photo_path)}
+              />
+            </FormSheet>
             <Button variant="outline" asChild>
               <Link
                 href={`/admin/vaksinasi/${pet.id}/kartu`}

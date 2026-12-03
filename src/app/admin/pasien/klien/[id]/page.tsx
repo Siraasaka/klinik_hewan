@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   CalendarDays,
   Mail,
+  ImageUp,
   MapPin,
   PawPrint,
   Pencil,
@@ -24,7 +25,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { requireStaff } from "@/lib/auth/session";
-import { getOwnerPortalUserId, getOwnerWithPets, type PetWithWarnings } from "@/lib/db/patients";
+import {
+  getOwnerPortalUserId,
+  getOwnerWithPets,
+  getProfilePhotoUrl,
+  type PetWithWarnings,
+} from "@/lib/db/patients";
 import {
   ALLERGY_SEVERITY_LABEL,
   idSchema,
@@ -37,6 +43,7 @@ import {
 } from "@/lib/domain/patient";
 import { archiveOwnerAction, archivePetAction } from "../../actions";
 import { AllergyForm, ConditionForm, LinkPortalForm, OwnerForm, PetForm } from "../../forms";
+import { ProfilePhotoForm } from "../../photo-form";
 import { BackLink } from "@/components/back-link";
 
 export const instant = false;
@@ -245,6 +252,7 @@ export default async function PasienDetailPage({
   const portalLinked = canLinkPortal
     ? (await getOwnerPortalUserId(owner.id)) !== null
     : false;
+  const photoUrl = await getProfilePhotoUrl(owner.photo_path);
   const severeAllergies = pets.flatMap((pet) =>
     pet.allergies
       .filter((allergy) => allergy.severity === "berat")
@@ -261,13 +269,40 @@ export default async function PasienDetailPage({
           </BackLink>
         </Button>
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="font-heading text-2xl font-semibold">{owner.full_name}</h1>
-            <p className="text-muted-foreground mt-1">
-              {pets.length} hewan terdaftar · klien sejak {dateLabel(owner.created_at.slice(0, 10))}
-            </p>
+          <div className="flex items-center gap-3">
+            {photoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- signed URL bucket privat, bukan aset statis.
+              <img
+                src={photoUrl}
+                alt={`Foto ${owner.full_name}`}
+                className="size-14 shrink-0 rounded-full border object-cover"
+              />
+            ) : (
+              <span className="bg-secondary grid size-14 shrink-0 place-items-center rounded-full">
+                <PawPrint className="size-6" aria-hidden="true" />
+              </span>
+            )}
+            <div>
+              <h1 className="font-heading text-2xl font-semibold">{owner.full_name}</h1>
+              <p className="text-muted-foreground mt-1">
+                {pets.length} hewan terdaftar · klien sejak {dateLabel(owner.created_at.slice(0, 10))}
+              </p>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <FormSheet
+              label={owner.photo_path ? "Ganti foto" : "Foto klien"}
+              title="Foto profil klien"
+              variant="outline"
+              size="sm"
+              icon={<ImageUp className="size-4" />}
+            >
+              <ProfilePhotoForm
+                kind="client"
+                entityId={owner.id}
+                hasPhoto={Boolean(owner.photo_path)}
+              />
+            </FormSheet>
             <Button variant="outline" asChild>
               <a href={`https://wa.me/${owner.phone}`} target="_blank" rel="noreferrer">
                 <Phone className="size-4" />

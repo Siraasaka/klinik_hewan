@@ -1846,3 +1846,58 @@ Catatan/risiko:
   diisi tampil "Tutup"; isi ketujuh hari agar tampilan lengkap.
 - simple-icons v16 tidak mengekspor ikon LinkedIn, jadi label "LinkedIn" belum
   punya ikon di landing; platform lain (IG/TikTok/Facebook/YouTube/X) tampil.
+
+## M4.29 — Sisa medium Sesi 6: D6=B, tour, foto profil, audit login (4 Des 2026)
+
+Branch `feat/sisa-medium-d6` dari `master` `45c7a6a`. Semua item rencana
+`docs/RENCANA-PASCA-AUDIT.md` §Sesi 6.
+
+- [x] **D6=B billing non-klinis** — migrasi `0069` (live
+  `billing_non_clinical_profile_login_audit`): `visits.transferred_to` + komentar,
+  `v_visit_queue` menyembunyikan kunjungan yang sedang dipindah, dan
+  `clients.photo_path`. `visit-status` mengizinkan `checked_in → awaiting_payment`;
+  `assertTransferCompletion` menolak modul yang mencoba menutup kunjungan yang
+  bukan `checked_in`. Grooming selesai, vaksin diberikan, dan rawat inap pulang
+  memanggil `completeTransferredVisit` (audit `visit.transfer`), sehingga
+  kunjungan masuk antrean bayar dan invoice memakai jalur kunjungan lama.
+- [x] **`paid → completed`** — `completeVisitAction` di Kasir menutup kunjungan
+  yang invoice + kunjungannya sudah lunas; tombol "Selesaikan kunjungan" hanya
+  tampil pada kondisi itu dan menulis audit.
+- [x] **Product tour staf** — `src/components/staff-tour.tsx`: 5 langkah
+  (beranda, antrean, pasien, kasir, pengaturan), spotlight, lewati/kembali,
+  localStorage per pengguna `klinik-tour-v1:<userId>`, tombol ulang di sidebar,
+  dan hormat `prefers-reduced-motion`. Tanpa dependency baru. Hanya membuka
+  otomatis di `/admin`, bukan di halaman lain.
+- [x] **Foto profil klien & hewan** — bucket privat `profile-photos` (5 MB,
+  JPEG/PNG/WebP), policy baca/insert/update staf, path stabil
+  `clients/<uuid>` / `pets/<uuid>` dengan upsert. `patients.ts` mengembalikan
+  `photo_path` + signed URL 5 menit; form unggah di detail klien/hewan (semua
+  staf, audit `client.photo_update` / `pet.photo_update`). Validasi tipe/ukuran
+  di `src/lib/domain/profile-photo.ts`.
+- [x] **Audit login gagal** — RPC `log_failed_login(email)` security-definer
+  (belum ada sesi saat gagal), dipanggil `login-form.tsx` setelah pesan error;
+  entri `auth.login_failed`, `actor_role='anon'`, `entity_type='auth'`, email
+  di-lowercase dan dibatasi 254 karakter.
+
+Verifikasi 4 Des 2026:
+
+| Cek | Hasil |
+|---|---|
+| Migrasi `0069` live | diterapkan via MCP; kolom, view, bucket privat 5 MB, 3 policy storage, dan ACL RPC terverifikasi |
+| `npm run check` | hijau; 384 test / 34 file, 69/69 file SQL valid, 2 warning lama |
+| `npm run build` | sukses |
+| E2E penuh (10 spec) | 13 test passed, 0 gagal (Edge, `next dev`) |
+
+Catatan/risiko:
+
+- E2E `visit-to-receipt` butuh tiga hal di `.env.local`: `next dev` (mode
+  produksi menolak booking tanpa header IP proxy), `BOOKING_RATE_LIMIT_HMAC_SECRET`,
+  dan site key Turnstile uji `1x00000000000000000000AA` selama secret asli belum
+  diisi. Tanpa itu booking berhenti di verifikasi keamanan/limiter.
+- Kunjungan yang `transferred_to` terisi tidak muncul di antrean klinis maupun
+  dashboard sampai modul menutupnya; bila modul gagal menutup, kunjungan
+  menggantung dan perlu dibuka manual lewat DB.
+- Foto lama tidak dihapus saat diganti (upsert menimpa path yang sama, jadi
+  hanya satu objek per entitas).
+- `paid → completed` hanya tersedia dari halaman Kasir, bukan dari daftar
+  riwayat; tombol muncul setelah invoice dan kunjungan lunas.

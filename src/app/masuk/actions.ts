@@ -49,6 +49,19 @@ const emailSchema = z
   .transform((value) => value.toLowerCase())
   .refine((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), "Format email tidak valid");
 
+/**
+ * Catat login gagal. Login berjalan di browser lewat Supabase, jadi saat gagal
+ * belum ada sesi; RPC `log_failed_login` (security definer) yang menulis audit.
+ */
+export async function auditFailedLogin(email: string): Promise<void> {
+  const parsed = emailSchema.safeParse(email);
+  if (!parsed.success) return;
+
+  const supabase = await getSupabaseServerClient();
+  const { error } = await supabase.rpc("log_failed_login", { p_email: parsed.data });
+  if (error) console.error("[login.audit]", error.message);
+}
+
 /** Origin runtime untuk tautan email; Supabase memvalidasinya ke Redirect URLs. */
 async function origin(): Promise<string> {
   const h = await headers();

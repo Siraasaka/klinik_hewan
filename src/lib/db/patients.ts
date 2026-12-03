@@ -37,6 +37,7 @@ export type OwnerDetail = {
   email: string | null;
   address: string | null;
   notes: string | null;
+  photo_path: string | null;
   created_at: string;
 };
 
@@ -52,6 +53,7 @@ export type PetRecord = {
   color: string | null;
   microchip: string | null;
   notes: string | null;
+  photo_path: string | null;
   archived_at: string | null;
 };
 
@@ -130,7 +132,7 @@ export async function getOwnerDetail(ownerId: string): Promise<OwnerDetail | nul
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
     .from("clients")
-    .select("id, full_name, phone, email, address, notes, created_at")
+    .select("id, full_name, phone, email, address, notes, photo_path, created_at")
     .eq("id", ownerId)
     .is("archived_at", null)
     .maybeSingle();
@@ -177,7 +179,7 @@ export async function listOwners(query: string): Promise<OwnerListRow[]> {
 
   let request = supabase
     .from("clients")
-    .select("id, full_name, phone, email, address, notes, created_at")
+    .select("id, full_name, phone, email, address, notes, photo_path, created_at")
     .is("archived_at", null)
     .order("full_name")
     .limit(200);
@@ -224,7 +226,7 @@ export async function listPetsForAdmin(query: string): Promise<PetAdminRow[]> {
     .from("pets")
     .select(
       "id, client_id, name, species, breed, sex, birth_date, weight_kg, color, " +
-        "microchip, notes, archived_at, clients!inner(full_name, phone)",
+        "microchip, notes, photo_path, archived_at, clients!inner(full_name, phone)",
     )
     .is("archived_at", null)
     .order("name")
@@ -272,7 +274,7 @@ export async function getOwnerWithPets(ownerId: string): Promise<OwnerWithPets |
       .from("pets")
       .select(
         "id, client_id, name, species, breed, sex, birth_date, weight_kg, color, " +
-          "microchip, notes, archived_at, " +
+          "microchip, notes, photo_path, archived_at, " +
           "pet_allergies(id, pet_id, allergen, reaction, severity, active), " +
           "pet_conditions(id, pet_id, name, diagnosed_on, notes, active)",
       )
@@ -312,7 +314,7 @@ export async function getPetById(petId: string): Promise<PetRecord | null> {
     .from("pets")
     .select(
       "id, client_id, name, species, breed, sex, birth_date, weight_kg, color, " +
-        "microchip, notes, archived_at",
+        "microchip, notes, photo_path, archived_at",
     )
     .eq("id", petId)
     .maybeSingle();
@@ -364,6 +366,38 @@ export async function updatePet(
   if (input.weight_kg !== null) {
     await recordPetWeight(petId, input.weight_kg, recordedBy);
   }
+}
+
+export async function updateOwnerPhoto(ownerId: string, photoPath: string | null): Promise<void> {
+  const supabase = await getSupabaseServerClient();
+  const { error } = await supabase
+    .from("clients")
+    .update({ photo_path: photoPath })
+    .eq("id", ownerId);
+  if (error) throw error;
+}
+
+export async function updatePetPhoto(petId: string, photoPath: string | null): Promise<void> {
+  const supabase = await getSupabaseServerClient();
+  const { error } = await supabase
+    .from("pets")
+    .update({ photo_path: photoPath })
+    .eq("id", petId);
+  if (error) throw error;
+}
+
+/** URL foto privat berumur pendek; null bila belum ada foto atau gagal. */
+export async function getProfilePhotoUrl(photoPath: string | null): Promise<string | null> {
+  if (!photoPath) return null;
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase.storage
+    .from("profile-photos")
+    .createSignedUrl(photoPath, 300);
+  if (error) {
+    console.error("[profile-photo.url]", error.message);
+    return null;
+  }
+  return data?.signedUrl ?? null;
 }
 
 export async function updateOwner(ownerId: string, input: OwnerInput): Promise<void> {
@@ -453,7 +487,7 @@ export async function findOwnerByPhone(phone: string): Promise<OwnerDetail | nul
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
     .from("clients")
-    .select("id, full_name, phone, email, address, notes, created_at")
+    .select("id, full_name, phone, email, address, notes, photo_path, created_at")
     .eq("phone", phone)
     .maybeSingle();
 
@@ -488,7 +522,7 @@ export async function findPetByOwnerAndName(
     .from("pets")
     .select(
       "id, client_id, name, species, breed, sex, birth_date, weight_kg, color, " +
-        "microchip, notes, archived_at",
+        "microchip, notes, photo_path, archived_at",
     )
     .eq("client_id", ownerId)
     .ilike("name", name)
