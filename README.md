@@ -126,7 +126,7 @@ npm run test:e2e
 
 ## Deployment dan operasi
 
-Build dapat dijalankan pada platform yang mendukung Next.js 16. Untuk deployment, set environment variables server dan public sesuai tabel di atas, lalu jalankan `npm run build` pada pipeline deployment. Worker WhatsApp dan otomasi harian dijalankan terpisah dari web app dan memerlukan monitoring, retry/dead-letter alert, serta koordinasi satu consumer.
+Build dapat dijalankan pada platform yang mendukung Next.js 16. `vercel.json` memakai region `sin1` (Singapura / `ap-southeast-1`) agar dekat dengan Supabase. Untuk deployment, set environment variables server dan public sesuai tabel di atas, lalu jalankan `npm run build` pada pipeline deployment. Worker WhatsApp dan otomasi harian dijalankan terpisah dari web app dan memerlukan monitoring, retry/dead-letter alert, serta koordinasi satu consumer.
 
 Sebelum go-live, ikuti checklist [`docs/GO-LIVE-M4.3.md`](docs/GO-LIVE-M4.3.md), terutama leaked-password protection, SMTP/email confirmation, secret rate-limit, trusted proxy, backup/restore drill, UAT semua role, monitoring worker/cron, dan SOP operasional.
 
@@ -135,7 +135,9 @@ Sebelum go-live, ikuti checklist [`docs/GO-LIVE-M4.3.md`](docs/GO-LIVE-M4.3.md),
 - [`AGENTS.md`](AGENTS.md) — aturan domain dan workflow repository.
 - [`PROGRESS.md`](PROGRESS.md) — status milestone dan catatan verifikasi.
 - [`docs/ALUR-FITUR.md`](docs/ALUR-FITUR.md) — alur fitur untuk pengguna.
-- [`docs/GO-LIVE-M4.3.md`](docs/GO-LIVE-M4.3.md) — hardening dan recovery.
+- [`docs/GO-LIVE-M4.3.md`](docs/GO-LIVE-M4.3.md) — gate go-live, monitoring, backup/restore, recovery.
+- [`docs/UAT-GO-LIVE.md`](docs/UAT-GO-LIVE.md) — skrip UAT lengkap per peran.
+- [`docs/SOP-OPERASIONAL.md`](docs/SOP-OPERASIONAL.md) — SOP kasir, stok, rekam medis, alert, dan DR.
 - [`docs/adr/`](docs/adr/) — keputusan arsitektur.
 - [`docs/SPEC/`](docs/SPEC/) — spesifikasi fitur.
 - [`docs/archive/`](docs/archive/) — dokumentasi historis, bukan instruksi terkini.

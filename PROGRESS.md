@@ -1901,3 +1901,52 @@ Catatan/risiko:
   hanya satu objek per entitas).
 - `paid → completed` hanya tersedia dari halaman Kasir, bukan dari daftar
   riwayat; tombol muncul setelah invoice dan kunjungan lunas.
+
+## M4.30 — Gate go-live, Sesi 7 (4 Des 2026)
+
+Branch `feat/go-live-gate` dari `master` `37799ee`. **Gate belum ditutup**:
+seluruh item kode/repo selesai, sisa 12 item adalah tindakan manual di
+Supabase/Vercel, UAT, dan tanda tangan SOP.
+
+File baru/diubah:
+
+- `docs/GO-LIVE-M4.3.md` — papan gate 15 item, hasil verifikasi live, langkah
+  manual A–G, query monitoring + ambang alert, prosedur backup/restore,
+  keputusan rate limit, rollback, dan sign-off.
+- `docs/UAT-GO-LIVE.md` — 84 kasus UAT per peran (A–L) + tabel hasil/bug/sign-off.
+- `docs/SOP-OPERASIONAL.md` — SOP peran, buka/tutup, kasir, stok, rekam medis,
+  pembayaran, WA, alert, backup/DR, deploy, privasi, training.
+- `vercel.json` — `regions: ["sin1"]` (ap-southeast-1).
+- `README.md`, `docs/RENCANA-PASCA-AUDIT.md` — tautan dan status Sesi 7.
+- `src/app/booking/picker.tsx` — slot terisi memakai `text-muted-foreground/50`
+  (kontras 1.96) → opasitas dihapus. Ditemukan E2E `a11y.spec.ts`.
+
+Verifikasi 4 Des 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 384 test / 34 file, 69/69 SQL valid, 2 warning lama |
+| `npm run build` | sukses (error `Date.now()` prerender `/portal` sudah dikenal) |
+| E2E (Edge, `next dev`) | 13/13 lulus setelah perbaikan kontras |
+| Live | 65 migrasi (terakhir `0069`), 0 tabel RLS mati, 3 bucket sesuai |
+| Cron live | **hanya** `purge-audit-logs`; `enqueue-daily-notifications` tidak ada |
+| Outbox live | 7 `pending` lama (29 Nov) — data uji, worker belum jalan |
+| Kunjungan uji | 20 baris, 0 `transferred_to` |
+
+Temuan/risiko:
+
+- Cron `enqueue-daily-notifications` hilang di live meski ada di `0049`.
+  Tambahkan lewat SQL manual (`GO-LIVE-M4.3.md` §3.D), bukan migrasi baru.
+- Free plan: tanpa backup otomatis dan backup DB tidak mencakup Storage.
+  Rekomendasi: upgrade Pro atau `supabase db dump` terjadwal + backup bucket
+  terpisah.
+- E2E membuat data di DB live (klien `E2E ...`, booking, kunjungan); bersihkan
+  dengan `scripts/hapus-data-uji.sql` sebelum cutover.
+- `.env.local` masih memakai site key Turnstile uji dan `TURNSTILE_SECRET_KEY`
+  kosong — hanya untuk dev/E2E.
+
+Sisa item manual (tidak bisa dikerjakan agen): SMTP + Confirm email, leaked
+password (Pro), Turnstile key asli + env Vercel, secret limiter/trusted proxy
+produksi, worker WA, cron aktif, monitoring + penerima alert, backup/restore
+drill, UAT penuh, SOP sign-off, cutover data. Checklist di
+`docs/GO-LIVE-M4.3.md` §1.

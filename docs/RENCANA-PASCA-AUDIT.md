@@ -1,10 +1,10 @@
 # Rencana Pasca-Audit — Kerja Multi-Sesi
 
 > Dibuat 3 Des 2026 setelah audit menyeluruh (riwayat sesi, kode, git, DB live).
-> Status: **Sesi 2 selesai** (3 Des 2026). Sesi 1 commit `1c1aabc`; Sesi 2 di
-> branch `feat/admin-penulis-rekam-medis`.
-> Berikutnya: **Sesi 3** (lampiran rekam medis).
-> **Belum ada kode/database yang diubah.** Dokumen ini hanya rencana.
+> Status: **Sesi 1–6 selesai; Sesi 7 (gate go-live) berjalan** (4 Des 2026).
+> Branch Sesi 7: `feat/go-live-gate`.
+> Berikutnya: tindakan manual Supabase/Vercel + UAT + SOP, lalu cutover.
+> **Belum ada perubahan schema produksi di Sesi 7.** Dokumen ini hanya rencana.
 > Status detail per sesi tetap dicatat di `PROGRESS.md` saat sesi itu selesai.
 
 ## 0. Fakta baseline yang harus diketahui setiap sesi
@@ -195,6 +195,12 @@ URL publik tidak bisa diakses tanpa sesi, `npm run check`.
 - Audit login gagal (`masuk/actions.ts`) + jalankan E2E penuh (10 spec).
 
 ### Sesi 7 — Gate go-live (manual, pandu user)
+
+**Status: berjalan 4 Des 2026** (branch `feat/go-live-gate`). Hasil repo: gate
+doc diperbarui, UAT + SOP dibuat, `vercel.json` region `sin1`, verifikasi
+`check`/`build`/E2E. Temuan live: cron `enqueue-daily-notifications` tidak ada,
+7 outbox uji menumpuk, 20 kunjungan uji. Sisa: tindakan manual Supabase/Vercel,
+backup drill, UAT, dan sign-off.
 
 Checklist `docs/GO-LIVE-M4.3.md`: SMTP/Confirm email, backup/restore drill,
 monitoring worker/cron, region deploy `ap-southeast-1`, Turnstile key di Vercel,

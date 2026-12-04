@@ -195,7 +195,7 @@ export function BookingPicker({
                           <span
                             key={slot.start}
                             aria-label={`${time}, sudah terisi`}
-                            className="text-muted-foreground/50 bg-muted grid h-11 place-items-center rounded-lg text-sm tabular-nums line-through"
+                            className="text-muted-foreground bg-muted grid h-11 place-items-center rounded-lg text-sm tabular-nums line-through"
                           >
                             {time}
                           </span>
