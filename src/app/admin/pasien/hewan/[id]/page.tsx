@@ -5,9 +5,11 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  ChevronRight,
   ImageUp,
   Mail,
   MapPin,
+  Paperclip,
   PawPrint,
   Phone,
   Syringe,
@@ -39,6 +41,10 @@ import {
   type PetMedicalHistoryRecord,
 } from "@/lib/db/medical-records";
 import {
+  listAttachmentsByRecordIds,
+  type MedicalRecordAttachmentRow,
+} from "@/lib/db/medical-record-attachments";
+import {
   ALLERGY_SEVERITY_LABEL,
   idSchema,
   PET_SEX_LABEL,
@@ -49,11 +55,13 @@ import {
   type PetSpecies,
 } from "@/lib/domain/patient";
 import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status";
+import { canUploadAttachment } from "@/lib/domain/medical-record-attachment";
 import type { StaffRole } from "@/lib/nav";
 import { PetEditSheet } from "./edit-sheet";
 import { ProfilePhotoForm } from "../../photo-form";
 import { FormSheet } from "@/components/form-sheet";
 import { BackLink } from "@/components/back-link";
+import { RecordDetailSheet } from "./record-sheet";
 
 export const instant = false;
 
@@ -80,66 +88,74 @@ const day = (value: string | null) =>
 const stamp = (value: string | null) =>
   value ? dateTimeFmt.format(new Date(value)) : "—";
 
-function RecordBlock({ record }: { record: PetMedicalHistoryRecord }) {
-  const soap = [
-    ["Subjektif", record.subjective],
-    ["Objektif", record.objective],
-    ["Asesmen", record.assessment],
-    ["Rencana", record.plan],
-  ].filter(([, value]) => value) as [string, string][];
+function RecordRow({
+  record,
+  role,
+  attachments,
+}: {
+  record: PetMedicalHistoryRecord;
+  role: StaffRole;
+  attachments: MedicalRecordAttachmentRow[];
+}) {
+  const summary =
+    record.assessment ||
+    record.subjective ||
+    record.plan ||
+    record.objective ||
+    "Lihat catatan rekam medis";
+  const active = !record.superseded_at && !record.archived_at;
+  const canAmend = ["vet", "admin"].includes(role) && active;
+  const canArchive = role === "admin" && active;
 
   return (
-    <div className="bg-muted/30 rounded-lg p-3 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-muted-foreground text-xs">
-          {stamp(record.created_at)}
-        </p>
-        {(record.superseded_at || record.superseded_by) && (
-          <Badge variant="outline">Digantikan</Badge>
-        )}
-      </div>
-      <dl className="mt-2 space-y-1.5">
-        {soap.map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-muted-foreground text-xs">{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      {record.diagnoses.length > 0 && (
-        <div className="mt-2">
-          <p className="text-muted-foreground text-xs">Diagnosis</p>
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            {record.diagnoses.map((diagnosis) => (
-              <Badge
-                key={diagnosis.id}
-                variant={diagnosis.is_primary ? "default" : "secondary"}
-              >
-                {diagnosis.name}
-                {diagnosis.code ? ` (${diagnosis.code})` : ""}
-              </Badge>
-            ))}
-          </div>
-        </div>
-      )}
-      {record.treatments.length > 0 && (
-        <div className="mt-2">
-          <p className="text-muted-foreground text-xs">Tindakan</p>
-          <ul className="mt-1 list-inside list-disc">
-            {record.treatments.map((treatment) => (
-              <li key={treatment.id}>
-                {treatment.name}
-                {treatment.notes ? ` — ${treatment.notes}` : ""}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
+    <RecordDetailSheet
+      record={{ ...record, author_name: null }}
+      diagnoses={record.diagnoses}
+      treatments={record.treatments}
+      attachments={attachments}
+      canAmend={canAmend}
+      canArchive={canArchive}
+      canUpload={canUploadAttachment(role) && active}
+      trigger={
+        <button
+          type="button"
+          className="hover:bg-muted/50 flex w-full items-start justify-between gap-3 rounded-lg border p-3 text-left transition-colors"
+        >
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-medium">{stamp(record.created_at)}</span>
+              {record.supersedes_id && <Badge variant="outline">Revisi</Badge>}
+              {record.superseded_at && <Badge variant="secondary">Digantikan</Badge>}
+            </span>
+            <span className="text-muted-foreground mt-1 line-clamp-2 block text-sm">
+              {summary}
+            </span>
+            <span className="text-muted-foreground mt-1 flex flex-wrap items-center gap-3 text-xs">
+              <span className="text-primary font-medium">Lihat detail</span>
+              {attachments.length > 0 && (
+                <span className="flex items-center gap-1">
+                  <Paperclip className="size-3" aria-hidden="true" />
+                  {attachments.length} lampiran
+                </span>
+              )}
+            </span>
+          </span>
+          <ChevronRight className="text-muted-foreground mt-1 size-4 shrink-0" aria-hidden="true" />
+        </button>
+      }
+    />
   );
 }
 
-function VisitHistory({ visit }: { visit: PetMedicalHistory }) {
+function VisitHistory({
+  visit,
+  role,
+  attachments,
+}: {
+  visit: PetMedicalHistory;
+  role: StaffRole;
+  attachments: Map<string, MedicalRecordAttachmentRow[]>;
+}) {
   return (
     <div className="rounded-xl border p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -164,9 +180,14 @@ function VisitHistory({ visit }: { visit: PetMedicalHistory }) {
           Belum ada rekam medis pada kunjungan ini.
         </p>
       ) : (
-        <div className="mt-3 space-y-3">
+        <div className="mt-3 space-y-2">
           {visit.records.map((record) => (
-            <RecordBlock key={record.id} record={record} />
+            <RecordRow
+              key={record.id}
+              record={record}
+              role={role}
+              attachments={attachments.get(record.id) ?? []}
+            />
           ))}
         </div>
       )}
@@ -223,6 +244,22 @@ export default async function PetDetailPage({
       historyUnavailable = true;
     }
   }
+  const attachments = new Map<string, MedicalRecordAttachmentRow[]>();
+  if (canReadHistory && !historyUnavailable) {
+    const recordIds = history.flatMap((visit) =>
+      visit.records.map((record) => record.id),
+    );
+    try {
+      const rows = await listAttachmentsByRecordIds(recordIds);
+      for (const row of rows) {
+        const group = attachments.get(row.medical_record_id) ?? [];
+        group.push(row);
+        attachments.set(row.medical_record_id, group);
+      }
+    } catch (error) {
+      console.error("[pet.attachments]", error);
+    }
+  }
   let weightEntries: PetWeightEntry[] = [];
   try {
     weightEntries = await listPetWeights(id);
@@ -233,9 +270,7 @@ export default async function PetDetailPage({
     (total, visit) => total + visit.records.length,
     0,
   );
-  const showUnavailable =
-    historyUnavailable ||
-    (["admin"].includes(staff.role) && recordCount === 0);
+  const showUnavailable = historyUnavailable;
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-6">
@@ -454,15 +489,19 @@ export default async function PetDetailPage({
               </p>
             ) : (
               history.map((visit) => (
-                <VisitHistory key={visit.visit_id} visit={visit} />
+                <VisitHistory
+                  key={visit.visit_id}
+                  visit={visit}
+                  role={staff.role}
+                  attachments={attachments}
+                />
               ))
             )}
           </CardContent>
         </Card>
       ) : (
         <p className="text-muted-foreground text-sm">
-          Riwayat medis hanya dapat dilihat oleh dokter, paramedis, admin, dan
-          owner.
+          Riwayat medis hanya dapat dilihat oleh dokter, paramedis, dan admin.
         </p>
       )}
     </div>
