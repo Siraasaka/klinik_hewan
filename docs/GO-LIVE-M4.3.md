@@ -86,7 +86,8 @@ Rincian status per kasus ada di `docs/UAT-GO-LIVE.md` §Hasil eksekusi Sesi 8.
 | UAT baru tertutup | A1 (login paramedis), A2 (pengalihan peran), A5 (logout), A7 (anti-loop `/masuk`), D1 (`treatment.create` live), K4 (390 px tanpa scroll samping) |
 | Bersih-bersih total | Klien uji manual (`Budi Santoso`, `test`, `nera`×2, `bbt`, `oni`, `dono`, `ger`) + `E2E *` dan seluruh turunannya dihapus |
 | Sisa data | 3 klien (`Muhammad Ilham`×2, `SUNSTONE`), 1 hewan, 2 kunjungan, 2 booking nyata, 0 invoice/pembayaran/outbox; audit tetap 505 baris |
-| Bug UAT | BUG-01 (CSV tanpa audit) sudah diperbaiki di repo; produksi masih 404 sampai deploy berikutnya |
+| Deploy | Master `5c9da8b` (memuat `30d1eb4`) READY dan ter-alias ke `klinik-hewan-blue.vercel.app`; CSV membalas 403 (route ada), region `sin1` |
+| Bug UAT | BUG-01 (CSV tanpa audit) sudah diperbaiki dan live |
 
 Rincian status per kasus ada di `docs/UAT-GO-LIVE.md` §Hasil eksekusi Sesi 9.
 
