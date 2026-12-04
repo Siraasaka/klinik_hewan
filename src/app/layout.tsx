@@ -4,6 +4,7 @@ import "./globals.css";
 import { clinicInfoFromProfile } from "@/lib/clinic-info";
 import { getPublicClinic } from "@/lib/db/clinic";
 import { cn } from "@/lib/utils";
+import { Analytics } from "@vercel/analytics/next";
 
 // Inter + Poppins saja. Geist pernah dihapus karena variabel `--font-sans`
 // miliknya menimpa Inter (lihat docs/PERFORMA-BASELINE.md, langkah 4).
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="bg-background text-foreground flex min-h-full flex-col">
         {children}
+        <Analytics />
       </body>
     </html>
   );
