@@ -2040,7 +2040,19 @@ Risiko/sisa:
 
 Rencana yang ditunda (ingatkan owner):
 
-- **Backup**: owner memilih menunda. Opsi: (a) Supabase Pro untuk backup harian
-  otomatis + PITR; (b) `supabase db dump` terjadwal + salinan bucket; (c)
-  banner pengingat di web admin yang mengarah ke menu ekspor — bukan backup
-  penuh. Jangan buat tombol "backup" yang mengekspor tabel lewat browser.
+- **Backup (Free, Pro ditolak owner)**: `pg_dump` terjadwal dari PC + salinan
+  bucket; simpan off-site terenkripsi. Tanpa Docker pakai `pg_dump` langsung.
+  Butuh connection string DB. Tombol backup web bukan solusi.
+
+## M4.33 — Uji SMTP & opsi worker (4 Des 2026)
+
+- Uji signup ke inbox sementara → HTTP 500. Log auth `2026-12-04T14:36:45Z`:
+  `534 "5.7.9 Please log in with your web browser..." - gsmtp`. SMTP kustom
+  terpasang tetapi server Google menolak login pengirim. Tidak ada user/client
+  uji tersisa. A6 tetap blocked sampai App Password/provider diganti.
+- Opsi worker WA: (a) jalankan `wa-worker` yang ada di PC/mini PC/Raspberry Pi
+  atau VPS free; (b) gateway HTTP (Fonnte/Wablas) + dispatcher terjadwal;
+  (c) WABA resmi Meta. Supabase Free tidak bisa menyimpan sesi WhatsApp Web
+  persisten.
+- Backup Free: `pg_dump` terjadwal + salinan bucket; tanpa Docker pakai
+  `pg_dump` langsung. Butuh connection string DB; belum dijalankan.

@@ -18,7 +18,7 @@ Dokumen pendamping:
 | 1 | Kode, test, build | ✅ | `npm run check` 384 test / 34 file, 69/69 SQL; `npm run build`; E2E 17/17 | Teknis |
 | 2 | Skema live 0069 | ✅ | 65 entri `list_migrations`, terakhir `billing_non_clinical_profile_login_audit`; 0 tabel `public` tanpa RLS | Teknis |
 | 3 | Region fungsi `ap-southeast-1` | ✅ | `curl -I https://klinik-hewan-blue.vercel.app/` → `X-Vercel-Id: sin1::iad1::…`; `vercel.json` → `regions: ["sin1"]` | Teknis |
-| 4 | SMTP + Confirm email | ⛔ | Confirm email **aktif** (`mailer_autoconfirm=false`); SMTP kustom belum dapat diperiksa tanpa dashboard. Ikuti §3.A | Admin klinik |
+| 4 | SMTP + Confirm email | ⛔ | Confirm email **aktif** (`mailer_autoconfirm=false`); SMTP kustom terpasang tetapi uji signup 4 Des 14:36 UTC gagal 500 — log auth `534 5.7.9 Please log in with your web browser ... gsmtp` (server Google menolak login pengirim). Perbaiki App Password / ganti provider lalu uji ulang (§3.A) | Admin klinik |
 | 5 | Leaked password protection | ⛔ | Butuh paket Pro: Auth → Providers → Email | Admin klinik |
 | 6 | Turnstile key asli | 🟡 | Site key produksi asli `0x4AAAAAAGXP6axOpmVl9d9b` terpasang & widget dibuat di bundle produksi; secret `TURNSTILE_SECRET_KEY` belum dapat diverifikasi (challenge diblokir DNS lokal) | Teknis |
 | 7 | Secret rate limit + trusted proxy | ⛔ | `BOOKING_RATE_LIMIT_HMAC_SECRET` produksi; header IP belum diverifikasi lewat booking produksi (§3.C) | Teknis |
@@ -87,6 +87,7 @@ Rincian status per kasus ada di `docs/UAT-GO-LIVE.md` §Hasil eksekusi Sesi 8.
 | Bersih-bersih total | Klien uji manual (`Budi Santoso`, `test`, `nera`×2, `bbt`, `oni`, `dono`, `ger`) + `E2E *` dan seluruh turunannya dihapus |
 | Sisa data | 3 klien (`Muhammad Ilham`×2, `SUNSTONE`), 1 hewan, 2 kunjungan, 2 booking nyata, 0 invoice/pembayaran/outbox; audit tetap 505 baris |
 | Deploy | Master `5c9da8b` (memuat `30d1eb4`) READY dan ter-alias ke `klinik-hewan-blue.vercel.app`; CSV membalas 403 (route ada), region `sin1` |
+| SMTP | Uji signup ke inbox sementara → HTTP 500; log auth `2026-12-04T14:36:45Z` error `534 "5.7.9 Please log in with your web browser..." - gsmtp`; tidak ada user/client uji tersisa |
 | Bug UAT | BUG-01 (CSV tanpa audit) sudah diperbaiki dan live |
 
 Rincian status per kasus ada di `docs/UAT-GO-LIVE.md` §Hasil eksekusi Sesi 9.
