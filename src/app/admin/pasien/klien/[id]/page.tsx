@@ -1,11 +1,13 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import {
   AlertTriangle,
   ArrowLeft,
+  ArrowRight,
   CalendarDays,
-  Mail,
   ImageUp,
+  Mail,
   MapPin,
   PawPrint,
   Pencil,
@@ -113,14 +115,16 @@ function PetCard({
           <span className="bg-secondary grid size-10 shrink-0 place-items-center rounded-full">
             <PawPrint className="size-5" />
           </span>
-          <div>
-            <CardTitle className="text-lg">{pet.name}</CardTitle>
+          <Link href={`/admin/pasien/hewan/${pet.id}`} className="group">
+            <CardTitle className="text-lg group-hover:underline">
+              {pet.name}
+            </CardTitle>
             <CardDescription>
               {speciesLabel(pet.species)}
               {pet.breed ? ` · ${pet.breed}` : ""} · {sexLabel(pet.sex)}
               {age ? ` · ${age}` : ""}
             </CardDescription>
-          </div>
+          </Link>
         </div>
         {pet.allergies.some((allergy) => allergy.severity === "berat") && (
           <Badge variant="destructive">
@@ -188,6 +192,12 @@ function PetCard({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+          <Button variant="default" size="sm" asChild>
+            <Link href={`/admin/pasien/hewan/${pet.id}`}>
+              Detail hewan
+              <ArrowRight className="size-4" />
+            </Link>
+          </Button>
           <FormSheet
             label="Ubah hewan"
             title={`Ubah ${pet.name}`}
