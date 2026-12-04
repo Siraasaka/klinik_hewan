@@ -2033,6 +2033,14 @@ Risiko/sisa:
   (J6/J7), backup/restore (L1-L4).
 - Akun seed staf masih aktif; identitas klinik masih placeholder; menunggu
   daftar staf nyata dari owner.
-- Produksi belum memuat perbaikan BUG-01 (CSV masih 404) sampai deploy.
+- Produksi sudah memuat 30d1eb4 lewat master `5c9da8b` (deploy READY,
+  `klinik-hewan-blue.vercel.app`): CSV membalas 403 (bukan 404), region sin1.
 - Backup/restore drill belum bisa dijalankan (Free plan, tanpa password DB /
   Docker). Tombol backup web bukan solusi; lihat SOP §9.
+
+Rencana yang ditunda (ingatkan owner):
+
+- **Backup**: owner memilih menunda. Opsi: (a) Supabase Pro untuk backup harian
+  otomatis + PITR; (b) `supabase db dump` terjadwal + salinan bucket; (c)
+  banner pengingat di web admin yang mengarah ke menu ekspor — bukan backup
+  penuh. Jangan buat tombol "backup" yang mengekspor tabel lewat browser.
