@@ -200,6 +200,18 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await vet.getByRole("button", { name: "Simpan SOAP" }).click();
   await expect(vet.getByText("Rekam medis disimpan.")).toBeVisible({ timeout: 30_000 });
 
+  // Diagnosis + tindakan (audit diagnosis.create / treatment.create).
+  await vet.reload();
+  await vet.locator("summary").filter({ hasText: "Diagnosis" }).first().click();
+  await vet.locator("#diag-name-0").fill(`E2E gastroenteritis ${RUN_ID}`);
+  await vet.getByRole("button", { name: "Tambah Diagnosis" }).click();
+  await expect(vet.getByText(`E2E gastroenteritis ${RUN_ID}`)).toBeVisible({ timeout: 30_000 });
+  await vet.reload();
+  await vet.locator("summary").filter({ hasText: "Tindakan" }).first().click();
+  await vet.locator("#tx-name-0").fill(`E2E infus cairan ${RUN_ID}`);
+  await vet.getByRole("button", { name: "Tambah Tindakan" }).click();
+  await expect(vet.getByText(`E2E infus cairan ${RUN_ID}`)).toBeVisible({ timeout: 30_000 });
+
   // Resep: draft → item → approve dosis → final → dispense
   await vet.getByRole("button", { name: "Buat Resep Draft" }).click();
   await expect(vet.getByRole("button", { name: "Tambah Item" })).toBeVisible({ timeout: 30_000 });

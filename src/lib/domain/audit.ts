@@ -79,6 +79,7 @@ const ACTION_LABEL: Record<string, string> = {
   "grooming.status": "Ubah status grooming",
   "report.revenue.view": "Lihat laporan pendapatan",
   "report.revenue.export_pdf": "Ekspor laporan PDF",
+  "report.revenue.export": "Ekspor laporan CSV",
   "client.signup": "Daftar akun klien",
   "audit.purge": "Hapus otomatis audit log",
   "audit.export_csv": "Unduh audit log CSV",

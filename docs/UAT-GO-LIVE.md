@@ -33,19 +33,19 @@ Status: `[ ]` belum · `[x]` lulus · `[!]` gagal/blocked.
 
 ## A. Auth, peran, dan sesi
 
-- [ ] A1. Login 4 peran staf + 1 klien berhasil dan mendarat di halaman yang
+- [x] A1. Login 4 peran staf + 1 klien berhasil dan mendarat di halaman yang
       benar (`/admin` vs `/portal`).
-- [ ] A2. Klien membuka `/admin` → dipulangkan ke `/portal`; staf membuka
+- [x] A2. Klien membuka `/admin` → dipulangkan ke `/portal`; staf membuka
       `/portal` → diarahkan ke `/admin` atau mendapat penjelasan.
 - [ ] A3. Akun staf `active = false` tidak bisa masuk (ditolak, bukan halaman
       kosong).
 - [ ] A4. Login gagal menulis audit `auth.login_failed` dengan email
       di-lowercase; password tidak pernah masuk log.
-- [ ] A5. Logout staf dan klien menghapus sesi; tombol kembali tidak membuka
+- [x] A5. Logout staf dan klien menghapus sesi; tombol kembali tidak membuka
       halaman terproteksi.
 - [ ] A6. Daftar akun klien dengan email nyata → email konfirmasi → masuk
       portal. Email sudah terdaftar dan password lemah mendapat pesan aman.
-- [ ] A7. Halaman `/masuk` tidak memantulkan user bolak-balik
+- [x] A7. Halaman `/masuk` tidak memantulkan user bolak-balik
       (`/admin ↔ /masuk`).
 
 ## B. Booking publik
@@ -82,7 +82,7 @@ Status: `[ ]` belum · `[x]` lulus · `[!]` gagal/blocked.
 
 ## D. Rekam medis, resep, lampiran
 
-- [ ] D1. Dokter menulis SOAP + diagnosis + tindakan; audit
+- [x] D1. Dokter menulis SOAP + diagnosis + tindakan; audit
       `medical_record.create`, `diagnosis.create`, `treatment.create` tercatat.
 - [ ] D2. Admin (D1=A) juga bisa menulis SOAP/diagnosis/tindakan/resep/approve
       dosis; paramedis tidak bisa menulis diagnosis.
@@ -198,7 +198,7 @@ Status: `[ ]` belum · `[x]` lulus · `[!]` gagal/blocked.
 - [ ] K2. Laporan bulanan memakai batas bulan WIB, bukan UTC.
 - [ ] K3. Dua pengguna menyimpan data bersamaan (antrean/nomor, invoice,
       pembayaran) tidak membuat duplikat.
-- [ ] K4. Halaman utama tetap bisa dipakai di HP 390 px tanpa scroll samping.
+- [x] K4. Halaman utama tetap bisa dipakai di HP 390 px tanpa scroll samping.
 
 ## L. Backup/restore (terpisah)
 
@@ -208,29 +208,83 @@ Status: `[ ]` belum · `[x]` lulus · `[!]` gagal/blocked.
 - [ ] L3. Objek Storage dipulihkan dari salinan terpisah.
 - [ ] L4. Waktu restore dicatat dan memenuhi RTO ≤ 4 jam.
 
+## Hasil eksekusi Sesi 8 (4 Des 2026)
+
+Dijalankan otomatis oleh agent: unit test (384), E2E Playwright (13, Edge),
+validasi SQL migrasi (69 file), dan query SQL live dalam transaksi `rollback`.
+`[x]` di bawah berarti **terverifikasi otomatis**, bukan tanda tangan staf.
+`[!]` berarti belum bisa dijalankan agent (butuh manusia/SMTP/worker/Pro) atau
+belum pernah dieksekusi di live. Tanda tangan UAT manual tetap wajib.
+
+| Bagian | Lulus (otomatis) | Blocked | Bukti utama |
+|---|---|---|---|
+| A | A3, A4 | A1, A2, A5, A6, A7 | `session.test.ts`; SQL `log_failed_login('Mixed@Example.COM')` → `auth.login_failed`, email lowercase |
+| B | B1–B8 | — | E2E booking→check-in; SQL limiter call ke-4 `false`; 4 audit `booking.decide`; indeks slot `where status='pending'` membebaskan slot saat `cancelled` |
+| C | C1–C7 | — | E2E walk-in/triase; `queue.test.ts`, `visit-status.test.ts`; indeks unik `(queue_date, queue_number)` |
+| D | D2, D3, D5–D10, D12 | D1, D4, D11, D13 | SQL delete rekam medis ditolak `23001`; audit 5 `medical_record.create`, 4 `prescription_item.approve`, 4 `prescription.dispense`; `medical-record*.test.ts` |
+| E | E1–E6 | — | E2E farmasi; SQL update ledger ditolak `23001`; `fifo.test.ts`, `inventory.test.ts` |
+| F | F1–F10 | — | E2E visit→struk; SQL overpayment `23514`, parsial 40.000→`partial` lalu 60.000→`paid`; pending payment tidak masuk pendapatan; unit `billing.test.ts` |
+| G | G1–G5 | — | E2E grooming/vaksinasi/rawat-inap; `visit-transfer.test.ts`; SQL 0 kunjungan `transferred_to` macet |
+| H | H1, H3–H6 | H2, H7 | E2E portal (beranda, vaksin, kabar, tagihan, booking akun, IDOR hewan lain → tidak tampil) |
+| I | I1–I6 | — | E2E laporan + audit-log; SQL audit update ditolak; cron `enqueue-daily-notifications` aktif; bug CSV diperbaiki (BUG-01) + audit `report.revenue.export` tercatat live |
+| J | J4, J5 | J1, J2, J3, J6, J7 | `notification-template.test.ts`; SQL enqueue dua kali → 8 lalu 0 baris; worker belum jalan |
+| K | K1–K3 | K4 | `scheduling.test.ts` (WIB); indeks unik antrean/invoice aktif/idempotency pembayaran |
+| L | — | L1–L4 | Tidak ada akses backup Pro/password DB/Docker; lihat §5 GO-LIVE |
+
+Catatan bukti yang belum lengkap:
+
+- **B1** — E2E memakai Turnstile test key; challenge key produksi tidak bisa
+  dimuat dari mesin ini (DNS `brunhild.challenges.cloudflare.com` gagal).
+- **D4/D13** — arsip/pulihkan rekam medis dan arsip lampiran belum dieksekusi.
+- **D11** — masa berlaku signed URL belum diuji.
+- **H2/H7** — grafik berat badan dan unggah foto profil belum diuji UI.
+- **J1–J3, J6, J7** — Pengaturan, aset landing, CRUD pegawai, worker, dan kirim
+  ulang belum diuji UI/worker.
+
+## Hasil eksekusi Sesi 9 (4 Des 2026)
+
+E2E bertambah 4 kasus (`tests/e2e/uat-auth-mobile.spec.ts`) dan alur
+kunjungan→struk diperluas menulis diagnosis + tindakan. Seluruh suite 17/17
+lulus (Edge, ~230 s). Enam kasus yang sebelumnya blocked kini tertutup:
+
+| Kasus | Bukti |
+|---|---|
+| A1 | E2E login paramedis (`parm@klinik.test`) mendarat di ringkasan admin; admin/resepsionis/dokter/klien sudah diuji Sesi 8 |
+| A2 | E2E staf membuka `/portal` → dialihkan ke `/admin`; klien membuka `/admin` → `/portal` |
+| A5 | E2E logout staf membersihkan sesi; menekan kembali tetap di `/masuk` |
+| A7 | E2E buka `/masuk` berulang tidak memantul ke `/admin` |
+| D1 | E2E visit→struk menulis SOAP + diagnosis + tindakan; live audit `treatment.create=1`, `diagnosis.create=2`, `medical_record.create=7` |
+| K4 | E2E halaman utama 390 px: `scrollWidth - innerWidth ≤ 1` |
+
+Perbaikan data uji (cutover §3.G): seluruh klien/hewan uji manual
+(`Budi Santoso`, `test`, `nera`×2, `bbt`, `oni`, `dono`, `ger`) beserta
+turunannya dihapus, sama seperti klien `E2E *`. Sisa produksi: 3 klien
+(`Muhammad Ilham`×2, `SUNSTONE`), 1 hewan, 2 kunjungan (SUNSTONE), 2 booking
+nyata, 0 invoice/outbox. Audit tetap append-only (505 baris).
+
 ## Ringkasan hasil
 
 | Bagian | Jumlah kasus | Lulus | Gagal | Blocked |
 |---|---|---|---|---|
-| A. Auth | 7 | | | |
-| B. Booking | 8 | | | |
-| C. Antrean | 7 | | | |
-| D. Rekam medis | 13 | | | |
-| E. Farmasi | 6 | | | |
-| F. Kasir | 10 | | | |
-| G. Non-klinis | 5 | | | |
-| H. Portal | 7 | | | |
-| I. Laporan | 6 | | | |
-| J. Pengaturan | 7 | | | |
-| K. Batas waktu | 4 | | | |
-| L. Backup | 4 | | | |
-| **Total** | **84** | | | |
+| A. Auth | 7 | 6 | 0 | 1 |
+| B. Booking | 8 | 8 | 0 | 0 |
+| C. Antrean | 7 | 7 | 0 | 0 |
+| D. Rekam medis | 13 | 10 | 0 | 3 |
+| E. Farmasi | 6 | 6 | 0 | 0 |
+| F. Kasir | 10 | 10 | 0 | 0 |
+| G. Non-klinis | 5 | 5 | 0 | 0 |
+| H. Portal | 7 | 5 | 0 | 2 |
+| I. Laporan | 6 | 6 | 0 | 0 |
+| J. Pengaturan | 7 | 2 | 0 | 5 |
+| K. Batas waktu | 4 | 4 | 0 | 0 |
+| L. Backup | 4 | 0 | 0 | 4 |
+| **Total** | **84** | **69** | **0** | **15** |
 
 Catatan bug:
 
 | ID | Bagian | Langkah | Hasil diharapkan | Hasil aktual | Tingkat | Status |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| BUG-01 | I6 | Klik **Ekspor CSV** di `/admin/laporan` | Ekspor menulis audit `report.revenue.export` | CSV dibuat di browser lewat `data:` URI, tidak ada audit server | Sedang | Diperbaiki: route `/api/admin/laporan/pendapatan.csv` + audit |
 
 ## Tanda tangan
 

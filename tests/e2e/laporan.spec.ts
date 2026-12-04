@@ -26,6 +26,12 @@ test("laporan pendapatan hanya untuk admin", async ({ browser }) => {
   expect(pdfResponse.headers()["content-type"]).toContain("application/pdf");
   expect(pdfResponse.headers()["content-disposition"]).toContain("laporan-pendapatan-");
 
+  const csvLink = owner.getByRole("link", { name: "Ekspor CSV" });
+  const csvResponse = await owner.request.get(await csvLink.getAttribute("href") ?? "");
+  expect(csvResponse.status()).toBe(200);
+  expect(csvResponse.headers()["content-type"]).toContain("text/csv");
+  expect(csvResponse.headers()["content-disposition"]).toContain("laporan-pendapatan-");
+
   await owner.goto("/admin/laporan?mode=month&month=2026-11");
   await expect(owner.getByText("Tren pendapatan harian")).toBeVisible();
   await expect(owner.getByRole("img", { name: "Grafik pendapatan harian bulan 2026-11" })).toBeVisible();

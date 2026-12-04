@@ -152,6 +152,12 @@ catat**. Jangan restore database tanpa persetujuan owner.
 
 ## 9. SOP Backup, Restore, dan DR
 
+- **Tombol backup di web admin tidak bisa membuat backup penuh.** Aplikasi hanya
+  punya kunci anon/user, bukan kredensial database atau Storage; mengekspor tabel
+  lewat browser juga tidak menyalin Storage dan tidak restore-ready. Backup tetap
+  lewat Dashboard Supabase (Pro) atau `supabase db dump` terjadwal + salinan
+  bucket. Yang bisa dibuat di web hanyalah **pengingat** atau **ekspor laporan**,
+  bukan cadangan sistem.
 - **RPO/RTO:** RPO ≤ 24 jam, RTO ≤ 4 jam.
 - **Pro:** backup harian otomatis (7 hari); cek Dashboard → Database → Backups.
   PITR opsional.
