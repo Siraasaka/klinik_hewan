@@ -1950,3 +1950,89 @@ password (Pro), Turnstile key asli + env Vercel, secret limiter/trusted proxy
 produksi, worker WA, cron aktif, monitoring + penerima alert, backup/restore
 drill, UAT penuh, SOP sign-off, cutover data. Checklist di
 `docs/GO-LIVE-M4.3.md` §1.
+
+## M4.31 — Verifikasi go-live, Sesi 8 (4 Des 2026)
+
+Branch `feat/go-live-gate` (`9271400`). Gate **belum ditutup**, tetapi item
+region dan cron sudah terverifikasi. Sisa 21 kasus UAT butuh manusia/worker/Pro.
+
+File baru/diubah:
+
+- `src/app/api/admin/laporan/pendapatan.csv/route.ts` — ekspor CSV pindah dari
+  `data:` URI di browser ke route server yang menulis audit
+  `report.revenue.export` dan menolak non-admin (BUG-01 UAT I6).
+- `src/app/admin/laporan/page.tsx` — tautan CSV memakai route baru.
+- `src/lib/domain/audit.ts` — label aksi `report.revenue.export`.
+- `tests/e2e/laporan.spec.ts` — cek CSV 200 + `text/csv` + nama file.
+- `docs/UAT-GO-LIVE.md` — hasil 63/84 lulus otomatis, 21 blocked, bug BUG-01.
+- `docs/GO-LIVE-M4.3.md` — papan gate, §2.1 hasil Sesi 8, §3.D/§3.G status.
+
+Verifikasi 4 Des 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 384 test / 34 file, 69/69 SQL valid, 2 warning lama |
+| `npm run build` | sukses; 42 route (termasuk CSV baru) |
+| E2E `laporan.spec.ts` (Edge) | 1/1 lulus, termasuk unduh CSV |
+| Region produksi | `X-Vercel-Id: sin1::iad1::…` — `sin1` terverifikasi |
+| Confirm email | `mailer_autoconfirm=false`; SMTP kustom belum terverifikasi |
+| Turnstile | site key asli ada di bundle produksi; secret belum terverifikasi |
+| Cron | `enqueue-daily-notifications` jobid 3 aktif; RPC idempotent (8 lalu 0) |
+| UAT SQL | limiter call ke-4 `false`; delete rekam medis/update ledger/audit ditolak `23001`; overpayment `23514`; parsial 40.000→`partial`, 60.000→`paid`; pending payment tidak dihitung |
+| Audit login gagal | RPC diuji dalam rollback → `auth.login_failed`, email lowercase |
+| Bersih-bersih | E2E 0 baris, outbox 0; sisa 11 klien/18 kunjungan = seed + uji manual lama |
+
+Risiko/sisa:
+
+- 21 kasus UAT blocked: SMTP/email nyata, Turnstile secret, logout/parameter
+  manual, arsip rekam medis & lampiran, signed URL, foto profil, Pengaturan,
+  CRUD pegawai, worker WA, retry/dead-letter, mobile 390 px, backup/restore.
+- Data uji manual lama (nama `test`/`nera`/`bbt`/`oni`/`dono`/`ger`/`SUNSTONE`,
+  akun email pribadi) **tidak** dihapus karena skrip hanya menarget awalan
+  `E2E`; owner perlu memutuskan sebelum cutover.
+- Akun seed staf masih aktif; identitas klinik masih placeholder.
+- Backup/restore drill tidak dapat dijalankan (tanpa Pro/password DB/Docker).
+
+## M4.32 — Verifikasi go-live, Sesi 9 (4 Des 2026)
+
+Branch `feat/go-live-gate`. Gate **belum ditutup**; 69/84 kasus UAT kini
+terverifikasi otomatis, sisa 15 butuh manusia/worker/Pro. Data produksi sudah
+bersih.
+
+File baru/diubah:
+
+- `tests/e2e/uat-auth-mobile.spec.ts` — 4 tes UAT: login paramedis (A1),
+  pengalihan peran (A2), logout (A5), anti-loop `/masuk` (A7), plus cek scroll
+  390 px (K4).
+- `tests/e2e/visit-to-receipt.spec.ts` — menulis diagnosis + tindakan setelah
+  SOAP; menutup D1 lewat audit live.
+- `docs/UAT-GO-LIVE.md` — hasil Sesi 9, checkbox A1/A2/A5/A7/D1/K4, ringkasan
+  69/0/15.
+- `docs/GO-LIVE-M4.3.md` — papan gate Sesi 9, §2.2, status cutover §3.G.
+- `docs/SOP-OPERASIONAL.md` — catatan bahwa tombol backup di web tidak bisa
+  membuat backup penuh.
+
+Verifikasi 4 Des 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 384 test / 34 file, 69/69 SQL valid, 2 warning lama |
+| `npm run build` | sukses; 42 route termasuk CSV |
+| E2E (Edge, `next dev`) | 17/17 lulus (~230 s) |
+| UAT ditutup | A1, A2, A5, A7, D1, K4 |
+| Audit live | `treatment.create=1`, `diagnosis.create=2`, `medical_record.create=7` |
+| Data dibersihkan | 8 klien uji manual + 3 klien E2E + seluruh turunannya dihapus |
+| Sisa produksi | 3 klien (`Muhammad Ilham`x2, `SUNSTONE`), 1 hewan, 2 kunjungan, 2 booking nyata, 0 invoice/pembayaran/outbox |
+| Audit | 505 baris, sengaja dipertahankan |
+
+Risiko/sisa:
+
+- 15 kasus UAT blocked: SMTP/email nyata (A6), Turnstile produksi (B1),
+  arsip rekam medis & lampiran (D4/D13), signed URL (D11), grafik berat &
+  foto profil (H2/H7), Pengaturan/aset/CRUD pegawai (J1-J3), worker + retry
+  (J6/J7), backup/restore (L1-L4).
+- Akun seed staf masih aktif; identitas klinik masih placeholder; menunggu
+  daftar staf nyata dari owner.
+- Produksi belum memuat perbaikan BUG-01 (CSV masih 404) sampai deploy.
+- Backup/restore drill belum bisa dijalankan (Free plan, tanpa password DB /
+  Docker). Tombol backup web bukan solusi; lihat SOP §9.
