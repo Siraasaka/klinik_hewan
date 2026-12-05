@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { TransitionForm } from "@/components/visit-transition-form";
 import { requireStaff } from "@/lib/auth/session";
+import { listBookingRequests, type BookingRequestRow } from "@/lib/db/bookings";
 import { listOwnerPetOptions } from "@/lib/db/patients";
 import { listDoctors } from "@/lib/db/public-booking";
 import { listActiveVisitServices } from "@/lib/db/services";
@@ -42,7 +43,7 @@ import { isTransferred, serviceModule, transferHref } from "@/lib/domain/visit-t
 import type { VisitStatus } from "@/lib/domain/visit-status";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { CheckInForm, QuickCheckIn, TriageForm } from "./forms";
+import { CheckInForm, DecisionForm, QuickCheckIn, TriageForm } from "./forms";
 
 export const instant = false;
 
@@ -116,6 +117,19 @@ function timeWib(iso: string | null): string {
     minute: "2-digit",
     timeZone: "Asia/Jakarta",
   }).format(new Date(iso));
+}
+
+const bookingMomentFormat = new Intl.DateTimeFormat("id-ID", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Jakarta",
+});
+
+function formatMoment(value: string): string {
+  return bookingMomentFormat.format(new Date(value));
 }
 
 function waitMinutes(checkedInAt: string | null): number | null {
@@ -414,6 +428,27 @@ function HistoryTable({ rows }: { rows: QueueHistoryRow[] }) {
   );
 }
 
+function BookingRequestItem({ row }: { row: BookingRequestRow }) {
+  return (
+    <div className="bg-card rounded-xl border p-3">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p className="text-sm font-semibold">
+          {row.pet_name}{" "}
+          <span className="text-muted-foreground text-xs">· {speciesLabel(row.species)}</span>
+        </p>
+        <p className="text-muted-foreground tabular text-xs">{formatMoment(row.scheduled_at)}</p>
+      </div>
+      <p className="text-muted-foreground text-xs">
+        {row.client_name} · <span className="tabular">{row.phone}</span> · {row.reference}
+      </p>
+      {row.complaint && <p className="mt-1.5 text-xs">“{row.complaint}”</p>}
+      <div className="mt-2.5">
+        <DecisionForm id={row.id} />
+      </div>
+    </div>
+  );
+}
+
 export default async function AntreanPage({
   searchParams,
 }: {
@@ -424,7 +459,7 @@ export default async function AntreanPage({
   const date = todayWib();
   const { q = "", status = "all" } = await searchParams;
 
-  const [rows, confirmed, owners, doctors, services, history] =
+  const [rows, confirmed, owners, doctors, services, history, bookingRequests] =
     await Promise.all([
       listQueueRows(date),
       listConfirmedVisits(date),
@@ -432,6 +467,7 @@ export default async function AntreanPage({
       listDoctors(),
       listActiveVisitServices(),
       listQueueHistory(date),
+      listBookingRequests(),
     ]);
 
   const sorted = sortQueue(rows);
@@ -442,6 +478,10 @@ export default async function AntreanPage({
   const waiting = sorted.filter((row) => row.id !== current?.id);
   const canClinical = CLINICAL_ROLES.includes(staff.role);
   const urgentCount = waiting.filter((row) => row.priority).length;
+  const canDecide = staff.role === "admin" || staff.role === "receptionist";
+  const pendingBookings = bookingRequests
+    .filter((row) => row.status === "pending")
+    .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
 
   const query = q.trim().toLowerCase();
   const visibleWaiting = waiting.filter((row) => {
@@ -470,6 +510,38 @@ export default async function AntreanPage({
           />
         </FormSheet>
       </PageHeader>
+
+      {canDecide && pendingBookings.length > 0 && (
+        <Card className="border-warning/30 bg-warning/5 flex-row flex-wrap items-center gap-3 px-4 py-3">
+          <span className="bg-card text-warning grid size-9 shrink-0 place-items-center rounded-lg">
+            <Inbox className="size-4" />
+          </span>
+          <div className="min-w-40">
+            <p className="text-sm font-medium">
+              {pendingBookings.length} permintaan booking menunggu
+            </p>
+            <p className="text-muted-foreground text-xs">
+              Semua tanggal. Hubungi klien lewat WhatsApp sebelum memutuskan.
+            </p>
+          </div>
+          <div className="sm:ml-auto">
+            <FormSheet
+              label="Tinjau permintaan"
+              title="Permintaan booking"
+              description="Hubungi klien lewat WhatsApp, lalu pilih keputusan."
+              variant="outline"
+              size="sm"
+              icon={<Inbox className="size-4" />}
+            >
+              <div className="space-y-3">
+                {pendingBookings.map((row) => (
+                  <BookingRequestItem key={row.id} row={row} />
+                ))}
+              </div>
+            </FormSheet>
+          </div>
+        </Card>
+      )}
 
       {confirmed.length > 0 && (
         <Card className="border-primary/30 bg-accent/60 flex-row flex-wrap items-center gap-3 px-4 py-3">
