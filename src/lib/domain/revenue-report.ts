@@ -3,6 +3,7 @@ import type { StaffRole } from "@/lib/nav";
 
 export const revenueReportDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal harus berformat YYYY-MM-DD");
 export const revenueReportMonthSchema = z.string().regex(/^\d{4}-\d{2}$/, "Bulan harus berformat YYYY-MM");
+export const revenueReportYearSchema = z.string().regex(/^\d{4}$/, "Tahun harus berformat YYYY");
 
 export function assertRevenueReportDate(value: string): string {
   const parsed = revenueReportDateSchema.safeParse(value);
@@ -19,6 +20,13 @@ export function assertRevenueReportMonth(value: string): string {
   const [year, month] = value.split("-").map(Number);
   if (month < 1 || month > 12) throw new Error("Bulan laporan tidak valid.");
   return `${year}-${String(month).padStart(2, "0")}`;
+}
+
+export function assertRevenueReportYear(value: string): string {
+  if (!revenueReportYearSchema.safeParse(value).success) throw new Error("Tahun laporan tidak valid.");
+  const year = Number(value);
+  if (year < 2000 || year > 2100) throw new Error("Tahun laporan tidak valid.");
+  return value;
 }
 
 export function addOneMonth(value: string): string {
