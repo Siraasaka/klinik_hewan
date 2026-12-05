@@ -107,7 +107,7 @@ function groupByDoctor(rules: ScheduleRow[], names: Map<string, string>): Doctor
   });
 }
 
-function ShiftChips({ rules }: { rules: ScheduleRow[] }) {
+function ShiftChips({ rules, canManage }: { rules: ScheduleRow[]; canManage: boolean }) {
   if (rules.length === 0) {
     return <span className="text-muted-foreground text-xs">Libur</span>;
   }
@@ -115,15 +115,22 @@ function ShiftChips({ rules }: { rules: ScheduleRow[] }) {
   return (
     <div className="flex flex-col gap-1">
       {rules.map((rule) => (
-        <span
-          key={rule.id}
-          className="bg-accent text-accent-foreground border-primary/15 inline-flex w-fit flex-col rounded-lg border px-2 py-1 text-xs"
-        >
-          <span className="tabular font-medium">
-            {rule.start_time}–{rule.end_time}
+        <div key={rule.id} className="flex flex-col items-start gap-0.5">
+          <span className="bg-accent text-accent-foreground border-primary/15 inline-flex w-fit flex-col rounded-lg border px-2 py-1 text-xs">
+            <span className="tabular font-medium">
+              {rule.start_time}–{rule.end_time}
+            </span>
+            <span className="text-[10px] opacity-75">slot {rule.slot_minutes} mnt</span>
           </span>
-          <span className="text-[10px] opacity-75">slot {rule.slot_minutes} mnt</span>
-        </span>
+          {canManage && (
+            <ToggleScheduleButton
+              id={rule.id}
+              active={rule.active}
+              label={`Nonaktifkan jadwal ${WEEKDAY_LABEL[rule.weekday]} ${rule.start_time}–${rule.end_time}`}
+              compact
+            />
+          )}
+        </div>
       ))}
     </div>
   );
@@ -297,7 +304,7 @@ export default async function JadwalPage({
                                 day === todayWeekday && "bg-accent/40",
                               )}
                             >
-                              <ShiftChips rules={row.activeByDay.get(day) ?? []} />
+                              <ShiftChips rules={row.activeByDay.get(day) ?? []} canManage={canManage} />
                             </td>
                           ))}
                         </tr>
@@ -331,14 +338,29 @@ export default async function JadwalPage({
                           </p>
                         ) : (
                           entries.map(({ row, rules: dayRules }) => (
-                            <div
-                              key={row.id}
-                              className="flex items-baseline justify-between gap-3 py-0.5 text-sm"
-                            >
-                              <span>{row.name}</span>
-                              <span className="text-accent-foreground tabular font-medium whitespace-nowrap">
-                                {timeRange(dayRules)}
-                              </span>
+                            <div key={row.id} className="py-0.5 text-sm">
+                              <div className="flex items-baseline justify-between gap-3">
+                                <span>{row.name}</span>
+                                <span className="text-accent-foreground tabular font-medium whitespace-nowrap">
+                                  {timeRange(dayRules)}
+                                </span>
+                              </div>
+                              {canManage && (
+                                <div className="mt-1 flex flex-wrap gap-1">
+                                  {dayRules.map((rule) => (
+                                    <ToggleScheduleButton
+                                      key={rule.id}
+                                      id={rule.id}
+                                      active={rule.active}
+                                      label={
+                                        dayRules.length > 1
+                                          ? `Nonaktifkan ${rule.start_time}–${rule.end_time}`
+                                          : "Nonaktifkan"
+                                      }
+                                    />
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           ))
                         )}
