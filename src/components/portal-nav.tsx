@@ -31,7 +31,11 @@ export function PortalTopNav() {
   const pathname = usePathname();
 
   return (
-    <nav aria-label="Navigasi portal" className="hidden md:block">
+    <nav
+      aria-label="Navigasi portal"
+      data-tour="client-nav"
+      className="hidden md:block"
+    >
       <ul className="flex items-center gap-1">
         {ITEMS.map((item) => {
           const active = isActive(pathname, item.href);
@@ -66,6 +70,7 @@ export function PortalNav() {
   return (
     <nav
       aria-label="Navigasi portal"
+      data-tour="client-nav"
       className="bg-background/95 fixed inset-x-0 bottom-0 z-40 border-t md:hidden pb-[env(safe-area-inset-bottom)] backdrop-blur-sm"
     >
       <ul className="mx-auto flex w-full max-w-md items-stretch justify-between px-2">

@@ -65,7 +65,10 @@ export default async function PortalHomePage() {
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="space-y-5">
-          <Card className="bg-primary text-primary-foreground border-transparent">
+          <Card
+            data-tour="client-next"
+            className="bg-primary text-primary-foreground border-transparent"
+          >
             <CardContent className="space-y-3">
               <div className="flex items-center gap-2 text-xs opacity-90">
                 <CalendarClock className="size-4" />
@@ -97,7 +100,7 @@ export default async function PortalHomePage() {
             </CardContent>
           </Card>
 
-          <section className="space-y-2">
+          <section data-tour="client-pets" className="space-y-2">
             <div className="flex items-center justify-between">
               <h2 className="font-heading text-sm font-semibold">Hewan saya</h2>
               <Link
@@ -161,7 +164,7 @@ export default async function PortalHomePage() {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card data-tour="client-bills">
               <CardHeader className="pb-2">
                 <CardTitle className="flex items-center gap-2 text-sm">
                   <Receipt className="text-warning size-4" />
@@ -184,6 +187,7 @@ export default async function PortalHomePage() {
 
             <Link
               href="/portal/kabar"
+              data-tour="client-news"
               className="bg-card hover:border-primary flex items-center gap-3 rounded-xl border p-4 transition-colors"
             >
               <span className="bg-accent text-accent-foreground grid size-9 shrink-0 place-items-center rounded-lg">
