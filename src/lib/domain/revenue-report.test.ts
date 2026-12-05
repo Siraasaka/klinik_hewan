@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { addOneMonth, assertRevenueAmount, assertRevenueReportDate, assertRevenueReportMonth, canViewRevenueReport, sumRevenue } from "./revenue-report";
+import {
+  addOneMonth,
+  assertRevenueAmount,
+  assertRevenueReportDate,
+  assertRevenueReportMonth,
+  assertRevenueReportYear,
+  canViewRevenueReport,
+  sumRevenue,
+} from "./revenue-report";
 
 describe("laporan pendapatan", () => {
   it("hanya admin yang boleh melihat laporan", () => {
@@ -16,6 +24,9 @@ describe("laporan pendapatan", () => {
     expect(assertRevenueReportMonth("2026-11")).toBe("2026-11");
     expect(addOneMonth("2026-12")).toBe("2027-01");
     expect(() => assertRevenueReportMonth("2026-13")).toThrow();
+    expect(assertRevenueReportYear("2026")).toBe("2026");
+    expect(() => assertRevenueReportYear("26")).toThrow();
+    expect(() => assertRevenueReportYear("1999")).toThrow();
     expect(assertRevenueAmount(125_000)).toBe(125_000);
     expect(() => assertRevenueAmount(-1)).toThrow();
     expect(() => assertRevenueAmount(100.5)).toThrow();
