@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import type { ReactNode } from "react";
+import { PowerOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -186,12 +187,15 @@ export function RowAction({
   fields,
   label,
   variant = "outline",
+  icon,
   children,
 }: {
   action: ServerAction;
   fields: Record<string, string>;
   label: string;
   variant?: React.ComponentProps<typeof Button>["variant"];
+  /** Bila diisi, tombol tampil ikon saja; label dipakai untuk pembaca layar. */
+  icon?: ReactNode;
   children?: ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, INITIAL);
@@ -202,8 +206,16 @@ export function RowAction({
         <input key={key} type="hidden" name={key} value={value} />
       ))}
       {children}
-      <Button type="submit" size="sm" variant={variant} disabled={pending}>
-        {pending ? "…" : label}
+      <Button
+        type="submit"
+        size="sm"
+        variant={variant}
+        disabled={pending}
+        aria-label={icon ? label : undefined}
+        title={icon ? label : undefined}
+        className={icon ? "px-2" : undefined}
+      >
+        {pending ? "…" : (icon ?? label)}
       </Button>
       {state.message && !state.ok && (
         <p role="alert" className="text-destructive w-full text-right text-xs">
@@ -218,10 +230,13 @@ export function ToggleScheduleButton({
   id,
   active,
   label,
+  compact = false,
 }: {
   id: string;
   active: boolean;
   label: string;
+  /** Ikon saja — dipakai di sel grid mingguan yang sempit. */
+  compact?: boolean;
 }) {
   return (
     <RowAction
@@ -229,6 +244,7 @@ export function ToggleScheduleButton({
       fields={{ id, active: String(!active) }}
       label={label}
       variant={active ? "ghost" : "outline"}
+      icon={compact ? <PowerOff className="size-3.5" /> : undefined}
     />
   );
 }

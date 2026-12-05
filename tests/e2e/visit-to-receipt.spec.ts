@@ -75,15 +75,15 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
 
   // ── 2. Resepsionis mengonfirmasi booking ──────────────────────────────────
   const receptionist = await login(browser, "resepsi@klinik.test");
-  await receptionist.goto("/admin/jadwal");
+  await receptionist.goto("/admin/antrean");
+  await receptionist.getByRole("button", { name: "Tinjau permintaan" }).click();
 
-  const pendingRow = receptionist.locator("tr", { hasText: reference! });
-  await expect(pendingRow).toBeVisible();
-  await pendingRow.locator('select[name="decision"]').selectOption("confirm");
-  await pendingRow.getByRole("button", { name: "Simpan" }).click();
-
-  const decidedRow = receptionist.locator("tr", { hasText: reference! });
-  await expect(decidedRow.getByText("Dikonfirmasi")).toBeVisible({ timeout: 30_000 });
+  const pendingRequest = receptionist.locator(`[data-booking-reference="${reference}"]`);
+  await expect(pendingRequest).toBeVisible();
+  await pendingRequest.locator('select[name="decision"]').selectOption("confirm");
+  await pendingRequest.getByRole("button", { name: "Simpan" }).click();
+  // Booking yang sudah diputuskan keluar dari daftar pending di sheet.
+  await expect(pendingRequest).toHaveCount(0, { timeout: 30_000 });
 
   // ── 3. Check-in booking → nomor antrean ───────────────────────────────────
   await receptionist.goto("/admin/antrean");

@@ -94,8 +94,8 @@ async function AttentionPanel({ pendingBookings }: { pendingBookings: number }) 
     attention.push({
       icon: CalendarClock,
       title: `${pendingBookings} permintaan booking menunggu`,
-      detail: "Konfirmasi atau tolak di halaman jadwal",
-      href: "/admin/jadwal",
+      detail: "Konfirmasi atau tolak di halaman antrean",
+      href: "/admin/antrean",
     });
   }
   if (dueSoon.length > 0) {

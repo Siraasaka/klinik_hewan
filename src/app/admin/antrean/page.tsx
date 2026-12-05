@@ -430,7 +430,7 @@ function HistoryTable({ rows }: { rows: QueueHistoryRow[] }) {
 
 function BookingRequestItem({ row }: { row: BookingRequestRow }) {
   return (
-    <div className="bg-card rounded-xl border p-3">
+    <div data-booking-reference={row.reference} className="bg-card rounded-xl border p-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="text-sm font-semibold">
           {row.pet_name}{" "}
