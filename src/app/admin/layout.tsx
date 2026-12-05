@@ -45,7 +45,7 @@ export default async function AdminLayout({
         <main className="flex-1 px-4 py-6 md:px-8 md:py-8 print:p-0">{children}</main>
       </div>
 
-      <StaffTour userId={session?.userId ?? "demo"} />
+      <StaffTour userId={session?.userId ?? "demo"} role={role} />
     </div>
   );
 }

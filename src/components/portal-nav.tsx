@@ -44,6 +44,7 @@ export function PortalTopNav() {
             <li key={item.href}>
               <Link
                 href={item.href}
+                data-tour={`client-nav:${item.href}`}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
@@ -82,6 +83,7 @@ export function PortalNav() {
             <li key={item.href} className="flex-1">
               <Link
                 href={item.href}
+                data-tour={`client-nav:${item.href}`}
                 aria-current={active ? "page" : undefined}
                 className={cn(
                   "flex min-h-14 flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors",

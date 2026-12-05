@@ -1,8 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  placeTourCard,
+  type TourRect,
+  type TourSize,
+} from "@/lib/domain/tour-placement";
 import { cn } from "@/lib/utils";
 
 export type TourStep = {
@@ -10,9 +16,11 @@ export type TourStep = {
   selector?: string;
   title: string;
   body: string;
+  /** Target ada di sidebar; di HP sheet menu dibuka dulu. */
+  sidebar?: boolean;
+  /** Lewati langkah bila target tidak dirender (mis. callout sudah selesai). */
+  skipIfMissing?: boolean;
 };
-
-type Rect = { top: number; left: number; width: number; height: number };
 
 /** Elemen pertama yang benar-benar terlihat (display:none diabaikan). */
 function findVisible(selector: string): HTMLElement | null {
@@ -36,6 +44,42 @@ function scrollParentOf(element: HTMLElement): HTMLElement | null {
   return null;
 }
 
+function waitForVisible(
+  selector: string,
+  timeout: number,
+  waitForLoading = false,
+): Promise<HTMLElement | null> {
+  const immediate = findVisible(selector);
+  if (immediate) return Promise.resolve(immediate);
+
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const tick = () => {
+      const found = findVisible(selector);
+      if (found) return resolve(found);
+      if (Date.now() - started >= timeout) return resolve(null);
+      // Halaman masih skeleton: tunggu konten stream selesai sebelum memutuskan
+      // bahwa target memang tidak ada (mis. callout profil sudah lengkap).
+      if (waitForLoading && !document.querySelector("[data-tour-loading]")) {
+        return resolve(null);
+      }
+      window.setTimeout(tick, 40);
+    };
+    window.setTimeout(tick, 40);
+  });
+}
+
+function nextFrames(count: number): Promise<void> {
+  return new Promise((resolve) => {
+    const step = () => {
+      if (count <= 0) return resolve();
+      count -= 1;
+      window.requestAnimationFrame(step);
+    };
+    step();
+  });
+}
+
 function useIsMobile(): boolean | null {
   const [mobile, setMobile] = useState<boolean | null>(null);
 
@@ -57,40 +101,69 @@ function useIsMobile(): boolean | null {
 export function ProductTour({
   userId,
   steps,
-  mobileSteps,
   storageKeyPrefix,
   autoPath,
   startEvent,
-  cardClassName,
+  sidebarEvent,
 }: {
   userId: string;
   steps: readonly TourStep[];
-  mobileSteps?: readonly TourStep[];
   storageKeyPrefix: string;
   autoPath: string;
   startEvent: string;
-  cardClassName?: string;
+  sidebarEvent?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
-  const [rect, setRect] = useState<Rect | null>(null);
+  const [targetRect, setTargetRect] = useState<TourRect | null>(null);
+  const [cardSize, setCardSize] = useState<TourSize>({ width: 352, height: 260 });
+  const [viewport, setViewport] = useState<TourSize>(() =>
+    typeof window === "undefined"
+      ? { width: 1024, height: 768 }
+      : { width: window.innerWidth, height: window.innerHeight },
+  );
   const mobile = useIsMobile();
+  const pathname = usePathname();
+  const openedAt = useRef<string | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
 
-  const activeSteps = mobile && mobileSteps ? mobileSteps : steps;
-  const safeIndex = Math.min(index, activeSteps.length - 1);
-  const step = activeSteps[safeIndex];
+  const safeIndex = Math.min(index, Math.max(steps.length - 1, 0));
+  const step = steps[safeIndex];
   const key = `${storageKeyPrefix}${userId}`;
+
+  const setSidebarOpen = useCallback(
+    (openMenu: boolean) => {
+      if (!sidebarEvent) return;
+      window.dispatchEvent(
+        new CustomEvent(sidebarEvent, { detail: { open: openMenu } }),
+      );
+    },
+    [sidebarEvent],
+  );
+
+  const finish = useCallback(() => {
+    localStorage.setItem(key, "1");
+    setOpen(false);
+    setSidebarOpen(false);
+  }, [key, setSidebarOpen]);
 
   // Tampil sekali per pengguna; tombol putar tur membuka ulang lewat event.
   useEffect(() => {
     if (mobile === null) return;
     const timer = window.setTimeout(() => {
-      if (window.location.pathname === autoPath && localStorage.getItem(key) !== "1") {
+      if (
+        pathname === autoPath &&
+        localStorage.getItem(key) !== "1"
+      ) {
+        openedAt.current = pathname;
+        setTargetRect(null);
         setIndex(0);
         setOpen(true);
       }
     }, 0);
     const start = () => {
+      openedAt.current = pathname;
+      setTargetRect(null);
       setIndex(0);
       setOpen(true);
     };
@@ -99,75 +172,142 @@ export function ProductTour({
       window.clearTimeout(timer);
       window.removeEventListener(startEvent, start);
     };
-  }, [autoPath, key, mobile, startEvent]);
+  }, [autoPath, key, mobile, pathname, startEvent]);
 
-  // Sorot target; bila tidak ada (mis. menu tersembunyi peran ini), kartu tampil
-  // di tengah tanpa sorotan.
+  // Navigasi lewat link asli saat tur terbuka: tutup dan tandai sudah dilihat.
   useEffect(() => {
-    if (!open || !step) return;
-    let frame = 0;
-
-    const measure = () => {
-      const target = step.selector ? findVisible(step.selector) : null;
-      if (!target) {
-        setRect(null);
-        return;
-      }
-      const box = target.getBoundingClientRect();
-      setRect({ top: box.top, left: box.left, width: box.width, height: box.height });
-    };
-
-    const reveal = () => {
-      const target = step.selector ? findVisible(step.selector) : null;
-      if (target) {
-        const box = target.getBoundingClientRect();
-        const hidden = box.top < 8 || box.bottom > window.innerHeight - 8;
-        if (hidden) {
-          const parent = scrollParentOf(target);
-          if (parent) {
-            const parentBox = parent.getBoundingClientRect();
-            parent.scrollTop +=
-              box.top - parentBox.top - (parentBox.height - box.height) / 2;
-          } else {
-            target.scrollIntoView({ block: "center", inline: "nearest" });
-          }
-        }
-      }
-      // Dua frame: satu untuk scroll, satu untuk layout akhir.
-      frame = window.requestAnimationFrame(() => {
-        frame = window.requestAnimationFrame(measure);
-      });
-    };
-
-    reveal();
-    window.addEventListener("resize", measure);
-    window.addEventListener("scroll", measure, true);
-    return () => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener("resize", measure);
-      window.removeEventListener("scroll", measure, true);
-    };
-  }, [open, step]);
+    if (!open || !openedAt.current) return;
+    if (pathname !== openedAt.current) finish();
+  }, [finish, open, pathname]);
 
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      localStorage.setItem(key, "1");
-      setOpen(false);
+      if (event.key === "Escape") finish();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, key]);
+  }, [finish, open]);
 
-  function finish() {
-    localStorage.setItem(key, "1");
-    setOpen(false);
-  }
+  // Ukur kartu; perubahan isi (langkah baru) bisa mengubah tinggi.
+  useLayoutEffect(() => {
+    if (!open || !step) return;
+    const update = () => {
+      const element = cardRef.current;
+      if (!element) return;
+      const box = element.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) return;
+      setCardSize((previous) =>
+        previous.width === box.width && previous.height === box.height
+          ? previous
+          : { width: box.width, height: box.height },
+      );
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    if (cardRef.current) observer.observe(cardRef.current);
+    return () => observer.disconnect();
+  }, [open, step]);
+
+  // Buka menu bila perlu, tunggu target, scroll, lalu ukur.
+  useEffect(() => {
+    if (!open || !step) return;
+    let cancelled = false;
+    let cleanup = () => {};
+
+    const run = async () => {
+      if (mobile === null) return;
+
+      if (mobile) {
+        setSidebarOpen(Boolean(step.sidebar));
+        if (step.sidebar) await new Promise((resolve) => window.setTimeout(resolve, 220));
+      }
+
+      if (cancelled) return;
+      const target = step.selector
+        ? await waitForVisible(
+            step.selector,
+            step.sidebar ? 900 : step.skipIfMissing ? 5000 : 220,
+            Boolean(step.skipIfMissing),
+          )
+        : null;
+      if (cancelled) return;
+
+      if (!target) {
+        setTargetRect(null);
+        if (step.skipIfMissing) {
+          if (safeIndex >= steps.length - 1) finish();
+          else setIndex(safeIndex + 1);
+        }
+        return;
+      }
+
+      const box = target.getBoundingClientRect();
+      if (box.top < 8 || box.bottom > window.innerHeight - 8) {
+        const parent = scrollParentOf(target);
+        if (parent) {
+          const parentBox = parent.getBoundingClientRect();
+          parent.scrollTop +=
+            box.top - parentBox.top - (parentBox.height - box.height) / 2;
+        } else {
+          target.scrollIntoView({ block: "center", inline: "nearest" });
+        }
+      }
+
+      await nextFrames(2);
+      if (cancelled) return;
+
+      const update = () => {
+        const current = target.getBoundingClientRect();
+        setTargetRect({
+          top: current.top,
+          left: current.left,
+          width: current.width,
+          height: current.height,
+        });
+        setViewport({
+          width: window.innerWidth,
+          height: window.innerHeight,
+        });
+      };
+
+      update();
+      window.addEventListener("resize", update);
+      window.addEventListener("scroll", update, true);
+      const observer = new ResizeObserver(update);
+      observer.observe(target);
+
+      cleanup = () => {
+        window.removeEventListener("resize", update);
+        window.removeEventListener("scroll", update, true);
+        observer.disconnect();
+      };
+    };
+
+    run();
+    return () => {
+      cancelled = true;
+      cleanup();
+    };
+  }, [
+    finish,
+    mobile,
+    open,
+    safeIndex,
+    setSidebarOpen,
+    step,
+    steps.length,
+  ]);
 
   if (!open || !step) return null;
 
-  const last = safeIndex === activeSteps.length - 1;
+  const position = placeTourCard({
+    target: targetRect,
+    card: cardSize,
+    viewport,
+  });
+  const maxCardHeight = Math.min(viewport.height - 24, 360);
+  const last = safeIndex === steps.length - 1;
 
   return (
     <div
@@ -175,15 +315,15 @@ export function ProductTour({
       aria-label="Tur aplikasi"
       className="pointer-events-none fixed inset-0 z-[60]"
     >
-      {rect ? (
+      {targetRect ? (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute rounded-lg ring-2 ring-white/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.55)] transition-all duration-200 motion-reduce:transition-none"
           style={{
-            top: rect.top - 4,
-            left: rect.left - 4,
-            width: rect.width + 8,
-            height: rect.height + 8,
+            top: targetRect.top - 4,
+            left: targetRect.left - 4,
+            width: targetRect.width + 8,
+            height: targetRect.height + 8,
           }}
         />
       ) : (
@@ -191,15 +331,22 @@ export function ProductTour({
       )}
 
       <div
+        ref={cardRef}
+        data-tour-card
+        style={{
+          top: position.top,
+          left: position.left,
+          width: position.width,
+          maxHeight: maxCardHeight,
+        }}
         className={cn(
-          "bg-background pointer-events-auto absolute left-1/2 w-[min(22rem,calc(100vw-2rem))] -translate-x-1/2 space-y-3 rounded-xl border p-4 shadow-xl",
-          cardClassName ?? "bottom-4",
+          "bg-background pointer-events-auto fixed z-[70] space-y-3 overflow-y-auto rounded-xl border p-4 shadow-xl",
         )}
       >
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-muted-foreground text-xs">
-              Langkah {safeIndex + 1} dari {activeSteps.length}
+              Langkah {safeIndex + 1} dari {steps.length}
             </p>
             <p id="tour-title" className="font-heading mt-0.5 font-semibold">
               {step.title}
@@ -235,11 +382,9 @@ export function ProductTour({
             <Button
               type="button"
               size="sm"
-              autoFocus
+              autoFocus={mobile === false}
               onClick={() =>
-                last
-                  ? finish()
-                  : setIndex(Math.min(safeIndex + 1, activeSteps.length - 1))
+                last ? finish() : setIndex(Math.min(safeIndex + 1, steps.length - 1))
               }
             >
               {last ? "Selesai" : "Lanjut"}

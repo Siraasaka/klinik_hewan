@@ -1,63 +1,130 @@
 "use client";
 
 import { ProductTour, type TourStep } from "@/components/product-tour";
+import type { StaffRole } from "@/lib/nav";
 
 /** Dipicu tombol "Putar tur" di sidebar. */
 export const TOUR_EVENT = "klinik-tour:start";
+/** Dipakai ProductTour untuk membuka/menutup sheet menu di HP. */
+export const TOUR_SIDEBAR_EVENT = "klinik-tour:sidebar";
 
-// v2: tur mobile diperbaiki; pengguna lama melihat versi baru sekali lagi.
-const KEY_PREFIX = "klinik-tour-v2:";
+// v3: langkah per peran, kartu dinamis, sheet menu dibuka otomatis.
+const KEY_PREFIX = "klinik-tour-v3:";
 
-const STEPS: readonly TourStep[] = [
-  {
-    selector: '[data-tour="beranda"]',
+const TEXT: Record<string, { title: string; body: string }> = {
+  "/admin": {
     title: "Beranda",
     body: "Ringkasan antrean, pendapatan, dan tindak lanjut hari ini.",
   },
-  {
-    selector: '[data-tour="operasional"]',
-    title: "Operasional harian",
-    body: "Jadwal, antrean, dan data pasien ada di menu ini.",
+  Pasien: {
+    title: "Pasien",
+    body: "Data klien dan hewan. Buka submenu untuk memilih salah satunya.",
   },
-  {
-    selector: '[data-tour="klinis"]',
-    title: "Modul klinis",
-    body: "Pemeriksaan, rekam medis, farmasi, vaksinasi, rawat inap, dan grooming.",
+  "/admin/jadwal": {
+    title: "Jadwal",
+    body: "Jadwal kunjungan dan permintaan booking yang perlu dikonfirmasi.",
   },
-  {
-    selector: '[data-tour="keuangan"]',
-    title: "Kasir & laporan",
-    body: "Catat pembayaran tagihan kunjungan; laporan pendapatan untuk admin.",
+  "/admin/antrean": {
+    title: "Antrean",
+    body: "Antrean aktif dan status kunjungan pasien hari ini.",
   },
-  {
-    selector: '[data-tour="sistem"]',
+  "/admin/pemeriksaan": {
+    title: "Pemeriksaan",
+    body: "Mulai kunjungan dan tulis SOAP. Dosis tetap harus disetujui dokter.",
+  },
+  "/admin/medis": {
+    title: "Rekam medis",
+    body: "Riwayat medis per hewan; koreksi dibuat sebagai baris baru.",
+  },
+  "/admin/farmasi": {
+    title: "Farmasi",
+    body: "Stok obat lewat ledger, resep, dan dispense.",
+  },
+  "/admin/vaksinasi": {
+    title: "Vaksinasi",
+    body: "Jadwal vaksin dan hewan yang jatuh tempo.",
+  },
+  "/admin/rawat-inap": {
+    title: "Rawat inap",
+    body: "Pantau hewan yang dirawat inap atau dititipkan.",
+  },
+  "/admin/kasir": {
+    title: "Kasir",
+    body: "Catat pembayaran tagihan dan cetak struk kunjungan.",
+  },
+  "/admin/pengingat": {
+    title: "Pengingat",
+    body: "Pesan WA masuk ke outbox dan dikirim worker terpisah.",
+  },
+  "/admin/pengaturan": {
     title: "Pengaturan",
-    body: "Pengingat WA, pegawai, profil klinik, dan audit log sesuai peran Anda.",
+    body: "Profil klinik, layanan & tarif, serta template WA.",
   },
-];
+};
 
-/** Di HP sidebar ada di dalam sheet yang tertutup, jadi sorot tombol menu. */
-const MOBILE_STEPS: readonly TourStep[] = [
-  {
-    selector: '[data-tour="menu"]',
-    title: "Menu utama",
-    body: "Semua modul ada di tombol ini. Buka menu untuk berpindah halaman.",
-  },
-  {
-    title: "Isi menu",
-    body: "Operasional: jadwal, antrean, pasien. Klinis: pemeriksaan, rekam medis, farmasi. Keuangan: kasir, laporan. Sistem: pengingat, pegawai, pengaturan, audit.",
-  },
-];
+function navStep(key: string): TourStep {
+  const text = TEXT[key] ?? { title: key, body: "" };
+  return {
+    selector: `[data-tour="nav:${key}"]`,
+    title: text.title,
+    body: text.body,
+    sidebar: true,
+    skipIfMissing: true,
+  };
+}
 
-export function StaffTour({ userId }: { userId: string }) {
+const CLINIC_SETUP: TourStep = {
+  selector: '[data-tour="admin-clinic-setup"]',
+  title: "Mulai dari informasi klinik",
+  body: "Nama, alamat, kontak, dan jam buka dipakai di landing page, struk, dan pesan WA. Klik “Lengkapi sekarang”.",
+  skipIfMissing: true,
+};
+
+const STEPS: Record<StaffRole, readonly TourStep[]> = {
+  admin: [
+    CLINIC_SETUP,
+    navStep("/admin"),
+    navStep("Pasien"),
+    navStep("/admin/pemeriksaan"),
+    navStep("/admin/rawat-inap"),
+    navStep("/admin/kasir"),
+    navStep("/admin/pengaturan"),
+  ],
+  vet: [
+    navStep("/admin"),
+    navStep("/admin/antrean"),
+    navStep("/admin/pemeriksaan"),
+    navStep("/admin/medis"),
+    navStep("/admin/farmasi"),
+    navStep("/admin/rawat-inap"),
+  ],
+  receptionist: [
+    navStep("/admin"),
+    navStep("/admin/jadwal"),
+    navStep("/admin/antrean"),
+    navStep("Pasien"),
+    navStep("/admin/kasir"),
+    navStep("/admin/pengingat"),
+  ],
+  paramedic: [
+    navStep("/admin"),
+    navStep("/admin/antrean"),
+    navStep("/admin/pemeriksaan"),
+    navStep("/admin/farmasi"),
+    navStep("/admin/rawat-inap"),
+    navStep("/admin/vaksinasi"),
+  ],
+};
+
+export function StaffTour({ userId, role }: { userId: string; role: StaffRole }) {
   return (
     <ProductTour
       userId={userId}
-      steps={STEPS}
-      mobileSteps={MOBILE_STEPS}
+      steps={STEPS[role]}
       storageKeyPrefix={KEY_PREFIX}
       autoPath="/admin"
       startEvent={TOUR_EVENT}
+      sidebarEvent={TOUR_SIDEBAR_EVENT}
     />
   );
 }

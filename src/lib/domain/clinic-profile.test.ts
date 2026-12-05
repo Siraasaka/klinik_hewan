@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { clinicProfileSchema, sniffImage, type ClinicProfile } from "./clinic-profile";
+import {
+  clinicProfileSchema,
+  clinicProfileStatus,
+  sniffImage,
+  type ClinicProfile,
+} from "./clinic-profile";
 
 const base: ClinicProfile = {
   name: "Klinik",
@@ -28,6 +33,31 @@ describe("clinicProfileSchema", () => {
     expect(clinicProfileSchema.safeParse({ ...base, socials: [{ label: "IG", url: "http://x" }] }).success).toBe(false);
     expect(clinicProfileSchema.safeParse({ ...base, name: " " }).success).toBe(false);
     expect(clinicProfileSchema.safeParse({ ...base, logo_url: "javascript:alert(1)" }).success).toBe(false);
+  });
+});
+
+describe("clinicProfileStatus", () => {
+  it("menandai field minimum yang belum lengkap", () => {
+    const status = clinicProfileStatus({
+      ...base,
+      name: " ",
+      address: "",
+      phone: "",
+      whatsapp: "",
+      opening_hours: [{ day: 0, closed: true }],
+    });
+    expect(status.complete).toBe(false);
+    expect(status.missing).toEqual(["nama klinik", "alamat", "kontak", "jam buka"]);
+  });
+
+  it("lengkap bila nama, alamat, kontak, dan satu hari buka terisi", () => {
+    expect(
+      clinicProfileStatus({
+        ...base,
+        address: "Jl. Sehat 1",
+        phone: "021-555",
+      }),
+    ).toEqual({ complete: true, missing: [] });
   });
 });
 

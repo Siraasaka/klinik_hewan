@@ -2,7 +2,12 @@
 // klik menu menunggu render server selesai (halaman terasa kosong).
 export default function AdminLoading() {
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6" role="status" aria-label="Memuat halaman">
+    <div
+      className="mx-auto w-full max-w-7xl space-y-6"
+      role="status"
+      aria-label="Memuat halaman"
+      data-tour-loading
+    >
       <div className="space-y-2">
         <div className="bg-muted h-3 w-32 animate-pulse rounded" />
         <div className="bg-muted h-7 w-64 animate-pulse rounded" />
