@@ -2152,3 +2152,94 @@ Verifikasi 5 Des 2026:
 
 Sudah diuji headless Edge; tetap uji perangkat fisik 390×844 dan 360×640
 sebelum rilis.
+
+## M4.38 — Nama tampilan item invoice & akses Kasir semua staf (6 Des 2026)
+
+- Migrasi `0070_invoice_item_label.sql` menerapkan kolom `invoice_items.label`
+  (nullable, 2–160 karakter). `description` tetap nama asli untuk farmasi dan
+  laporan; `label` hanya nama tampilan di struk, detail Kasir, dan portal.
+  `0071_invoice_item_label_lock.sql` mengunci baris invoice saat rename agar
+  pembayaran pertama tidak menyelip di antara cek dan update.
+- RPC `public.rename_invoice_item(uuid, text)` security-definer: semua staf aktif
+  boleh mengganti `label` selama invoice belum menerima pembayaran pertama,
+  menulis audit `invoice.item_relabel`, dan tidak menyentuh stok. Harga/jumlah
+  tetap hanya untuk admin/resepsionis; policy tulis tidak berubah.
+- `invoices_read`, `invoice_items_read`, dan `payments_read` diperluas ke semua
+  staf aktif. Dokter/paramedis bisa membuka Kasir, detail, dan struk; tombol
+  pembayaran, void, tambah item, dan ubah harga tetap kasir.
+- Domain: `invoiceItemLabelSchema` + `invoiceItemDisplayName`; form label
+  `InvoiceItemLabelEditor`; nav Kasir untuk semua staf; label audit baru.
+- Test domain label + nav diperbarui. `npm run check` hijau (419 test / 38 file,
+  71/71 SQL valid, 2 warning lama).
+
+Verifikasi 6 Des 2026:
+
+| Cek | Hasil |
+|---|---|
+| Migrasi 0070 live | kolom + CHECK, 3 policy read, RPC security definer, execute authenticated saja |
+| Migrasi 0071 live | RPC rename mengunci invoice; hak execute tetap authenticated saja |
+| Rename sebagai dokter | `label` berubah, `description` tetap; audit 1 baris; total/status/stock tidak berubah |
+| Rename invoice sudah dibayar | ditolak `23001` dengan pesan sebelum pembayaran pertama |
+| Rename oleh non-staf | ditolak `42501` |
+| Baca sebagai dokter vs non-staf | 2 invoice / 2 item / 1 pembayaran vs 0 baris |
+| Stok | `stock_movements` tetap 0; rename hanya kosmetik |
+
+Catatan: label kosong mengembalikan item ke nama asli. Detail Kasir menampilkan
+nama asli kecil di bawah label agar staf tetap tahu sumber item.
+
+## M4.39 — Invoice manual & penjualan obat dari Kasir (6 Des 2026)
+
+- Migrasi `0072_manual_invoice_drug_sale.sql`: RPC `create_manual_invoice`
+  membuat invoice `visit_id = null` dari satu hewan, nomor `INV-YYYYMMDD-NNNN`
+  lewat `invoice_number_seq`, status `issued`, dan audit `invoice.create`.
+- RPC `list_sellable_drugs` (khusus kasir) mengembalikan obat aktif dengan stok
+  belum kedaluwarsa. RPC `sell_drug_for_invoice` menambah item `ref_type = 'drug'`,
+  memotong stok FEFO lewat `stock_movements` `type = 'out'`, dan menulis audit
+  `invoice.item_add` dalam satu transaksi.
+- Hapus item lewat RPC `remove_invoice_item`: item obat mengembalikan stok batch
+  asal lewat `stock_movements` `type = 'return'`, lalu menghapus item dan menulis
+  audit `invoice.item_remove`.
+- Penjaga DB: jumlah/nama asli item obat terkunci, hapus langsung saat stok masih
+  terpotong ditolak, void invoice yang masih berisi item obat ditolak, dan insert
+  langsung `ref_type = 'drug'` diblokir policy (hanya RPC security-definer).
+- UI Kasir: tombol **Invoice manual** dengan picker hewan, sheet **Jual obat**
+  (obat, jumlah, harga) di detail invoice, jumlah item obat read-only, dan label
+  "Invoice manual" di daftar/detail. Laporan pendapatan menghitung item `drug`
+  sebagai pemakaian obat.
+- `npm run check` hijau: 421 test / 38 file, 72/72 SQL valid, 2 warning lama.
+  `npm run build` sukses (42 route).
+
+Verifikasi 6 Des 2026 (transaksi live, lalu rollback):
+
+| Cek | Hasil |
+|---|---|
+| Migrasi 0072 live | 4 RPC security-definer + 2 trigger + policy insert; execute hanya `authenticated` |
+| Resepsionis buat invoice manual | `visit_id` null, status `issued`, total 0 |
+| Jual 5 obat | stok 20 → 15, total invoice 50.000, audit 1 baris |
+| Hapus item obat | stok kembali 20, total 0, audit 1 baris |
+| Hapus/ubah jumlah item obat langsung | ditolak `23001` |
+| Void invoice berisi obat | ditolak `23001` |
+| Dokter buat invoice manual / lihat daftar obat jual | ditolak `42501` |
+
+Catatan: database live belum punya batch/stok obat di luar transaksi uji, jadi
+sheet **Jual obat** baru menampilkan pilihan setelah stok diterima di Farmasi.
+
+Verifikasi klik UI 6 Des 2026 (Edge, `next dev`, admin):
+
+| Langkah | Hasil |
+|---|---|
+| Farmasi → Terima stok (Amoxicillin, 5 batch) | 18 tablet masuk; batch `AMX-2026-01…05`, exp 2028-12-31, harga Rp 5.000 |
+| Kasir → Invoice manual → pilih hewan | `INV-20261206-00NN`, `visit_id` null, total 0, label "Invoice manual" |
+| Jual obat 2 × Rp 15.000 | item "Obat: Amoxicillin", "Obat · stok dipotong", total Rp 30.000, stok −2 |
+| Hapus item obat | item hilang, total 0, stok batch kembali (siklus 2 unit net nol) |
+| Batalkan invoice | badge "Dibatalkan", tombol bayar/void hilang |
+| `npm run check` | hijau; 421 test / 38 file, 72/72 SQL valid, 2 warning lama |
+| `npm run build` | sukses; 42 route |
+
+Invoice uji manual (4 baris, 0 item) sudah dihapus dari DB; audit append-only
+tetap tersimpan. Stok Amoxicillin 18 tablet sengaja dipertahankan sebagai stok
+awal Farmasi.
+
+Catatan UX kecil: pesan sukses void tidak tampil karena tombol void ikut
+hilang saat invoice berubah `void`; konfirmasinya adalah badge status
+"Dibatalkan" dan hilangnya kontrol pembayaran.

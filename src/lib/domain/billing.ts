@@ -8,6 +8,8 @@
  * - `paid` tidak pernah ditetapkan manual: status invoice mengikuti payments
  *   (trigger DB) dan kunjungan `paid` wajib punya invoice lunas (trigger DB).
  * - Item invoice hanya boleh diubah sebelum ada pembayaran.
+ * - Nama tampilan (`label`) boleh diubah semua staf; nama asli (`description`)
+ *   tidak berubah dan tetap dipakai laporan/farmasi.
  */
 
 import { z } from "zod";
@@ -79,7 +81,33 @@ export const invoiceItemUpdateSchema = invoiceItemSchema.pick({
   quantity: true,
 });
 
+/** Penjualan obat manual: obat + harga + jumlah. Stok dipotong oleh RPC. */
+export const drugSaleSchema = invoiceItemUpdateSchema.extend({
+  drug_id: z.string().uuid("Obat tidak valid"),
+});
+
 export type InvoiceItemInput = z.output<typeof invoiceItemSchema>;
+export type DrugSaleInput = z.output<typeof drugSaleSchema>;
+
+/** Nama tampilan item: kosong = pakai nama asli (`description`). */
+export const invoiceItemLabelSchema = z.object({
+  label: z
+    .string()
+    .trim()
+    .max(160, "Nama tampilan maksimal 160 karakter")
+    .transform((value) => (value === "" ? null : value))
+    .refine((value) => value === null || value.length >= 2, {
+      message: "Nama tampilan minimal 2 karakter",
+    }),
+});
+
+/** Nama yang tampil di struk & portal; cadangan ke nama asli. */
+export function invoiceItemDisplayName(item: {
+  description: string;
+  label: string | null;
+}): string {
+  return item.label ?? item.description;
+}
 
 export type InvoiceLike = {
   status: string;

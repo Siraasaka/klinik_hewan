@@ -4,7 +4,10 @@ import {
   assertInvoicePayable,
   assertPaymentAmount,
   BillingError,
+  drugSaleSchema,
   invoiceItemSchema,
+  invoiceItemLabelSchema,
+  invoiceItemDisplayName,
   invoiceItemUpdateSchema,
   parseReceiptFormat,
   paymentSchema,
@@ -88,6 +91,65 @@ describe("billing domain", () => {
     it("update hanya butuh harga dan jumlah", () => {
       expect(invoiceItemUpdateSchema.safeParse({ unit_price: 5000, quantity: 1 }).success).toBe(true);
       expect(invoiceItemUpdateSchema.safeParse({ unit_price: 5000 }).success).toBe(false);
+    });
+  });
+
+  describe("drugSaleSchema", () => {
+    const drugId = "dddddddd-0001-4001-8001-000000000001";
+
+    it("menerima obat, harga, dan jumlah yang sah", () => {
+      const result = drugSaleSchema.safeParse({
+        drug_id: drugId,
+        unit_price: "15000",
+        quantity: "2",
+      });
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.unit_price).toBe(15000);
+        expect(result.data.quantity).toBe(2);
+      }
+    });
+
+    it("menolak id obat bukan uuid, jumlah 0, dan harga negatif", () => {
+      expect(
+        drugSaleSchema.safeParse({ drug_id: "obat", unit_price: 1000, quantity: 1 }).success,
+      ).toBe(false);
+      expect(
+        drugSaleSchema.safeParse({ drug_id: drugId, unit_price: 1000, quantity: 0 }).success,
+      ).toBe(false);
+      expect(
+        drugSaleSchema.safeParse({ drug_id: drugId, unit_price: -1, quantity: 1 }).success,
+      ).toBe(false);
+    });
+  });
+
+  describe("invoiceItemLabelSchema", () => {
+    it("menerima nama tampilan dan merapikan spasi", () => {
+      const result = invoiceItemLabelSchema.safeParse({ label: "  obat penurun demam  " });
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data.label).toBe("obat penurun demam");
+    });
+
+    it("mengosongkan label berarti kembali ke nama asli", () => {
+      const result = invoiceItemLabelSchema.safeParse({ label: "   " });
+      expect(result.success).toBe(true);
+      if (result.success) expect(result.data.label).toBeNull();
+    });
+
+    it("menolak label 1 karakter atau lebih dari 160", () => {
+      expect(invoiceItemLabelSchema.safeParse({ label: "x" }).success).toBe(false);
+      expect(invoiceItemLabelSchema.safeParse({ label: "x".repeat(161) }).success).toBe(false);
+    });
+  });
+
+  describe("invoiceItemDisplayName", () => {
+    it("memakai label bila ada dan nama asli bila kosong", () => {
+      expect(
+        invoiceItemDisplayName({ description: "Obat: Paracetamol", label: "Obat penurun demam" }),
+      ).toBe("Obat penurun demam");
+      expect(invoiceItemDisplayName({ description: "Obat: Paracetamol", label: null })).toBe(
+        "Obat: Paracetamol",
+      );
     });
   });
 

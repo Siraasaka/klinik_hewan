@@ -121,7 +121,7 @@ export const ADMIN_NAV: readonly NavGroup[] = [
         href: "/admin/kasir",
         label: "Kasir",
         icon: "cashier",
-        roles: ["receptionist", "admin"],
+        roles: ALL_STAFF,
       },
       {
         href: "/admin/laporan",

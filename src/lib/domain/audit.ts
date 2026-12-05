@@ -67,6 +67,7 @@ const ACTION_LABEL: Record<string, string> = {
   "invoice.create": "Buat invoice",
   "invoice.item_add": "Tambah item invoice",
   "invoice.item_update": "Ubah item invoice",
+  "invoice.item_relabel": "Ubah nama item invoice",
   "invoice.item_remove": "Hapus item invoice",
   "invoice.void": "Batalkan invoice",
   "payment.create": "Catat pembayaran",

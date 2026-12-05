@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft, ShieldAlert } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { PrintButton } from "@/components/print-button";
 import { requireStaff } from "@/lib/auth/session";
 import {
@@ -14,19 +13,17 @@ import {
 } from "@/lib/db/billing";
 import {
   PAYMENT_METHOD_LABEL,
+  invoiceItemDisplayName,
   parseReceiptFormat,
   RECEIPT_FORMATS,
   remainingAmount,
   type PaymentMethod,
 } from "@/lib/domain/billing";
 import { formatRupiah } from "@/lib/domain/money";
-import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { BackLink } from "@/components/back-link";
 
 export const instant = false;
-
-const CASHIER_ROLES: readonly StaffRole[] = ["admin", "receptionist"];
 
 function formatWib(value: string | null): string {
   if (!value) return "—";
@@ -56,23 +53,6 @@ export default async function ReceiptPage({
   const { format } = await searchParams;
   const receiptFormat = parseReceiptFormat(format);
   const spec = RECEIPT_FORMATS[receiptFormat];
-
-  if (!CASHIER_ROLES.includes(staff.role)) {
-    return (
-      <div className="mx-auto w-full max-w-3xl space-y-6">
-        <h1 className="font-heading text-2xl font-semibold">Struk</h1>
-        <Card className="border-warning/40 bg-warning/5">
-          <CardContent className="space-y-2 py-10 text-center">
-            <ShieldAlert className="mx-auto size-10 text-warning" aria-hidden="true" />
-            <p className="font-medium">Akses terbatas</p>
-            <p className="text-muted-foreground text-sm">
-              Struk hanya dapat dibuka oleh resepsionis, owner, dan admin.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
   const invoice = await getInvoiceSummary(id);
   if (!invoice) notFound();
@@ -187,7 +167,7 @@ export default async function ReceiptPage({
               {items.map((item) => (
                 <tr key={item.id} className="align-top">
                   <td className="py-0.5 pr-2">
-                    <p>{item.description}</p>
+                    <p>{invoiceItemDisplayName(item)}</p>
                     <p className="text-black/60">
                       {item.quantity} × {formatRupiah(item.unit_price)}
                     </p>

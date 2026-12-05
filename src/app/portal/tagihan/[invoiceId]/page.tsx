@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { requirePortalOwner } from "@/lib/auth/session";
 import { getPortalInvoice, listPortalInvoiceItems } from "@/lib/db/portal";
-import { INVOICE_STATUS_LABEL, type InvoiceStatus, remainingAmount } from "@/lib/domain/billing";
+import { INVOICE_STATUS_LABEL, invoiceItemDisplayName, type InvoiceStatus, remainingAmount } from "@/lib/domain/billing";
 import { formatRupiah } from "@/lib/domain/money";
 import { getPaymentProvider } from "@/lib/providers/payment";
 import { BackLink } from "@/components/back-link";
@@ -36,7 +36,7 @@ export default async function PortalInvoicePage({ params }: { params: Promise<{ 
     <Button variant="ghost" size="sm" className="-ml-2" asChild><BackLink href="/portal/tagihan"><ArrowLeft className="size-4" />Kembali</BackLink></Button>
     <div><h1 className="font-heading text-2xl font-semibold">{invoice.number}</h1><p className="text-muted-foreground text-sm">{invoice.pet_name ?? "Kunjungan"} · {INVOICE_STATUS_LABEL[status]}</p></div>
     <Card><CardHeader><CardTitle className="text-base">Rincian tagihan</CardTitle></CardHeader><CardContent className="space-y-2">
-      {items.map((item) => <div key={item.id} className="flex justify-between gap-4 border-b py-2 text-sm"><span>{item.description} × {item.quantity}</span><span className="tabular-nums">{formatRupiah(item.line_total)}</span></div>)}
+      {items.map((item) => <div key={item.id} className="flex justify-between gap-4 border-b py-2 text-sm"><span>{invoiceItemDisplayName(item)} × {item.quantity}</span><span className="tabular-nums">{formatRupiah(item.line_total)}</span></div>)}
       <div className="flex justify-between pt-2 font-semibold"><span>Total</span><span className="tabular-nums">{formatRupiah(invoice.total)}</span></div>
       <div className="flex justify-between text-sm"><span>Sudah dibayar</span><span className="tabular-nums">{formatRupiah(invoice.paid_amount)}</span></div>
       <div className="flex justify-between text-sm font-semibold"><span>Sisa tagihan</span><span className="tabular-nums">{formatRupiah(remaining)}</span></div>

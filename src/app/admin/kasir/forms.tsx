@@ -13,12 +13,15 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
+import { FormSheet } from "@/components/form-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/action";
+import type { SellableDrug } from "@/lib/db/billing";
+import type { OwnerPetOption } from "@/lib/db/patients";
 import { PAYMENT_METHODS, PAYMENT_METHOD_LABEL } from "@/lib/domain/billing";
 import {
   PERIOD_GRANULARITIES,
@@ -33,8 +36,11 @@ import {
   addInvoiceItemAction,
   completeVisitAction,
   createInvoiceAction,
+  createManualInvoiceAction,
   recordPaymentAction,
   removeInvoiceItemAction,
+  renameInvoiceItemAction,
+  sellDrugAction,
   updateInvoiceItemAction,
   voidInvoiceAction,
 } from "./actions";
@@ -292,6 +298,61 @@ export function CreateInvoiceButton({ visitId }: { visitId: string }) {
   );
 }
 
+/** Tombol invoice manual tanpa kunjungan/antrean. */
+export function CreateManualInvoiceButton({ pets }: { pets: OwnerPetOption[] }) {
+  return (
+    <FormSheet
+      label="Invoice manual"
+      title="Buat invoice manual"
+      description="Tanpa antrean atau kunjungan. Pilih hewan, lalu tambah item dan obat di halaman rincian."
+      icon={<ReceiptText className="size-4" />}
+      variant="outline"
+      size="sm"
+    >
+      <ManualInvoiceForm pets={pets} />
+    </FormSheet>
+  );
+}
+
+function ManualInvoiceForm({ pets }: { pets: OwnerPetOption[] }) {
+  const [state, action, pending] = useActionState(createManualInvoiceAction, INITIAL);
+
+  return (
+    <form action={action} className="space-y-4">
+      <FormAlert state={state} />
+
+      {pets.length === 0 ? (
+        <p className="text-muted-foreground rounded-lg border border-dashed px-3 py-6 text-center text-sm">
+          Belum ada hewan terdaftar. Daftarkan klien dan hewan terlebih dahulu.
+        </p>
+      ) : (
+        <Field label="Hewan & klien" htmlFor="manual-pet" error={state.errors?.pet_id}>
+          <NativeSelect id="manual-pet" name="pet_id" required defaultValue="">
+            <option value="" disabled>
+              Pilih hewan…
+            </option>
+            {pets.map((pet) => (
+              <option key={pet.pet_id} value={pet.pet_id}>
+                {pet.pet_name} · {pet.client_name} · {pet.client_phone}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+      )}
+
+      <p className="text-muted-foreground text-xs">
+        Invoice dibuat kosong. Setelah itu tambah layanan/item manual atau jual obat
+        (stok obat otomatis dipotong).
+      </p>
+
+      <Button type="submit" disabled={pending || pets.length === 0} className="w-full sm:w-auto">
+        <PlusCircle className="size-4" />
+        {pending ? "Membuat…" : "Buat invoice"}
+      </Button>
+    </form>
+  );
+}
+
 /** Tutup kunjungan setelah invoice lunas (paid → completed). */
 export function CompleteVisitButton({ invoiceId }: { invoiceId: string }) {
   const [state, action, pending] = useActionState(completeVisitAction, INITIAL);
@@ -441,15 +502,157 @@ export function AddInvoiceItemForm({ invoiceId }: { invoiceId: string }) {
   );
 }
 
+/** Jual obat dari invoice; stok dipotong FEFO oleh RPC. */
+export function SellDrugForm({
+  invoiceId,
+  drugs,
+}: {
+  invoiceId: string;
+  drugs: SellableDrug[];
+}) {
+  const [state, action, pending] = useActionState(sellDrugAction, INITIAL);
+  const [drugId, setDrugId] = useState(drugs[0]?.id ?? "");
+  // Setelah stok obat habis, pilihan lama hilang dari daftar; pakai obat pertama.
+  const selectedId = drugs.some((drug) => drug.id === drugId) ? drugId : (drugs[0]?.id ?? "");
+  const selected = drugs.find((drug) => drug.id === selectedId);
+
+  if (drugs.length === 0) {
+    return (
+      <p className="text-muted-foreground rounded-lg border border-dashed px-3 py-6 text-center text-sm">
+        Belum ada obat dengan stok tersedia. Terima stok di menu Farmasi terlebih dahulu.
+      </p>
+    );
+  }
+
+  return (
+    <form action={action} className="space-y-4">
+      <input type="hidden" name="invoice_id" value={invoiceId} />
+      <FormAlert state={state} />
+
+      <div className="grid gap-4 sm:grid-cols-12">
+        <Field label="Obat" htmlFor="drug_id" error={state.errors?.drug_id} className="sm:col-span-6">
+          <NativeSelect
+            id="drug_id"
+            name="drug_id"
+            value={selectedId}
+            onChange={(event) => setDrugId(event.target.value)}
+            required
+          >
+            {drugs.map((drug) => (
+              <option key={drug.id} value={drug.id}>
+                {drug.name}
+                {drug.strength ? ` ${drug.strength}` : ""} · {drug.form} · sisa {drug.stock}{" "}
+                {drug.unit}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+
+        <Field label="Jumlah" htmlFor="drug_quantity" error={state.errors?.quantity} className="sm:col-span-2">
+          <Input
+            id="drug_quantity"
+            name="quantity"
+            type="number"
+            min={1}
+            max={selected?.stock ?? 999}
+            step={1}
+            inputMode="numeric"
+            defaultValue={1}
+            required
+          />
+        </Field>
+
+        <Field
+          label="Harga satuan (Rp)"
+          htmlFor="drug_unit_price"
+          error={state.errors?.unit_price}
+          className="sm:col-span-4"
+        >
+          <Input
+            id="drug_unit_price"
+            name="unit_price"
+            type="number"
+            min={0}
+            step={1}
+            inputMode="numeric"
+            defaultValue={0}
+            required
+          />
+        </Field>
+      </div>
+
+      <p className="text-muted-foreground text-xs">
+        Stok {selected ? `${selected.stock} ${selected.unit}` : "—"} dipotong dari batch
+        paling cepat kedaluwarsa. Jumlah item obat terkunci setelah disimpan.
+      </p>
+
+      <Button type="submit" disabled={pending} className="w-full sm:w-auto">
+        <PlusCircle className="size-4" />
+        {pending ? "Menjual…" : "Jual obat"}
+      </Button>
+    </form>
+  );
+}
+
+/** Ubah nama tampilan item (semua staf); kosongkan untuk kembali ke nama asli. */
+export function InvoiceItemLabelEditor({
+  itemId,
+  label,
+  description,
+}: {
+  itemId: string;
+  label: string | null;
+  description: string;
+}) {
+  const [state, action, pending] = useActionState(renameInvoiceItemAction, INITIAL);
+
+  return (
+    <form action={action} className="space-y-1">
+      <input type="hidden" name="item_id" value={itemId} />
+      <div className="flex items-center justify-end gap-1">
+        <Input
+          name="label"
+          defaultValue={label ?? ""}
+          placeholder={description}
+          maxLength={160}
+          aria-label={`Nama tampilan untuk ${description}`}
+          className="h-7 w-48 text-xs"
+        />
+        <Button
+          type="submit"
+          size="icon"
+          variant="ghost"
+          disabled={pending}
+          aria-label="Simpan nama tampilan"
+        >
+          <Save className="size-3.5" />
+        </Button>
+      </div>
+      {state.errors?.label && <FieldError error={state.errors.label} />}
+      {state.message && (
+        <p
+          role="alert"
+          className={cn("text-right text-xs", state.ok ? "text-primary" : "text-destructive")}
+        >
+          {state.message}
+        </p>
+      )}
+    </form>
+  );
+}
+
 /** Ubah harga/jumlah satu item + hapus item. */
 export function InvoiceItemEditor({
   itemId,
   unitPrice,
   quantity,
+  stockLocked = false,
 }: {
   itemId: string;
   unitPrice: number;
   quantity: number;
+  /** Item obat: jumlah mengikuti stok yang sudah dipotong. */
+  stockLocked?: boolean;
 }) {
   const [state, action, pending] = useActionState(updateInvoiceItemAction, INITIAL);
   const [removeState, removeAction, removePending] = useActionState(
@@ -481,8 +684,17 @@ export function InvoiceItemEditor({
             step={1}
             inputMode="numeric"
             defaultValue={quantity}
-            aria-label="Jumlah"
-            className="h-7 w-14 text-right tabular-nums"
+            readOnly={stockLocked}
+            aria-label={stockLocked ? "Jumlah terkunci" : "Jumlah"}
+            title={
+              stockLocked
+                ? "Jumlah item obat terkunci karena stok sudah dipotong. Hapus item untuk mengembalikan stok."
+                : undefined
+            }
+            className={cn(
+              "h-7 w-14 text-right tabular-nums",
+              stockLocked && "text-muted-foreground bg-muted/50",
+            )}
           />
           <Button type="submit" size="icon" variant="ghost" disabled={pending} aria-label="Simpan item">
             <Save className="size-3.5" />
@@ -496,7 +708,8 @@ export function InvoiceItemEditor({
             size="icon"
             variant="ghost"
             disabled={removePending}
-            aria-label="Hapus item"
+            aria-label={stockLocked ? "Hapus item dan kembalikan stok" : "Hapus item"}
+            title={stockLocked ? "Hapus item dan kembalikan stok" : "Hapus item"}
             className="text-destructive hover:text-destructive"
           >
             <Trash2 className="size-3.5" />

@@ -6,12 +6,15 @@ import { fail, fieldErrors, type FormState, guardStaff, text } from "@/lib/actio
 import { writeAudit } from "@/lib/auth/audit";
 import {
   createInvoiceFromVisit,
-  deleteInvoiceItem,
+  createManualInvoice,
   getInvoiceItem,
   getInvoiceSummary,
   insertInvoiceItem,
   listInvoiceItems,
   recordInvoicePayment,
+  removeInvoiceItem,
+  renameInvoiceItem,
+  sellDrugForInvoice,
   updateInvoiceItem,
   voidInvoice,
 } from "@/lib/db/billing";
@@ -23,6 +26,8 @@ import {
   assertInvoicePayable,
   assertPaymentAmount,
   BillingError,
+  drugSaleSchema,
+  invoiceItemLabelSchema,
   invoiceItemSchema,
   invoiceItemUpdateSchema,
   paymentSchema,
@@ -32,6 +37,9 @@ const PATH = "/admin/kasir";
 
 /** Peran kasir — sejalan dengan policy RLS invoices/payments. */
 const CASHIER_ROLES = ["admin", "receptionist"] as const;
+
+/** Semua staf aktif boleh mengganti nama tampilan item invoice. */
+const STAFF_ROLES = ["admin", "receptionist", "vet", "paramedic"] as const;
 
 function revalidateInvoice(invoiceId: string): void {
   revalidatePath(PATH);
@@ -43,7 +51,7 @@ function revalidateInvoice(invoiceId: string): void {
 function billingMessage(error: unknown, fallback: string): string {
   const message = error instanceof Error ? error.message : "";
   if (
-    /invoice|tagihan|kunjungan|harga|pembayaran|nominal|metode|item|lunas|void|dibatalkan/i.test(
+    /invoice|tagihan|kunjungan|hewan|klien|diarsipkan|harga|pembayaran|nominal|metode|item|obat|stok|jumlah|lunas|void|dibatalkan/i.test(
       message,
     )
   ) {
@@ -140,6 +148,34 @@ export async function createInvoiceAction(
       total: created.total,
     },
   });
+
+  revalidateInvoice(created.invoice_id);
+  redirect(`${PATH}/${created.invoice_id}`);
+}
+
+/** Buat invoice manual tanpa kunjungan, lalu buka halaman rinciannya. */
+export async function createManualInvoiceAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff([...CASHIER_ROLES], PATH);
+  if ("error" in g) return g.error;
+
+  const petId = text(formData, "pet_id");
+  if (!idSchema.safeParse(petId).success) {
+    return fail(PATH, { ok: false, message: "Hewan tidak valid." });
+  }
+
+  let created;
+  try {
+    created = await createManualInvoice(petId);
+  } catch (error) {
+    console.error("[invoice.create_manual]", error);
+    return fail(PATH, {
+      ok: false,
+      message: billingMessage(error, "Gagal membuat invoice manual. Coba lagi."),
+    });
+  }
 
   revalidateInvoice(created.invoice_id);
   redirect(`${PATH}/${created.invoice_id}`);
@@ -308,6 +344,66 @@ export async function addInvoiceItemAction(
   }
 }
 
+/** Jual obat dari invoice; RPC memotong stok FEFO dan menulis audit. */
+export async function sellDrugAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff([...CASHIER_ROLES], PATH);
+  if ("error" in g) return g.error;
+
+  const invoiceId = text(formData, "invoice_id");
+  if (!idSchema.safeParse(invoiceId).success) {
+    return fail(PATH, { ok: false, message: "Invoice tidak valid." });
+  }
+
+  const parsed = drugSaleSchema.safeParse({
+    drug_id: text(formData, "drug_id"),
+    unit_price: text(formData, "unit_price"),
+    quantity: text(formData, "quantity"),
+  });
+
+  if (!parsed.success) {
+    return fail(PATH, {
+      ok: false,
+      message: "Periksa kembali data obat.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  const invoice = await getInvoiceSummary(invoiceId);
+  if (!invoice) return fail(PATH, { ok: false, message: "Invoice tidak ditemukan." });
+
+  try {
+    assertInvoiceEditable({
+      status: invoice.status,
+      total: invoice.total,
+      paid_amount: invoice.paid_amount,
+    });
+  } catch (error) {
+    if (error instanceof BillingError) return fail(PATH, { ok: false, message: error.message });
+    throw error;
+  }
+
+  try {
+    await sellDrugForInvoice({
+      invoice_id: invoiceId,
+      drug_id: parsed.data.drug_id,
+      quantity: parsed.data.quantity,
+      unit_price: parsed.data.unit_price,
+    });
+
+    revalidateInvoice(invoiceId);
+    return { ok: true, message: "Obat ditambahkan dan stok dipotong." };
+  } catch (error) {
+    console.error("[invoice.drug_sale]", error);
+    return fail(PATH, {
+      ok: false,
+      message: billingMessage(error, "Gagal menjual obat. Coba lagi."),
+    });
+  }
+}
+
 /** Ubah harga/jumlah item sebelum pembayaran. */
 export async function updateInvoiceItemAction(
   _prev: FormState,
@@ -336,6 +432,13 @@ export async function updateInvoiceItemAction(
 
   const item = await getInvoiceItem(itemId);
   if (!item) return fail(PATH, { ok: false, message: "Item invoice tidak ditemukan." });
+
+  if (item.ref_type === "drug" && parsed.data.quantity !== item.quantity) {
+    return fail(PATH, {
+      ok: false,
+      message: "Jumlah item obat terkunci karena stok sudah dipotong. Hapus item untuk mengembalikan stok, lalu tambah ulang.",
+    });
+  }
 
   const invoice = await getInvoiceSummary(item.invoice_id);
   if (!invoice) return fail(PATH, { ok: false, message: "Invoice tidak ditemukan." });
@@ -375,17 +478,26 @@ export async function updateInvoiceItemAction(
   }
 }
 
-/** Hapus item sebelum pembayaran. */
-export async function removeInvoiceItemAction(
+/** Ganti nama tampilan item invoice — semua staf, sebelum pembayaran pertama. */
+export async function renameInvoiceItemAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const g = await guardStaff([...CASHIER_ROLES], PATH);
+  const g = await guardStaff([...STAFF_ROLES], PATH);
   if ("error" in g) return g.error;
 
   const itemId = text(formData, "item_id");
   if (!idSchema.safeParse(itemId).success) {
     return fail(PATH, { ok: false, message: "Item invoice tidak valid." });
+  }
+
+  const parsed = invoiceItemLabelSchema.safeParse({ label: text(formData, "label") });
+  if (!parsed.success) {
+    return fail(PATH, {
+      ok: false,
+      message: "Periksa nama tampilan item.",
+      errors: fieldErrors(parsed.error),
+    });
   }
 
   const item = await getInvoiceItem(itemId);
@@ -406,18 +518,42 @@ export async function removeInvoiceItemAction(
   }
 
   try {
-    await deleteInvoiceItem(itemId);
-
-    await writeAudit({
-      actorId: g.staff.id,
-      actorRole: g.staff.role,
-      action: "invoice.item_remove",
-      entityType: "invoice_items",
-      entityId: itemId,
-      before: { invoice_id: item.invoice_id, description: item.description, line_total: item.line_total },
-    });
+    // RPC menulis audit_logs atomik bersama perubahan label.
+    await renameInvoiceItem(itemId, parsed.data.label);
 
     revalidateInvoice(item.invoice_id);
+    return {
+      ok: true,
+      message: parsed.data.label
+        ? "Nama item diperbarui."
+        : "Nama item dikembalikan ke nama asli.",
+    };
+  } catch (error) {
+    console.error("[invoice.item_relabel]", error);
+    return fail(PATH, {
+      ok: false,
+      message: billingMessage(error, "Gagal memperbarui nama item. Coba lagi."),
+    });
+  }
+}
+
+/** Hapus item sebelum pembayaran. */
+export async function removeInvoiceItemAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff([...CASHIER_ROLES], PATH);
+  if ("error" in g) return g.error;
+
+  const itemId = text(formData, "item_id");
+  if (!idSchema.safeParse(itemId).success) {
+    return fail(PATH, { ok: false, message: "Item invoice tidak valid." });
+  }
+
+  try {
+    // RPC menghapus item, mengembalikan stok obat, dan menulis audit.
+    const invoiceId = await removeInvoiceItem(itemId);
+    revalidateInvoice(invoiceId);
     return { ok: true, message: "Item invoice dihapus." };
   } catch (error) {
     console.error("[invoice.item_remove]", error);
@@ -447,6 +583,14 @@ export async function voidInvoiceAction(
     return fail(PATH, {
       ok: false,
       message: "Invoice sudah menerima pembayaran dan tidak bisa dibatalkan.",
+    });
+  }
+
+  const items = await listInvoiceItems(invoiceId);
+  if (items.some((item) => item.ref_type === "drug")) {
+    return fail(PATH, {
+      ok: false,
+      message: "Invoice berisi item obat. Hapus item obat dulu agar stok dikembalikan, lalu batalkan invoice.",
     });
   }
 

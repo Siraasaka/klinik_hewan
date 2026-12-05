@@ -25,6 +25,7 @@ export type PortalInvoice = {
 export type PortalInvoiceItem = {
   id: string;
   description: string;
+  label: string | null;
   unit_price: number;
   quantity: number;
   line_total: number;
@@ -173,7 +174,7 @@ export async function listPortalInvoiceItems(id: string): Promise<PortalInvoiceI
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
     .from("invoice_items")
-    .select("id, description, unit_price, quantity, line_total")
+    .select("id, description, label, unit_price, quantity, line_total")
     .eq("invoice_id", id)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
