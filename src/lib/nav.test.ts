@@ -7,11 +7,12 @@ const hrefs = (role: StaffRole) =>
     .filter((href): href is string => Boolean(href));
 
 describe("visibleNav", () => {
-  it("menyembunyikan kasir & laporan dari paramedis", () => {
-    const paramedic = hrefs("paramedic");
-    expect(paramedic).not.toContain("/admin/kasir");
-    expect(paramedic).not.toContain("/admin/laporan");
-    expect(paramedic).toContain("/admin/antrean");
+  it("memberi semua staf akses kasir, tetapi laporan tetap admin", () => {
+    for (const role of ["paramedic", "vet", "receptionist"] as const) {
+      expect(hrefs(role)).toContain("/admin/kasir");
+      expect(hrefs(role)).not.toContain("/admin/laporan");
+    }
+    expect(hrefs("paramedic")).toContain("/admin/antrean");
   });
 
   it("memberi resepsionis akses kasir tetapi bukan pengaturan", () => {

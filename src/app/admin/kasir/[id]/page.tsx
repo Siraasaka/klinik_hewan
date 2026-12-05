@@ -2,7 +2,7 @@ import { FormSheet } from "@/components/form-sheet";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeft, CreditCard, Printer, ShieldAlert, Wallet } from "lucide-react";
+import { ArrowLeft, CreditCard, Printer, Wallet } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -11,11 +11,13 @@ import {
   getInvoiceSummary,
   listInvoiceItems,
   listPayments,
+  listSellableDrugs,
   type PaymentRow,
 } from "@/lib/db/billing";
 import {
   INVOICE_STATUS_LABEL,
   PAYMENT_METHOD_LABEL,
+  invoiceItemDisplayName,
   remainingAmount,
   type InvoiceStatus,
   type PaymentMethod,
@@ -24,7 +26,7 @@ import { formatRupiah } from "@/lib/domain/money";
 import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { AddInvoiceItemForm, CompleteVisitButton, InvoiceItemEditor, PaymentForm, VoidInvoiceButton } from "../forms";
+import { AddInvoiceItemForm, CompleteVisitButton, InvoiceItemEditor, InvoiceItemLabelEditor, PaymentForm, SellDrugForm, VoidInvoiceButton } from "../forms";
 import { BackLink } from "@/components/back-link";
 
 export const instant = false;
@@ -69,23 +71,6 @@ export default async function InvoiceDetailPage({
   const staff = await requireStaff();
   const { id } = await params;
 
-  if (!CASHIER_ROLES.includes(staff.role)) {
-    return (
-      <div className="mx-auto w-full max-w-3xl space-y-6">
-        <h1 className="font-heading text-2xl font-semibold">Kasir</h1>
-        <Card className="border-warning/40 bg-warning/5">
-          <CardContent className="space-y-2 py-10 text-center">
-            <ShieldAlert className="mx-auto size-10 text-warning" aria-hidden="true" />
-            <p className="font-medium">Akses terbatas</p>
-            <p className="text-muted-foreground text-sm">
-              Rincian invoice hanya dapat dibuka oleh resepsionis, owner, dan admin.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
   const invoice = await getInvoiceSummary(id);
   if (!invoice) notFound();
 
@@ -95,7 +80,17 @@ export default async function InvoiceDetailPage({
   ]);
 
   const remaining = remainingAmount(invoice);
-  const editable = invoice.status !== "paid" && invoice.status !== "void" && invoice.paid_amount === 0;
+  const isCashier = CASHIER_ROLES.includes(staff.role);
+  const hasPayment = payments.some(
+    (payment) => payment.status === "pending" || payment.status === "confirmed",
+  );
+  const editable =
+    invoice.status !== "paid" &&
+    invoice.status !== "void" &&
+    invoice.paid_amount === 0 &&
+    !hasPayment;
+  const canEditFinancials = isCashier && editable;
+  const sellableDrugs = canEditFinancials ? await listSellableDrugs() : [];
   const payable = invoice.status !== "paid" && invoice.status !== "void" && remaining > 0;
   const status = (invoice.status in INVOICE_STATUS_LABEL ? invoice.status : "draft") as InvoiceStatus;
 
@@ -116,11 +111,18 @@ export default async function InvoiceDetailPage({
               <span className="tabular">{invoice.client_phone}</span>
             </p>
             <p className="text-muted-foreground mt-0.5 text-xs">
-              Dibuat {formatWib(invoice.created_at)} · Kunjungan{" "}
-              {invoice.queue_number ? `antrean ${String(invoice.queue_number).padStart(2, "0")}` : "tanpa antrean"}
-              {invoice.visit_status
-                ? ` · ${VISIT_STATUS_LABEL[invoice.visit_status as VisitStatus] ?? invoice.visit_status}`
-                : ""}
+              Dibuat {formatWib(invoice.created_at)} ·{" "}
+              {invoice.visit_id
+                ? `Kunjungan ${
+                    invoice.queue_number
+                      ? `antrean ${String(invoice.queue_number).padStart(2, "0")}`
+                      : "tanpa antrean"
+                  }${
+                    invoice.visit_status
+                      ? ` · ${VISIT_STATUS_LABEL[invoice.visit_status as VisitStatus] ?? invoice.visit_status}`
+                      : ""
+                  }`
+                : "Invoice manual"}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -174,8 +176,8 @@ export default async function InvoiceDetailPage({
           <CardTitle className="text-base">Rincian item</CardTitle>
           <CardDescription>
             {editable
-              ? "Harga dan jumlah masih bisa diubah sebelum pembayaran pertama."
-              : "Item terkunci karena invoice sudah dibayar/ditutup."}
+              ? "Nama tampilan bisa diubah semua staf; harga dan jumlah hanya kasir. Item obat memotong stok dan jumlahnya terkunci. Semua terkunci setelah pembayaran pertama."
+              : "Item terkunci karena sudah ada pembayaran atau invoice ditutup."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -197,9 +199,14 @@ export default async function InvoiceDetailPage({
                   {items.map((item) => (
                     <tr key={item.id} className="border-t align-middle">
                       <td className="py-2.5 pr-4">
-                        <p className="font-medium">{item.description}</p>
+                        <p className="font-medium">{invoiceItemDisplayName(item)}</p>
+                        {item.label && (
+                          <p className="text-muted-foreground text-xs">Asli: {item.description}</p>
+                        )}
                         {item.ref_type && (
-                          <p className="text-muted-foreground text-xs">{item.ref_type}</p>
+                          <p className="text-muted-foreground text-xs">
+                            {item.ref_type === "drug" ? "Obat · stok dipotong" : item.ref_type}
+                          </p>
                         )}
                       </td>
                       <td className="py-2.5 pr-4 text-right tabular-nums">
@@ -217,11 +224,21 @@ export default async function InvoiceDetailPage({
                       </td>
                       {editable && (
                         <td className="py-2.5">
-                          <InvoiceItemEditor
-                            itemId={item.id}
-                            unitPrice={item.unit_price}
-                            quantity={item.quantity}
-                          />
+                          <div className="space-y-2">
+                            <InvoiceItemLabelEditor
+                              itemId={item.id}
+                              label={item.label}
+                              description={item.description}
+                            />
+                            {canEditFinancials && (
+                              <InvoiceItemEditor
+                                itemId={item.id}
+                                unitPrice={item.unit_price}
+                                quantity={item.quantity}
+                                stockLocked={item.ref_type === "drug"}
+                              />
+                            )}
+                          </div>
                         </td>
                       )}
                     </tr>
@@ -254,10 +271,21 @@ export default async function InvoiceDetailPage({
             </div>
           </div>
 
-          {editable && (
-            <FormSheet label="Tambah item" title="Tambah item manual" variant="outline" size="sm">
-              <AddInvoiceItemForm invoiceId={invoice.id} />
-            </FormSheet>
+          {canEditFinancials && (
+            <div className="flex flex-wrap gap-2">
+              <FormSheet label="Tambah item" title="Tambah item manual" variant="outline" size="sm">
+                <AddInvoiceItemForm invoiceId={invoice.id} />
+              </FormSheet>
+              <FormSheet
+                label="Jual obat"
+                title="Jual obat"
+                description="Stok dipotong dari batch paling cepat kedaluwarsa. Jumlah obat terkunci setelah disimpan."
+                variant="outline"
+                size="sm"
+              >
+                <SellDrugForm invoiceId={invoice.id} drugs={sellableDrugs} />
+              </FormSheet>
+            </div>
           )}
         </CardContent>
       </Card>
@@ -307,7 +335,7 @@ export default async function InvoiceDetailPage({
             </div>
           )}
 
-          {payable && (
+          {payable && canEditFinancials && (
             <div className="rounded-lg border p-4">
               <p className="mb-1 flex items-center gap-2 text-sm font-medium">
                 <CreditCard className="size-4" />
@@ -324,7 +352,7 @@ export default async function InvoiceDetailPage({
             </div>
           )}
 
-          {invoice.paid_amount === 0 && invoice.status !== "void" && staff.role === "admin" && (
+          {canEditFinancials && staff.role === "admin" && (
             <div className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
               <p className="text-muted-foreground text-xs">
                 Invoice dibuat keliru? Batalkan selama belum ada pembayaran.
@@ -338,7 +366,7 @@ export default async function InvoiceDetailPage({
               <p className="text-sm text-success">
                 Invoice lunas. Struk siap dicetak dalam format 58 mm, 80 mm, atau A5.
               </p>
-              {invoice.visit_id && invoice.visit_status === "paid" && (
+              {isCashier && invoice.visit_id && invoice.visit_status === "paid" && (
                 <CompleteVisitButton invoiceId={invoice.id} />
               )}
             </div>

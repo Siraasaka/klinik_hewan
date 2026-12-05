@@ -1,12 +1,13 @@
 import { connection } from "next/server";
 import Link from "next/link";
-import { ReceiptText, ShieldAlert } from "lucide-react";
+import { ReceiptText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Pagination } from "@/components/pagination";
 import { requireStaff } from "@/lib/auth/session";
 import { listInvoicedVisitIds, listInvoiceSummaries, type InvoiceSummaryRow } from "@/lib/db/billing";
+import { listOwnerPetOptions, type OwnerPetOption } from "@/lib/db/patients";
 import { listQueueRows } from "@/lib/db/queue";
 import {
   INVOICE_STATUS_LABEL,
@@ -29,7 +30,7 @@ import {
 import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { CreateInvoiceButton, KasirToolbar } from "./forms";
+import { CreateInvoiceButton, CreateManualInvoiceButton, KasirToolbar } from "./forms";
 import { kasirHref } from "./href";
 
 export const instant = false;
@@ -61,23 +62,6 @@ const VISIT_DATE_FORMAT = new Intl.DateTimeFormat("id-ID", {
   year: "numeric",
   timeZone: "UTC",
 });
-
-function NoAccessNotice() {
-  return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
-      <h1 className="font-heading text-2xl font-semibold">Kasir</h1>
-      <Card className="border-warning/40 bg-warning/5">
-        <CardContent className="space-y-2 py-10 text-center">
-          <ShieldAlert className="mx-auto size-10 text-warning" aria-hidden="true" />
-          <p className="font-medium">Akses terbatas</p>
-          <p className="text-muted-foreground text-sm">
-            Kasir hanya dapat dibuka oleh resepsionis dan admin.
-          </p>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
 
 function InvoiceStatusBadge({ status }: { status: string }) {
   const key = (status in INVOICE_STATUS_LABEL ? status : "draft") as InvoiceStatus;
@@ -188,10 +172,7 @@ export default async function KasirPage({
   await connection();
   const staff = await requireStaff();
   const params = await searchParams;
-
-  if (!CASHIER_ROLES.includes(staff.role)) {
-    return <NoAccessNotice />;
-  }
+  const isCashier = CASHIER_ROLES.includes(staff.role);
 
   const rawQuery = (params.q ?? "").trim();
   const search = sanitizeSearch(rawQuery);
@@ -199,14 +180,16 @@ export default async function KasirPage({
   const { period, value, range } = resolveFilter(params);
   const label = periodLabel(period, value);
 
-  const [queueRows, periodInvoices, unpaidInvoices, searchInvoices] = await Promise.all([
-    listQueueRows(),
-    listInvoiceSummaries({ range, limit: INVOICE_FETCH_LIMIT }),
-    listInvoiceSummaries({ statuses: UNPAID_INVOICE_STATUSES, limit: INVOICE_FETCH_LIMIT }),
-    searching
-      ? listInvoiceSummaries({ search, limit: INVOICE_FETCH_LIMIT })
-      : Promise.resolve([] as InvoiceSummaryRow[]),
-  ]);
+  const [queueRows, periodInvoices, unpaidInvoices, searchInvoices, ownerPets] =
+    await Promise.all([
+      listQueueRows(),
+      listInvoiceSummaries({ range, limit: INVOICE_FETCH_LIMIT }),
+      listInvoiceSummaries({ statuses: UNPAID_INVOICE_STATUSES, limit: INVOICE_FETCH_LIMIT }),
+      searching
+        ? listInvoiceSummaries({ search, limit: INVOICE_FETCH_LIMIT })
+        : Promise.resolve([] as InvoiceSummaryRow[]),
+      isCashier ? listOwnerPetOptions() : Promise.resolve([] as OwnerPetOption[]),
+    ]);
   const invoicedVisitIds = await listInvoicedVisitIds(queueRows.map((row) => row.id));
 
   const needle = search.toLowerCase();
@@ -254,11 +237,15 @@ export default async function KasirPage({
         <div>
           <h1 className="font-heading text-2xl font-semibold">Kasir</h1>
           <p className="text-muted-foreground mt-1">
-            Invoice dari kunjungan, pembayaran tunai/transfer/QRIS, dan struk 58/80/A5.
+            Invoice dari kunjungan atau penjualan langsung, pembayaran tunai/transfer/QRIS,
+            dan struk 58/80/A5.
           </p>
         </div>
 
-        <KasirToolbar period={period} value={value} query={rawQuery} />
+        <div className="flex flex-wrap items-center gap-2">
+          {isCashier && <CreateManualInvoiceButton pets={ownerPets} />}
+          <KasirToolbar period={period} value={value} query={rawQuery} />
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -323,7 +310,7 @@ export default async function KasirPage({
                 <tbody>
                   <GroupRow label={`Kunjungan siap ditagih (${visits.length})`} colSpan={7} />
                   {visits.map((visit) => (
-                    <VisitRow key={visit.id} visit={visit} />
+                    <VisitRow key={visit.id} visit={visit} canCreate={isCashier} />
                   ))}
 
                   {searching ? (
@@ -386,7 +373,9 @@ function InvoiceRow({ invoice }: { invoice: InvoiceSummaryRow }) {
         <p className="text-muted-foreground text-xs">
           {invoice.queue_number
             ? `Antrean ${String(invoice.queue_number).padStart(2, "0")}`
-            : "Tanpa antrean"}
+            : invoice.visit_id
+              ? "Tanpa antrean"
+              : "Invoice manual"}
         </p>
       </td>
       <td className="py-3 pr-4">
@@ -415,7 +404,7 @@ function InvoiceRow({ invoice }: { invoice: InvoiceSummaryRow }) {
 }
 
 /** Baris kunjungan siap ditagih: tanpa nominal, aksinya membuat invoice. */
-function VisitRow({ visit }: { visit: QueueRow }) {
+function VisitRow({ visit, canCreate }: { visit: QueueRow; canCreate: boolean }) {
   return (
     <tr className={cn("border-t", visit.priority && "bg-danger/5")}>
       <td className="py-3 pr-4">
@@ -447,7 +436,11 @@ function VisitRow({ visit }: { visit: QueueRow }) {
       </td>
       <td className="text-muted-foreground py-3 pr-4 text-xs">—</td>
       <td className="py-3 text-right">
-        <CreateInvoiceButton visitId={visit.id} />
+        {canCreate ? (
+          <CreateInvoiceButton visitId={visit.id} />
+        ) : (
+          <span className="text-muted-foreground text-xs">Dibuat kasir</span>
+        )}
       </td>
     </tr>
   );
