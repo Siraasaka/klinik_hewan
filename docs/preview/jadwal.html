@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pratinjau — Jadwal · Klinik Hewan</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Poppins:wght@500;600&display=swap" rel="stylesheet">
+<style>
+  /* Token sama dengan src/app/globals.css */
+  :root {
+    --background: oklch(0.982 0.004 80);
+    --foreground: oklch(0.235 0.012 55);
+    --card: oklch(1 0 0);
+    --primary: oklch(0.515 0.088 181);
+    --primary-foreground: oklch(0.99 0.005 180);
+    --secondary: oklch(0.955 0.008 75);
+    --secondary-foreground: oklch(0.3 0.012 55);
+    --muted: oklch(0.962 0.006 75);
+    --muted-foreground: oklch(0.53 0.014 55);
+    --accent: oklch(0.955 0.024 180);
+    --accent-foreground: oklch(0.36 0.06 181);
+    --border: oklch(0.9 0.009 70);
+    --input: oklch(0.68 0.012 70);
+    --sidebar: oklch(0.28 0.045 186);
+    --sidebar-foreground: oklch(0.93 0.012 180);
+    --sidebar-primary: oklch(0.72 0.11 178);
+    --sidebar-primary-foreground: oklch(0.22 0.04 186);
+    --sidebar-accent: oklch(0.36 0.055 184);
+    --sidebar-accent-foreground: oklch(0.99 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --radius: 0.75rem;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { font-family: "Poppins", ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.015em; margin: 0; }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .ic { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+  /* ── Kerangka admin ─────────────────────────────────── */
+  .shell { display: flex; min-height: 100dvh; }
+
+  .sidebar {
+    width: 272px; flex: none; height: 100dvh; position: sticky; top: 0;
+    display: flex; flex-direction: column;
+    background: var(--sidebar); color: var(--sidebar-foreground);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; height: 64px; padding: 0 20px; flex: none; }
+  .brand-mark {
+    width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center;
+    background: var(--sidebar-primary); color: var(--sidebar-primary-foreground);
+  }
+  .brand-mark .ic { width: 18px; height: 18px; }
+  .brand-name { font-family: "Poppins", sans-serif; font-size: 15px; font-weight: 600; color: #fff; }
+  .nav { flex: 1; overflow-y: auto; padding: 8px 12px 16px; display: flex; flex-direction: column; gap: 20px; }
+  .nav-group-title {
+    margin: 0 0 6px; padding: 0 12px; font-size: 11px; font-weight: 500;
+    letter-spacing: .08em; text-transform: uppercase; color: color-mix(in oklab, var(--sidebar-foreground) 55%, transparent);
+  }
+  .nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .nav a {
+    display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 12px;
+    border-radius: 8px; font-size: 14px; text-decoration: none;
+    color: color-mix(in oklab, var(--sidebar-foreground) 85%, transparent);
+  }
+  .nav a:hover { background: color-mix(in oklab, var(--sidebar-accent) 50%, transparent); color: #fff; }
+  .nav a[aria-current="page"] { background: var(--sidebar-accent); color: var(--sidebar-accent-foreground); font-weight: 500; }
+  .nav a .chevron { margin-left: auto; width: 15px; height: 15px; opacity: .8; }
+
+  .user {
+    flex: none; border-top: 1px solid var(--sidebar-border); padding: 12px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .user-avatar {
+    width: 36px; height: 36px; border-radius: 999px; flex: none; display: grid; place-items: center;
+    background: var(--sidebar-accent); color: #fff; font-size: 12px; font-weight: 600;
+  }
+  .user-name { margin: 0; font-size: 14px; font-weight: 500; color: #fff; }
+  .user-role { margin: 0; font-size: 12px; color: color-mix(in oklab, var(--sidebar-foreground) 65%, transparent); }
+  .user-actions { margin-left: auto; display: flex; gap: 4px; color: color-mix(in oklab, var(--sidebar-foreground) 70%, transparent); }
+
+  .content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .mobile-bar { display: none; }
+  main { width: 100%; max-width: 1120px; margin: 0 auto; padding: 32px 32px 72px; }
+
+  /* ── Header halaman ─────────────────────────────────── */
+  .preview {
+    display: inline-flex; align-items: center; gap: 8px; margin-bottom: 18px;
+    padding: 4px 11px; border: 1px dashed var(--input); border-radius: 999px;
+    font-size: 11px; color: var(--muted-foreground); background: var(--card);
+  }
+  .preview .dot { width: 6px; height: 6px; border-radius: 999px; background: var(--accent-foreground); }
+
+  .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+  .page-head h1 { font-size: 24px; font-weight: 600; }
+  .page-head p { margin: 4px 0 0; max-width: 560px; color: var(--muted-foreground); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    height: 36px; padding: 0 14px; border: 1px solid transparent; border-radius: 9px;
+    background: none; color: inherit; font: inherit; font-size: 13px; font-weight: 500;
+    white-space: nowrap; cursor: pointer; text-decoration: none;
+  }
+  .btn .ic { width: 15px; height: 15px; }
+  .btn.outline { background: var(--card); border-color: var(--border); }
+  .btn.outline:hover { background: var(--muted); }
+  .btn.ghost { color: var(--muted-foreground); }
+  .btn.ghost:hover { background: var(--muted); color: var(--foreground); }
+  .btn.primary { background: var(--primary); color: var(--primary-foreground); }
+  .btn.primary:hover { filter: brightness(.96); }
+  .btn.sm { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 7px; }
+  .btn:focus-visible { outline: 3px solid color-mix(in oklab, var(--primary) 35%, transparent); outline-offset: 1px; }
+
+  /* ── Tab ────────────────────────────────────────────── */
+  .tabs { display: inline-flex; gap: 4px; padding: 4px; margin-top: 22px; border-radius: 12px; background: var(--muted); }
+  .tab {
+    display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 15px;
+    border: 0; border-radius: 9px; background: none; color: var(--muted-foreground);
+    font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer;
+  }
+  .tab:hover { color: var(--foreground); }
+  .tab[aria-selected="true"] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 2px rgb(35 30 25 / 8%); }
+  .tab .count {
+    display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px;
+    border-radius: 999px; background: var(--accent); color: var(--accent-foreground);
+    font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+
+  /* ── Kartu ──────────────────────────────────────────── */
+  .stack { display: flex; flex-direction: column; gap: 18px; margin-top: 18px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: 0 1px 2px rgb(35 30 25 / 4%); overflow: hidden;
+  }
+  .card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 16px 20px; }
+  .card-head h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+  .card-head h2 .ic { width: 16px; height: 16px; color: var(--muted-foreground); }
+  .card-head .sub { margin: 3px 0 0; font-size: 12px; color: var(--muted-foreground); }
+  .card-body { padding: 0 20px 20px; }
+
+  /* ── Hari ini ───────────────────────────────────────── */
+  .today {
+    display: flex; align-items: flex-start; gap: 15px; padding: 16px 18px;
+    border: 1px solid color-mix(in oklab, var(--primary) 20%, var(--border));
+    border-radius: 14px;
+    background: color-mix(in oklab, var(--accent) 55%, var(--card));
+  }
+  .today-icon {
+    width: 40px; height: 40px; flex: none; border-radius: 10px; display: grid; place-items: center;
+    background: color-mix(in oklab, var(--primary) 12%, var(--card)); color: var(--primary);
+  }
+  .today-icon .ic { width: 19px; height: 19px; }
+  .today h2 { font-size: 15px; font-weight: 600; }
+  .today .when { margin: 2px 0 0; font-size: 12px; color: var(--muted-foreground); }
+  .today-list { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 9px; }
+  .today-doc { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .today-doc .time { color: var(--accent-foreground); font-weight: 500; }
+  .mini-avatar {
+    width: 24px; height: 24px; border-radius: 7px; flex: none; display: grid; place-items: center;
+    background: var(--card); border: 1px solid var(--border); font-size: 9px; font-weight: 600;
+    color: var(--secondary-foreground);
+  }
+  .today-note { margin-left: auto; align-self: center; font-size: 12px; color: var(--muted-foreground); }
+
+  /* ── Grid mingguan ──────────────────────────────────── */
+  .week-wrap { overflow-x: auto; }
+  table.week { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+  .week th, .week td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  .week thead th {
+    position: sticky; top: 0; z-index: 1;
+    background: color-mix(in oklab, var(--muted) 55%, var(--card));
+    font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+    color: var(--muted-foreground); white-space: nowrap;
+  }
+  .week thead th:first-child { width: 224px; padding-left: 20px; }
+  .week thead th .date { display: block; margin-top: 1px; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; opacity: .75; }
+  .week tbody tr:last-child td { border-bottom: 0; }
+  .week tbody td:first-child { padding-left: 20px; }
+  .week .is-today { background: color-mix(in oklab, var(--accent) 55%, var(--card)); }
+  .week thead .is-today { background: color-mix(in oklab, var(--accent) 90%, var(--card)); color: var(--accent-foreground); }
+  .week thead .is-today .date { opacity: .85; }
+
+  .doc { display: flex; align-items: center; gap: 10px; }
+  .avatar {
+    width: 30px; height: 30px; flex: none; border-radius: 9px; display: grid; place-items: center;
+    background: var(--secondary); color: var(--secondary-foreground);
+    font-size: 10px; font-weight: 600;
+  }
+  .doc .name { margin: 0; font-size: 13px; font-weight: 500; line-height: 1.35; }
+  .doc .sub { margin: 1px 0 0; font-size: 11px; color: var(--muted-foreground); }
+
+  .shift {
+    display: inline-flex; flex-direction: column; gap: 1px;
+    padding: 4px 8px; border-radius: 8px;
+    border: 1px solid color-mix(in oklab, var(--primary) 16%, transparent);
+    background: color-mix(in oklab, var(--accent) 75%, var(--card));
+    color: var(--accent-foreground); font-size: 12.5px; font-weight: 500;
+    font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .shift .meta { font-size: 10.5px; font-weight: 400; opacity: .72; }
+  .offcell { color: var(--muted-foreground); font-size: 12px; opacity: .55; }
+
+  /* ── Jadwal nonaktif ────────────────────────────────── */
+  .inactive-row {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px;
+    padding: 11px 20px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted-foreground);
+  }
+  .inactive-row .who { color: var(--foreground); font-weight: 500; min-width: 168px; }
+  .inactive-row .times { font-variant-numeric: tabular-nums; }
+  .inactive-row .spacer { margin-left: auto; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; height: 21px; padding: 0 8px;
+    border: 1px solid var(--border); border-radius: 999px;
+    font-size: 11px; font-weight: 500; color: var(--muted-foreground); background: var(--card);
+  }
+
+  /* ── Libur & cuti ───────────────────────────────────── */
+  .off-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 15px; padding: 14px 20px; border-top: 1px solid var(--border); }
+  .date-tile {
+    width: 54px; height: 56px; flex: none; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--muted);
+  }
+  .date-tile .d { font-family: "Poppins", sans-serif; font-size: 15px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+  .date-tile .m { font-size: 10px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); }
+  .off-body { flex: 1; min-width: 190px; }
+  .off-body .doc { font-size: 13px; font-weight: 500; margin: 0; }
+  .off-body .range { margin: 2px 0 0; font-size: 12px; color: var(--muted-foreground); }
+  .off-body .reason { margin: 1px 0 0; font-size: 12px; color: var(--muted-foreground); }
+  .off-body .reason strong { color: var(--foreground); font-weight: 500; }
+
+  .hint {
+    display: flex; gap: 8px; align-items: flex-start; margin: 0 20px 16px;
+    padding: 10px 12px; border-radius: 9px; background: var(--accent);
+    color: var(--accent-foreground); font-size: 12px;
+  }
+  .hint .ic { width: 14px; height: 14px; margin-top: 1px; }
+
+  .foot { margin-top: 26px; font-size: 11px; color: var(--muted-foreground); }
+
+  /* ── Daftar per hari (mobile) ───────────────────────── */
+  .day-list { display: none; }
+  .day-block { padding: 12px 16px; border-top: 1px solid var(--border); }
+  .day-block.is-today { background: color-mix(in oklab, var(--accent) 55%, var(--card)); }
+  .day-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  .day-head .label { font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted-foreground); }
+  .day-head .date { font-size: 11px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .shift-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 13px; }
+  .shift-row .who { min-width: 0; }
+  .shift-row .t { color: var(--accent-foreground); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .day-empty { font-size: 12px; color: var(--muted-foreground); opacity: .6; }
+
+  @media (max-width: 899px) {
+    .sidebar { display: none; }
+    .mobile-bar {
+      display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 8px;
+      position: sticky; top: 0; z-index: 30; border-bottom: 1px solid var(--border);
+      background: color-mix(in oklab, var(--background) 90%, transparent); backdrop-filter: blur(6px);
+    }
+    .mobile-bar .title { font-family: "Poppins", sans-serif; font-size: 16px; font-weight: 600; }
+    .icon-btn { width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 9px; background: none; color: inherit; cursor: pointer; }
+    .icon-btn:hover { background: var(--muted); }
+    main { padding: 20px 16px 56px; }
+    .week-wrap { display: none; }
+    .day-list { display: block; }
+    .today { flex-wrap: wrap; }
+    .today-note { margin: 8px 0 0 55px; align-self: auto; }
+    .inactive-row .who { flex-basis: 100%; }
+    .inactive-row .spacer { display: none; }
+    .inactive-row .btn { margin-left: auto; }
+    .page-head { align-items: flex-start; }
+    .actions { width: 100%; }
+    .tabs { display: flex; width: 100%; }
+    .tab { flex: 1; justify-content: center; padding: 0 10px; }
+    .week thead th:first-child { width: auto; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Sprite ikon (Lucide sederhana) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-paw" viewBox="0 0 24 24">
+    <circle cx="7" cy="7" r="2"/><circle cx="12" cy="5.5" r="2"/><circle cx="17" cy="7" r="2"/>
+    <path d="M12 11c-3 0-5.5 2.2-5.5 5 0 1.7 1.5 2.5 3 2 1.6-.5 3.4-.5 5 0 1.5.5 3-.3 3-2 0-2.8-2.5-5-5.5-5Z"/>
+  </symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v8a2 2 0 0 1-2 2h-4v-6h-4v6H6a2 2 0 0 1-2-2v-8Z"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24">
+    <rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M8 3v4M16 3v4M3.5 9.5h17"/>
+  </symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 5.5h1.5M4 11.5h1.5M4 17.5h1.5M9 5.5h11M9 11.5h11M9 17.5h11"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24">
+    <circle cx="9" cy="8" r="3.2"/><path d="M3.5 20c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><path d="M16 5.5a3 3 0 0 1 0 5.8M17.5 15.5c2 .6 3 2.3 3 4.5"/>
+  </symbol>
+  <symbol id="i-stethoscope" viewBox="0 0 24 24">
+    <path d="M6 3v5a4 4 0 0 0 8 0V3"/><path d="M10 15v2a5 5 0 0 0 10 0v-1"/><circle cx="20" cy="13" r="2"/>
+  </symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></symbol>
+  <symbol id="i-pill" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M8.5 8.5l7 7"/></symbol>
+  <symbol id="i-syringe" viewBox="0 0 24 24"><path d="M18 3l3 3M17 6l1-1M15 4l5 5M12 7l5 5M8 11l5 5M4 20l4-1 9-9-3-3-9 9-1 4Z"/></symbol>
+  <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3 18V7M3 12h18v6M21 18v-4"/><path d="M6 12V9h5v3M13 12V9h5v3"/></symbol>
+  <symbol id="i-scissors" viewBox="0 0 24 24"><circle cx="6.5" cy="7" r="2.5"/><circle cx="6.5" cy="17" r="2.5"/><path d="M8.5 8.5L20 19M8.5 15.5L20 5"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16"/><path d="M8 17v-5M13 17V8M18 17v-3"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 9a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-user-cog" viewBox="0 0 24 24"><circle cx="10" cy="7" r="3.2"/><path d="M4 20c0-3 2.7-5 6-5 1 0 2 .2 2.8.6"/><circle cx="18" cy="17" r="2.5"/><path d="M18 13.5v1M18 19.5v1M21.5 17h-1M15.5 17h-1"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/></symbol>
+  <symbol id="i-scroll" viewBox="0 0 24 24"><path d="M7 4h11a2 2 0 0 1 2 2v13a2 2 0 0 0 2 2H8a2 2 0 0 1-2-2V6a2 2 0 0 0-2-2h3Z"/><path d="M9 8h7M9 12h7M9 16h4"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8 8"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/></symbol>
+  <symbol id="i-calendar-off" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M8 3v4M16 3v4M3.5 9.5h17M5 19L19 5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-logout" viewBox="0 0 24 24"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 8l-4 4 4 4M6 12h9"/></symbol>
+  <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 1-1 1.7"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/></symbol>
+</svg>
+
+<div class="shell">
+
+  <aside class="sidebar" aria-label="Menu utama">
+    <div class="brand">
+      <span class="brand-mark"><svg class="ic"><use href="#i-paw"/></svg></span>
+      <span class="brand-name">Klinik Hewan</span>
+    </div>
+
+    <nav class="nav">
+      <div>
+        <p class="nav-group-title">Operasional</p>
+        <ul>
+          <li><a href="#"><svg class="ic"><use href="#i-home"/></svg>Beranda</a></li>
+          <li><a href="#" aria-current="page"><svg class="ic"><use href="#i-calendar"/></svg>Jadwal</a></li>
+          <li><a href="#"><svg class="ic"><use href="#i-list"/></svg>Antrean</a></li>
+          <li><a href="#"><svg class="ic"><use href="#i-users"/></svg>Pasien<svg class="ic chevron"><use href="#i-chevron"/></svg></a></li>
+        </ul>
+      </div>
+      <div>
+        <p class="nav-group-title">Klinis</p>
+        <ul>
+          <li><a href="#"><svg class="ic"><use href="#i-stethoscope"/></svg>Pemeriksaan</a></li>
+          <li><a href="#"><svg class="ic"><use href="#i-file"/></svg>Rekam medis</a></li>
+          <li><a href="#"><svg class="ic"><use href="#i-pill"/></svg>Farmasi</a></li>
+          <li><a href="#"><svg class="ic"><use href="#i-syringe"/></svg>Vaksinasi</a></li>
+          <li><a href="#"><svg class="ic"><use href="#i-bed"/></svg>Rawat inap</a></li>
+          <li><a href="#"><svg class="ic"><use href="#i-scissors"/></svg>Grooming</a></li>
+        </ul>
+      </div>
+      <div>
+        <p class="nav-group-title">Keuangan</p>
+        <ul>
+          <li><a href="#"><svg class="ic"><use href="#i-receipt"/></svg>Kasir</a></li>
+          <li><a href="#"><svg class="ic"><use href="#i-chart"/></svg>Laporan</a></li>
+        </ul>
+      </div>
+      <div>
+        <p class="nav-group-title">Sistem</p>
+        <ul>
+          <li><a href="#"><svg class="ic"><use href="#i-bell"/></svg>Pengingat</a></li>
+          <li><a href="#"><svg class="ic"><use href="#i-user-cog"/></svg>Pegawai</a></li>
+          <li><a href="#"><svg class="ic"><use href="#i-settings"/></svg>Pengaturan</a></li>
+          <li><a href="#"><svg class="ic"><use href="#i-scroll"/></svg>Audit log</a></li>
+        </ul>
+      </div>
+    </nav>
+
+    <div class="user">
+      <span class="user-avatar">AD</span>
+      <div>
+        <p class="user-name">Admin Klinik</p>
+        <p class="user-role">Admin</p>
+      </div>
+      <div class="user-actions">
+        <svg class="ic"><use href="#i-help"/></svg>
+        <svg class="ic"><use href="#i-logout"/></svg>
+      </div>
+    </div>
+  </aside>
+
+  <div class="content">
+    <header class="mobile-bar">
+      <button type="button" class="icon-btn" aria-label="Buka menu"><svg class="ic"><use href="#i-menu"/></svg></button>
+      <span class="title">Jadwal</span>
+    </header>
+
+    <main>
+      <div class="preview"><span class="dot"></span>Pratinjau desain · data dummy</div>
+
+      <div class="page-head">
+        <div>
+          <h1>Jadwal</h1>
+          <p>Jam praktik dan libur dokter. Perubahan di sini langsung memengaruhi halaman booking publik.</p>
+        </div>
+        <div class="actions">
+          <a class="btn outline" href="#">
+            <svg class="ic"><use href="#i-external"/></svg>
+            Booking publik
+          </a>
+          <button type="button" class="btn primary" data-action="praktik">
+            <svg class="ic"><use href="#i-plus"/></svg>
+            Tambah jam praktik
+          </button>
+          <button type="button" class="btn primary" data-action="libur" hidden>
+            <svg class="ic"><use href="#i-calendar-off"/></svg>
+            Blokir jam libur
+          </button>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="Bagian jadwal">
+        <button type="button" class="tab" role="tab" id="tab-praktik" aria-selected="true" aria-controls="panel-praktik" data-tab="praktik">
+          Jadwal praktik
+        </button>
+        <button type="button" class="tab" role="tab" id="tab-libur" aria-selected="false" aria-controls="panel-libur" data-tab="libur">
+          Libur &amp; cuti <span class="count">3</span>
+        </button>
+      </nav>
+
+      <!-- ── Panel: jadwal praktik ─────────────────────── -->
+      <section role="tabpanel" id="panel-praktik" aria-labelledby="tab-praktik">
+        <div class="stack">
+
+          <div class="today">
+            <span class="today-icon"><svg class="ic"><use href="#i-clock"/></svg></span>
+            <div>
+              <h2>Hari ini</h2>
+              <p class="when">Sabtu, 5 Desember 2026</p>
+              <div class="today-list">
+                <span class="today-doc">
+                  <span class="mini-avatar">AP</span>
+                  drh. Ayu <span class="time">09.00–14.00</span>
+                </span>
+                <span class="today-doc">
+                  <span class="mini-avatar">BN</span>
+                  drh. Bagas <span class="time">09.00–14.00</span>
+                </span>
+              </div>
+            </div>
+            <span class="today-note">Citra tidak praktik hari ini</span>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2><svg class="ic"><use href="#i-calendar"/></svg>Jadwal mingguan</h2>
+                <p class="sub">30 November – 6 Desember 2026 · jam WIB</p>
+              </div>
+            </div>
+
+            <!-- Desktop: grid dokter × hari -->
+            <div class="week-wrap">
+              <table class="week">
+                <thead>
+                  <tr>
+                    <th scope="col">Dokter</th>
+                    <th scope="col">Senin<span class="date">30 Nov</span></th>
+                    <th scope="col">Selasa<span class="date">1 Des</span></th>
+                    <th scope="col">Rabu<span class="date">2 Des</span></th>
+                    <th scope="col">Kamis<span class="date">3 Des</span></th>
+                    <th scope="col">Jumat<span class="date">4 Des</span></th>
+                    <th scope="col" class="is-today">Sabtu<span class="date">5 Des</span></th>
+                    <th scope="col">Minggu<span class="date">6 Des</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>
+                      <div class="doc">
+                        <span class="avatar">AP</span>
+                        <div>
+                          <p class="name">drh. Ayu Prameswari</p>
+                          <p class="sub">6 hari · 40 jam</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="shift">09.00–16.00<span class="meta">slot 30 mnt</span></span></td>
+                    <td><span class="shift">09.00–16.00<span class="meta">slot 30 mnt</span></span></td>
+                    <td><span class="shift">13.00–20.00<span class="meta">slot 30 mnt</span></span></td>
+                    <td><span class="shift">09.00–16.00<span class="meta">slot 30 mnt</span></span></td>
+                    <td><span class="shift">09.00–16.00<span class="meta">slot 30 mnt</span></span></td>
+                    <td class="is-today"><span class="shift">09.00–14.00<span class="meta">slot 30 mnt</span></span></td>
+                    <td><span class="offcell">Libur</span></td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div class="doc">
+                        <span class="avatar">BN</span>
+                        <div>
+                          <p class="name">drh. Bagas Nugroho</p>
+                          <p class="sub">6 hari · 40 jam</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="shift">13.00–20.00<span class="meta">slot 30 mnt</span></span></td>
+                    <td><span class="shift">13.00–20.00<span class="meta">slot 30 mnt</span></span></td>
+                    <td><span class="shift">09.00–16.00<span class="meta">slot 30 mnt</span></span></td>
+                    <td><span class="shift">13.00–20.00<span class="meta">slot 30 mnt</span></span></td>
+                    <td><span class="shift">13.00–20.00<span class="meta">slot 30 mnt</span></span></td>
+                    <td class="is-today"><span class="shift">09.00–14.00<span class="meta">slot 30 mnt</span></span></td>
+                    <td><span class="offcell">Libur</span></td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <div class="doc">
+                        <span class="avatar">CH</span>
+                        <div>
+                          <p class="name">drh. Citra Halim</p>
+                          <p class="sub">3 hari · 10 jam</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td><span class="offcell">Libur</span></td>
+                    <td><span class="shift">09.00–12.00<span class="meta">slot 45 mnt</span></span></td>
+                    <td><span class="offcell">Libur</span></td>
+                    <td><span class="shift">09.00–12.00<span class="meta">slot 45 mnt</span></span></td>
+                    <td><span class="shift">13.00–17.00<span class="meta">slot 30 mnt</span></span></td>
+                    <td class="is-today"><span class="offcell">Libur</span></td>
+                    <td><span class="offcell">Libur</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <!-- Mobile: daftar per hari -->
+            <div class="day-list">
+              <div class="day-block">
+                <div class="day-head"><span class="label">Senin</span><span class="date">30 Nov</span></div>
+                <div class="shift-row"><span class="who">drh. Ayu</span><span class="t">09.00–16.00</span></div>
+                <div class="shift-row"><span class="who">drh. Bagas</span><span class="t">13.00–20.00</span></div>
+              </div>
+              <div class="day-block">
+                <div class="day-head"><span class="label">Selasa</span><span class="date">1 Des</span></div>
+                <div class="shift-row"><span class="who">drh. Ayu</span><span class="t">09.00–16.00</span></div>
+                <div class="shift-row"><span class="who">drh. Bagas</span><span class="t">13.00–20.00</span></div>
+                <div class="shift-row"><span class="who">drh. Citra</span><span class="t">09.00–12.00</span></div>
+              </div>
+              <div class="day-block">
+                <div class="day-head"><span class="label">Rabu</span><span class="date">2 Des</span></div>
+                <div class="shift-row"><span class="who">drh. Ayu</span><span class="t">13.00–20.00</span></div>
+                <div class="shift-row"><span class="who">drh. Bagas</span><span class="t">09.00–16.00</span></div>
+              </div>
+              <div class="day-block">
+                <div class="day-head"><span class="label">Kamis</span><span class="date">3 Des</span></div>
+                <div class="shift-row"><span class="who">drh. Ayu</span><span class="t">09.00–16.00</span></div>
+                <div class="shift-row"><span class="who">drh. Bagas</span><span class="t">13.00–20.00</span></div>
+                <div class="shift-row"><span class="who">drh. Citra</span><span class="t">09.00–12.00</span></div>
+              </div>
+              <div class="day-block">
+                <div class="day-head"><span class="label">Jumat</span><span class="date">4 Des</span></div>
+                <div class="shift-row"><span class="who">drh. Ayu</span><span class="t">09.00–16.00</span></div>
+                <div class="shift-row"><span class="who">drh. Bagas</span><span class="t">13.00–20.00</span></div>
+                <div class="shift-row"><span class="who">drh. Citra</span><span class="t">13.00–17.00</span></div>
+              </div>
+              <div class="day-block is-today">
+                <div class="day-head"><span class="label">Sabtu · Hari ini</span><span class="date">5 Des</span></div>
+                <div class="shift-row"><span class="who">drh. Ayu</span><span class="t">09.00–14.00</span></div>
+                <div class="shift-row"><span class="who">drh. Bagas</span><span class="t">09.00–14.00</span></div>
+              </div>
+              <div class="day-block">
+                <div class="day-head"><span class="label">Minggu</span><span class="date">6 Des</span></div>
+                <div class="day-empty">Tidak ada jadwal praktik.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2><svg class="ic"><use href="#i-calendar-off"/></svg>Jadwal nonaktif</h2>
+                <p class="sub">Disembunyikan dari halaman booking. Aktifkan lagi bila dokter kembali praktik.</p>
+              </div>
+            </div>
+            <div>
+              <div class="inactive-row">
+                <span class="who">drh. Ayu Prameswari</span>
+                <span class="times">Minggu · 09.00–12.00</span>
+                <span class="badge">Nonaktif</span>
+                <span class="spacer"></span>
+                <button type="button" class="btn outline sm">Aktifkan</button>
+              </div>
+              <div class="inactive-row">
+                <span class="who">drh. Citra Halim</span>
+                <span class="times">Sabtu · 09.00–12.00</span>
+                <span class="badge">Nonaktif</span>
+                <span class="spacer"></span>
+                <button type="button" class="btn outline sm">Aktifkan</button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- ── Panel: libur & cuti ───────────────────────── -->
+      <section role="tabpanel" id="panel-libur" aria-labelledby="tab-libur" hidden>
+        <div class="stack">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2><svg class="ic"><use href="#i-calendar-off"/></svg>Libur mendatang</h2>
+                <p class="sub">3 jadwal libur · waktu WIB</p>
+              </div>
+            </div>
+            <div class="hint">
+              <svg class="ic"><use href="#i-info"/></svg>
+              Slot yang bertumpuk dengan jam libur otomatis diblokir di halaman booking publik.
+            </div>
+            <div>
+              <div class="off-row">
+                <div class="date-tile"><span class="d">8</span><span class="m">Des</span></div>
+                <div class="off-body">
+                  <p class="doc">drh. Bagas Nugroho</p>
+                  <p class="range">13.00–20.00</p>
+                  <p class="reason">Alasan: <strong>Seminar dermatologi</strong></p>
+                </div>
+                <button type="button" class="btn ghost sm">Hapus</button>
+              </div>
+              <div class="off-row">
+                <div class="date-tile"><span class="d">10–12</span><span class="m">Des</span></div>
+                <div class="off-body">
+                  <p class="doc">drh. Ayu Prameswari</p>
+                  <p class="range">10 Des 08.00 – 12 Des 20.00</p>
+                  <p class="reason">Alasan: <strong>Cuti keluarga</strong></p>
+                </div>
+                <button type="button" class="btn ghost sm">Hapus</button>
+              </div>
+              <div class="off-row">
+                <div class="date-tile"><span class="d">15</span><span class="m">Des</span></div>
+                <div class="off-body">
+                  <p class="doc">drh. Citra Halim</p>
+                  <p class="range">09.00–12.00</p>
+                  <p class="reason">Alasan: <strong>Operasi terjadwal</strong></p>
+                </div>
+                <button type="button" class="btn ghost sm">Hapus</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p class="foot">Pratinjau HTML statis — bukan halaman aplikasi. Data dokter, jadwal, dan libur hanya contoh.</p>
+    </main>
+  </div>
+</div>
+
+<script>
+  const tabs = Array.from(document.querySelectorAll('[role="tab"]'));
+  const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
+  const actions = Array.from(document.querySelectorAll('[data-action]'));
+
+  function select(name) {
+    tabs.forEach((tab) => {
+      const active = tab.dataset.tab === name;
+      tab.setAttribute('aria-selected', String(active));
+    });
+    panels.forEach((panel) => {
+      panel.hidden = panel.id !== `panel-${name}`;
+    });
+    actions.forEach((button) => {
+      button.hidden = button.dataset.action !== name;
+    });
+  }
+
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => select(tab.dataset.tab));
+    tab.addEventListener('keydown', (event) => {
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+      const index = tabs.indexOf(tab);
+      const next = tabs[(index + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+      next.focus();
+      select(next.dataset.tab);
+    });
+  });
+</script>
+</body>
+</html>

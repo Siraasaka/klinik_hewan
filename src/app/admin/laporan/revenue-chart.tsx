@@ -1,11 +1,10 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import type { RevenueTrendPoint } from "@/lib/domain/revenue-view";
 
-export type RevenueChartPoint = { period: string; total: number };
-
-// recharts (±410 KB) hanya dipakai mode bulanan. Dimuat lewat chunk terpisah
-// saat komponen dirender; skeleton menjaga tinggi kotak tetap h-72 (tanpa CLS).
+// recharts (±410 KB) hanya dimuat saat grafik dirender. Skeleton menjaga
+// tinggi kotak tetap h-72 supaya tidak ada layout shift.
 const RevenueChartImpl = dynamic(() => import("./revenue-chart-impl"), {
   ssr: false,
   loading: () => (
@@ -17,9 +16,20 @@ const RevenueChartImpl = dynamic(() => import("./revenue-chart-impl"), {
   ),
 });
 
-export function RevenueChart({ data, label }: { data: RevenueChartPoint[]; label: string }) {
+export function RevenueChart({
+  data,
+  label,
+}: {
+  data: RevenueTrendPoint[];
+  label: string;
+}) {
   return (
-    <div className="h-72 w-full min-w-[620px]" role="img" aria-label={label} data-chart-points={data.length}>
+    <div
+      className="h-72 w-full min-w-[560px]"
+      role="img"
+      aria-label={label}
+      data-chart-points={data.length}
+    >
       <RevenueChartImpl data={data} />
     </div>
   );

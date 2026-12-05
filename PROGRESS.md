@@ -2056,3 +2056,35 @@ Rencana yang ditunda (ingatkan owner):
   persisten.
 - Backup Free: `pg_dump` terjadwal + salinan bucket; tanpa Docker pakai
   `pg_dump` langsung. Butuh connection string DB; belum dijalankan.
+
+## M4.34 — Perbaikan tour & onboarding klien (5 Des 2026)
+
+- Mesin tour generik `src/components/product-tour.tsx`: target discroll ke area
+  terlihat sebelum diukur (memperbaiki grup Pengaturan yang tersembunyi di
+  sidebar), elemen `display:none` diabaikan, dan kartu bisa ditempatkan di atas
+  bottom nav.
+- `staff-tour.tsx` memakai mesin generik. Di HP, langkah menyorot tombol
+  hamburger lalu menjelaskan isi menu (sidebar tidak dirender saat sheet tutup).
+- `client-tour.tsx` baru: 5 langkah portal (kunjungan berikutnya, hewan saya,
+  navigasi, tagihan, kabar), storage key terpisah, tombol putar ulang di header
+  portal. Kartu mobile di atas bottom nav.
+- Tanpa migrasi/RLS. Verifikasi `npm run check` hijau (384 test, 69/69 SQL,
+  2 warning lama).
+
+## M4.35 — Redesain laporan pendapatan (5 Des 2026)
+
+- Halaman `/admin/laporan` kini satu sumber data lewat `getRevenueView`
+  (`src/lib/db/revenue.ts` + `src/lib/domain/revenue-view.ts`), dipakai halaman,
+  CSV, dan PDF sehingga pencarian/filter/total identik.
+- Default **Bulanan**; mode Harian/Bulanan/Tahunan lewat popover filter, dengan
+  pencarian live ber-debounce yang hanya menyaring periode terpilih. Chip hanya
+  muncul saat filter benar-benar aktif, di bawah baris pencarian.
+- Grafik tren menjadi area chart (Recharts) dengan sumbu ringkas; dua donut
+  berdampingan: pendapatan per layanan (rupiah) dan pemakaian obat dari item
+  resep invoice (jumlah). Kartu "Pendapatan per dokter" dihapus, filternya tetap.
+- CSV menambah kolom Layanan/Dokter dan menghormati `q`. PDF A4 kini memuat
+  ringkasan, area chart, dua donut vektor, tabel multi-halaman, dan nomor
+  halaman; matematika grafik di `src/lib/pdf/report-charts.ts` + test.
+- Tanpa migrasi, tanpa dependency baru. `npm run check` hijau (407 test / 37
+  file, 69/69 SQL, 2 warning lama). E2E `tests/e2e/laporan.spec.ts` lulus.
+

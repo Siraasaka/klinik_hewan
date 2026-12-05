@@ -1,17 +1,21 @@
 import Link from "next/link";
 import { LogOut, PawPrint } from "lucide-react";
 import { signOut } from "@/app/actions/auth";
+import { ClientTour, ClientTourButton } from "@/components/client-tour";
 import { PortalNav, PortalTopNav } from "@/components/portal-nav";
 import { Button } from "@/components/ui/button";
+import { getSession } from "@/lib/auth/session";
 
 // Portal klien selalu bergantung pada sesi.
 export const instant = false;
 
-export default function PortalLayout({
+export default async function PortalLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const session = await getSession();
+
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="bg-background/90 sticky top-0 z-30 border-b backdrop-blur-sm">
@@ -26,6 +30,7 @@ export default function PortalLayout({
           </Link>
           <PortalTopNav />
           <div className="flex items-center gap-1">
+            <ClientTourButton />
             <form action={signOut}>
               <Button
                 type="submit"
@@ -46,6 +51,7 @@ export default function PortalLayout({
       </main>
 
       <PortalNav />
+      {session?.ownerId && <ClientTour userId={session.userId} />}
     </div>
   );
 }

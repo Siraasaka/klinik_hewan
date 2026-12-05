@@ -36,6 +36,7 @@ export function AdminTopbar({
             size="icon"
             className="size-11"
             aria-label="Buka menu"
+            data-tour="menu"
           >
             <Menu className="size-5" />
           </Button>
