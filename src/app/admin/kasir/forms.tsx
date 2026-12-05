@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Ban,
@@ -12,6 +12,7 @@ import {
   Save,
   Search,
   Trash2,
+  X,
 } from "lucide-react";
 import { FormSheet } from "@/components/form-sheet";
 import { Button } from "@/components/ui/button";
@@ -594,7 +595,124 @@ export function SellDrugForm({
   );
 }
 
-/** Ubah nama tampilan item (semua staf); kosongkan untuk kembali ke nama asli. */
+/**
+ * Edit langsung di teks yang sudah tampil: klik teks -> input kecil + simpan/batal.
+ * Semua nilai lain ikut dikirim lewat hidden field, jadi server action tetap utuh.
+ */
+function InlineEditor({
+  saveAction,
+  name,
+  display,
+  defaultValue,
+  hidden,
+  ariaLabel,
+  inputProps,
+  align = "left",
+  displayClassName,
+  inputClassName,
+}: {
+  saveAction: (prev: FormState, formData: FormData) => Promise<FormState>;
+  name: string;
+  display: React.ReactNode;
+  defaultValue: string | number;
+  hidden?: Record<string, string | number>;
+  ariaLabel: string;
+  inputProps?: Omit<React.ComponentProps<"input">, "name" | "defaultValue">;
+  align?: "left" | "right";
+  displayClassName?: string;
+  inputClassName?: string;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  function handleSubmit(formData: FormData) {
+    setEditing(false);
+    setError(null);
+    startTransition(async () => {
+      const result = await saveAction(INITIAL, formData);
+      if (!result.ok) {
+        setError(result.message ?? "Perubahan gagal disimpan.");
+        setEditing(true);
+      }
+    });
+  }
+
+  const alignClass = align === "right" ? "justify-end text-right" : "justify-start text-left";
+
+  if (!editing) {
+    return (
+      <div>
+        <button
+          type="button"
+          onClick={() => {
+            setError(null);
+            setEditing(true);
+          }}
+          title={`Klik untuk mengubah ${ariaLabel}`}
+          aria-label={`Ubah ${ariaLabel}`}
+          className={cn(
+            "rounded-sm underline decoration-muted-foreground/40 decoration-dotted underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50",
+            displayClassName,
+          )}
+        >
+          {display}
+        </button>
+        {error && (
+          <p role="alert" className={cn("text-destructive mt-1 text-xs", alignClass)}>
+            {error}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <form
+      action={handleSubmit}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          setEditing(false);
+        }
+      }}
+    >
+      {hidden &&
+        Object.entries(hidden).map(([key, value]) => (
+          <input key={key} type="hidden" name={key} value={value} />
+        ))}
+      <div className={cn("flex items-center gap-1", alignClass)}>
+        <Input
+          name={name}
+          defaultValue={defaultValue}
+          autoFocus
+          aria-label={ariaLabel}
+          className={cn("h-7 text-xs", inputClassName)}
+          {...inputProps}
+        />
+        <Button type="submit" size="icon" variant="ghost" aria-label={`Simpan ${ariaLabel}`}>
+          <Save className="size-3.5" />
+        </Button>
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          onClick={() => setEditing(false)}
+          aria-label="Batal"
+        >
+          <X className="size-3.5" />
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className={cn("text-destructive mt-1 text-xs", alignClass)}>
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** Nama tampilan item (semua staf); kosongkan untuk kembali ke nama asli. */
 export function InvoiceItemLabelEditor({
   itemId,
   label,
@@ -604,45 +722,50 @@ export function InvoiceItemLabelEditor({
   label: string | null;
   description: string;
 }) {
-  const [state, action, pending] = useActionState(renameInvoiceItemAction, INITIAL);
-
   return (
-    <form action={action} className="space-y-1">
-      <input type="hidden" name="item_id" value={itemId} />
-      <div className="flex items-center justify-end gap-1">
-        <Input
-          name="label"
-          defaultValue={label ?? ""}
-          placeholder={description}
-          maxLength={160}
-          aria-label={`Nama tampilan untuk ${description}`}
-          className="h-7 w-48 text-xs"
-        />
-        <Button
-          type="submit"
-          size="icon"
-          variant="ghost"
-          disabled={pending}
-          aria-label="Simpan nama tampilan"
-        >
-          <Save className="size-3.5" />
-        </Button>
-      </div>
-      {state.errors?.label && <FieldError error={state.errors.label} />}
-      {state.message && (
-        <p
-          role="alert"
-          className={cn("text-right text-xs", state.ok ? "text-primary" : "text-destructive")}
-        >
-          {state.message}
-        </p>
-      )}
-    </form>
+    <InlineEditor
+      saveAction={renameInvoiceItemAction}
+      name="label"
+      display={label ?? description}
+      defaultValue={label ?? ""}
+      hidden={{ item_id: itemId }}
+      ariaLabel="nama item"
+      inputProps={{ maxLength: 160, placeholder: description }}
+      displayClassName="font-medium"
+      inputClassName="w-48"
+    />
   );
 }
 
-/** Ubah harga/jumlah satu item + hapus item. */
-export function InvoiceItemEditor({
+/** Harga satuan item (kasir). Jumlah saat ini ikut dikirim. */
+export function InvoiceItemPriceEditor({
+  itemId,
+  unitPrice,
+  quantity,
+  display,
+}: {
+  itemId: string;
+  unitPrice: number;
+  quantity: number;
+  display: React.ReactNode;
+}) {
+  return (
+    <InlineEditor
+      saveAction={updateInvoiceItemAction}
+      name="unit_price"
+      display={display}
+      defaultValue={unitPrice}
+      hidden={{ item_id: itemId, quantity }}
+      ariaLabel="harga satuan"
+      align="right"
+      inputProps={{ type: "number", min: 0, step: 1, inputMode: "numeric" }}
+      inputClassName="w-24 text-right tabular-nums"
+    />
+  );
+}
+
+/** Jumlah item (kasir). Item obat terkunci karena stok sudah dipotong. */
+export function InvoiceItemQuantityEditor({
   itemId,
   unitPrice,
   quantity,
@@ -651,83 +774,64 @@ export function InvoiceItemEditor({
   itemId: string;
   unitPrice: number;
   quantity: number;
-  /** Item obat: jumlah mengikuti stok yang sudah dipotong. */
   stockLocked?: boolean;
 }) {
-  const [state, action, pending] = useActionState(updateInvoiceItemAction, INITIAL);
-  const [removeState, removeAction, removePending] = useActionState(
-    removeInvoiceItemAction,
-    INITIAL,
-  );
+  if (stockLocked) {
+    return (
+      <span
+        className="text-muted-foreground"
+        title="Jumlah item obat terkunci karena stok sudah dipotong. Hapus item untuk mengembalikan stok."
+      >
+        {quantity}
+      </span>
+    );
+  }
 
   return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-end gap-1">
-        <form action={action} className="flex items-center gap-1">
-          <input type="hidden" name="item_id" value={itemId} />
-          <Input
-            name="unit_price"
-            type="number"
-            min={0}
-            step={1}
-            inputMode="numeric"
-            defaultValue={unitPrice}
-            aria-label="Harga satuan"
-            className="h-7 w-24 text-right tabular-nums"
-          />
-          <span className="text-muted-foreground text-xs">×</span>
-          <Input
-            name="quantity"
-            type="number"
-            min={1}
-            max={999}
-            step={1}
-            inputMode="numeric"
-            defaultValue={quantity}
-            readOnly={stockLocked}
-            aria-label={stockLocked ? "Jumlah terkunci" : "Jumlah"}
-            title={
-              stockLocked
-                ? "Jumlah item obat terkunci karena stok sudah dipotong. Hapus item untuk mengembalikan stok."
-                : undefined
-            }
-            className={cn(
-              "h-7 w-14 text-right tabular-nums",
-              stockLocked && "text-muted-foreground bg-muted/50",
-            )}
-          />
-          <Button type="submit" size="icon" variant="ghost" disabled={pending} aria-label="Simpan item">
-            <Save className="size-3.5" />
-          </Button>
-        </form>
+    <InlineEditor
+      saveAction={updateInvoiceItemAction}
+      name="quantity"
+      display={quantity}
+      defaultValue={quantity}
+      hidden={{ item_id: itemId, unit_price: unitPrice }}
+      ariaLabel="jumlah"
+      align="right"
+      inputProps={{ type: "number", min: 1, max: 999, step: 1, inputMode: "numeric" }}
+      inputClassName="w-16 text-right tabular-nums"
+    />
+  );
+}
 
-        <form action={removeAction}>
-          <input type="hidden" name="item_id" value={itemId} />
-          <Button
-            type="submit"
-            size="icon"
-            variant="ghost"
-            disabled={removePending}
-            aria-label={stockLocked ? "Hapus item dan kembalikan stok" : "Hapus item"}
-            title={stockLocked ? "Hapus item dan kembalikan stok" : "Hapus item"}
-            className="text-destructive hover:text-destructive"
-          >
-            <Trash2 className="size-3.5" />
-          </Button>
-        </form>
-      </div>
-      {(state.message || removeState.message) && (
-        <p
-          role="alert"
-          className={cn(
-            "text-right text-xs",
-            state.ok || removeState.ok ? "text-primary" : "text-destructive",
-          )}
-        >
-          {state.message || removeState.message}
+/** Hapus item; item obat sekaligus mengembalikan stok. */
+export function InvoiceItemRemoveButton({
+  itemId,
+  stockLocked = false,
+}: {
+  itemId: string;
+  stockLocked?: boolean;
+}) {
+  const [state, action, pending] = useActionState(removeInvoiceItemAction, INITIAL);
+
+  return (
+    <form action={action}>
+      <input type="hidden" name="item_id" value={itemId} />
+      <Button
+        type="submit"
+        size="icon"
+        variant="ghost"
+        disabled={pending}
+        aria-label={stockLocked ? "Hapus item dan kembalikan stok" : "Hapus item"}
+        title={stockLocked ? "Hapus item dan kembalikan stok" : "Hapus item"}
+        className="text-destructive hover:text-destructive"
+      >
+        <Trash2 className="size-3.5" />
+      </Button>
+      {state.message && !state.ok && (
+        <p role="alert" className="text-destructive text-right text-xs">
+          {state.message}
         </p>
       )}
-    </div>
+    </form>
   );
 }
 
