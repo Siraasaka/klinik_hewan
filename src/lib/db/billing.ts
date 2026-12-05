@@ -84,6 +84,7 @@ export type RevenuePaymentRow = {
   paid_at: string;
   service_id: string | null;
   doctor_id: string | null;
+  drugs: Array<{ name: string; quantity: number }>;
 };
 
 export type RevenueReport = {
@@ -91,7 +92,6 @@ export type RevenueReport = {
   to: string;
   payments: RevenuePaymentRow[];
   total: number;
-  byPeriod: Array<{ period: string; total: number }>;
 };
 
 export type RevenueReportOptions = {
@@ -99,7 +99,6 @@ export type RevenueReportOptions = {
   to: string;
   serviceId?: string;
   doctorId?: string;
-  groupBy?: "day" | "month";
 };
 
 const INVOICE_COLUMNS =
@@ -268,15 +267,33 @@ export async function getRevenueReport(options: RevenueReportOptions): Promise<R
     paid_at: string | null;
   }>;
   const invoiceIds = [...new Set(rows.map((row) => row.invoice_id))];
-  if (invoiceIds.length === 0) return { from: options.from, to: options.to, payments: [], total: 0, byPeriod: [] };
+  if (invoiceIds.length === 0) return { from: options.from, to: options.to, payments: [], total: 0 };
 
   const { data: invoices, error: invoiceError } = await supabase
     .from("invoices")
-    .select("id, number, visit_id, visits(service_id, doctor_id)")
+    .select("id, number, visit_id, visits(service_id, doctor_id), invoice_items(description, quantity, ref_type)")
     .in("id", invoiceIds);
   if (invoiceError) throw new Error(`Gagal memuat invoice laporan: ${invoiceError.message}`);
-  const invoiceRows = (invoices ?? []) as unknown as Array<{ id: string; number: string; visits: Array<{ service_id: string | null; doctor_id: string | null }> }>;
-  const invoiceMap = new Map(invoiceRows.map((invoice) => [invoice.id, { ...invoice, visit: invoice.visits[0] ?? null }]));
+  const invoiceRows = (invoices ?? []) as unknown as Array<{
+    id: string;
+    number: string;
+    visits: Array<{ service_id: string | null; doctor_id: string | null }> | null;
+    invoice_items: Array<{ description: string; quantity: number; ref_type: string | null }> | null;
+  }>;
+  const invoiceMap = new Map(invoiceRows.map((invoice) => [
+    invoice.id,
+    {
+      number: invoice.number,
+      visit: invoice.visits?.[0] ?? null,
+      // Hanya item resep yang dihitung sebagai pemakaian obat.
+      drugs: (invoice.invoice_items ?? [])
+        .filter((item) => item.ref_type === "prescription_item")
+        .map((item) => ({
+          name: item.description.replace(/^Obat:\s*/i, ""),
+          quantity: item.quantity,
+        })),
+    },
+  ]));
   const result = rows.map((row) => {
     if (!row.paid_at) throw new Error("Tanggal pembayaran tidak valid.");
     const invoice = invoiceMap.get(row.invoice_id);
@@ -289,15 +306,10 @@ export async function getRevenueReport(options: RevenueReportOptions): Promise<R
       amount: assertRevenueAmount(row.amount),
       method: row.method,
       paid_at: row.paid_at,
+      drugs: invoice?.drugs ?? [],
     };
   }).filter((row) => (!options.serviceId || row.service_id === options.serviceId) && (!options.doctorId || row.doctor_id === options.doctorId));
-  const byPeriod = new Map<string, number>();
-  for (const row of result) {
-    const date = new Date(row.paid_at).toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
-    const period = options.groupBy === "month" ? date.slice(0, 7) : date;
-    byPeriod.set(period, (byPeriod.get(period) ?? 0) + row.amount);
-  }
-  return { from: options.from, to: options.to, payments: result, total: sumRevenue(result.map((row) => row.amount)), byPeriod: [...byPeriod].sort(([a], [b]) => a.localeCompare(b)).map(([period, total]) => ({ period, total })) };
+  return { from: options.from, to: options.to, payments: result, total: sumRevenue(result.map((row) => row.amount)) };
 }
 
 export async function listRevenueFilters(): Promise<{ services: Array<{ id: string; name: string }>; doctors: Array<{ id: string; full_name: string }> }> {

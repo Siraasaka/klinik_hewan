@@ -2057,7 +2057,38 @@ Rencana yang ditunda (ingatkan owner):
 - Backup Free: `pg_dump` terjadwal + salinan bucket; tanpa Docker pakai
   `pg_dump` langsung. Butuh connection string DB; belum dijalankan.
 
-## M4.34 — Redesain Jadwal + inbox booking ke Antrean (5 Des 2026)
+## M4.34 — Perbaikan tour & onboarding klien (5 Des 2026)
+
+- Mesin tour generik `src/components/product-tour.tsx`: target discroll ke area
+  terlihat sebelum diukur (memperbaiki grup Pengaturan yang tersembunyi di
+  sidebar), elemen `display:none` diabaikan, dan kartu bisa ditempatkan di atas
+  bottom nav.
+- `staff-tour.tsx` memakai mesin generik. Di HP, langkah menyorot tombol
+  hamburger lalu menjelaskan isi menu (sidebar tidak dirender saat sheet tutup).
+- `client-tour.tsx` baru: 5 langkah portal (kunjungan berikutnya, hewan saya,
+  navigasi, tagihan, kabar), storage key terpisah, tombol putar ulang di header
+  portal. Kartu mobile di atas bottom nav.
+- Tanpa migrasi/RLS. Verifikasi `npm run check` hijau (384 test, 69/69 SQL,
+  2 warning lama).
+
+## M4.35 — Redesain laporan pendapatan (5 Des 2026)
+
+- Halaman `/admin/laporan` kini satu sumber data lewat `getRevenueView`
+  (`src/lib/db/revenue.ts` + `src/lib/domain/revenue-view.ts`), dipakai halaman,
+  CSV, dan PDF sehingga pencarian/filter/total identik.
+- Default **Bulanan**; mode Harian/Bulanan/Tahunan lewat popover filter, dengan
+  pencarian live ber-debounce yang hanya menyaring periode terpilih. Chip hanya
+  muncul saat filter benar-benar aktif, di bawah baris pencarian.
+- Grafik tren menjadi area chart (Recharts) dengan sumbu ringkas; dua donut
+  berdampingan: pendapatan per layanan (rupiah) dan pemakaian obat dari item
+  resep invoice (jumlah). Kartu "Pendapatan per dokter" dihapus, filternya tetap.
+- CSV menambah kolom Layanan/Dokter dan menghormati `q`. PDF A4 kini memuat
+  ringkasan, area chart, dua donut vektor, tabel multi-halaman, dan nomor
+  halaman; matematika grafik di `src/lib/pdf/report-charts.ts` + test.
+- Tanpa migrasi, tanpa dependency baru. `npm run check` hijau (407 test / 37
+  file, 69/69 SQL, 2 warning lama). E2E `tests/e2e/laporan.spec.ts` lulus.
+
+## M4.36 — Redesain Jadwal + inbox booking ke Antrean (5 Des 2026)
 
 Branch `feat/redesain-jadwal` di worktree terpisah. Perubahan UI saja, tanpa migrasi.
 
@@ -2068,16 +2099,22 @@ Branch `feat/redesain-jadwal` di worktree terpisah. Perubahan UI saja, tanpa mig
   sheet "Tinjau permintaan" berisi kartu permintaan dan form keputusan.
   `decideBookingAction` dan `DecisionForm` pindah ke modul Antrean.
 - Bagian "Keputusan terakhir" dihapus; riwayatnya sudah ada di Audit log.
+- Review UX: tombol **Nonaktifkan** shift dikembalikan (ikon di sel grid desktop,
+  teks di daftar HP); kartu "Perlu perhatian" di `/admin` kini menaut ke Antrean;
+  test E2E `visit-to-receipt.spec.ts` memakai sheet Antrean + atribut
+  `data-booking-reference`.
 
 Verifikasi 5 Des 2026:
 
 | Cek | Hasil |
 |---|---|
-| `npm run check` | hijau; 384 test / 34 file, 69/69 SQL valid, 2 warning lama |
-| Visual | screenshot 1440 px + 390 px: praktik, libur, antrean, sheet keputusan |
+| `npm run check` | hijau; 407 test / 37 file, 69/69 SQL valid, 2 warning lama |
+| Visual dev (`npm run dev -- --port 3005`) | 1440 px + 390 px: praktik, libur, antrean; tanpa overflow horizontal, tanpa error konsol |
 | Data uji | 1 booking pending disisipkan untuk screenshot lalu dihapus kembali |
 
 Catatan:
 
 - Booking pending hanya terlihat oleh admin/resepsionis (bukan dokter).
 - Sheet keputusan belum menutup otomatis setelah simpan (isu lama, bukan regresi).
+- E2E `visit-to-receipt.spec.ts` sudah disesuaikan tetapi belum dijalankan ulang
+  (butuh data live); jalankan sebelum rilis bila alur booking ingin diverifikasi.

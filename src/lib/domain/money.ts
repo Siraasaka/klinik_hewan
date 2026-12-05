@@ -30,6 +30,17 @@ export function formatRupiah(value: number): string {
   }).format(toRupiah(value));
 }
 
+/** Nominal ringkas untuk sumbu grafik dan tengah donut: Rp 12,95 jt. */
+export function formatRupiahCompact(value: number): string {
+  const amount = toRupiah(value);
+  const short = (divisor: number) =>
+    (amount / divisor).toLocaleString("id-ID", { maximumFractionDigits: 2 });
+  if (amount >= 1_000_000_000) return `Rp ${short(1_000_000_000)} M`;
+  if (amount >= 1_000_000) return `Rp ${short(1_000_000)} jt`;
+  if (amount >= 1_000) return `Rp ${Math.round(amount / 1_000)} rb`;
+  return `Rp ${amount}`;
+}
+
 export type InvoiceLine = {
   unitPrice: number;
   quantity: number;
