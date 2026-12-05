@@ -2243,3 +2243,21 @@ awal Farmasi.
 Catatan UX kecil: pesan sukses void tidak tampil karena tombol void ikut
 hilang saat invoice berubah `void`; konfirmasinya adalah badge status
 "Dibatalkan" dan hilangnya kontrol pembayaran.
+
+## M4.40 — Edit inline item invoice (6 Des 2026)
+
+- Nama, harga, dan jumlah item kini diubah **langsung di teks tabel** invoice:
+  klik teks → input kecil + simpan/batal (Enter simpan, Escape batal). Kolom
+  "Ubah" beserta field terpisah dihapus; kolom "Aksi" hanya berisi tombol hapus.
+- Nama item: semua staf (selama invoice belum dibayar). Harga & jumlah: kasir
+  (`admin`/`receptionist`). Jumlah item obat tetap terkunci karena stok sudah
+  dipotong; hapus item untuk mengembalikan stok.
+- Server action tidak berubah: `renameInvoiceItemAction` dan
+  `updateInvoiceItemAction` tetap dipakai; nilai pasangan (mis. `quantity` saat
+  ubah harga) dikirim lewat hidden field. Kegagalan validasi menampilkan pesan
+  di bawah sel dan editor dibuka lagi.
+- Verifikasi klik UI (Edge, `next dev`, admin): ubah nama → harga Rp 75.000 →
+  jumlah 2 (subtotal Rp 150.000) → Escape membatalkan → jumlah 0 ditolak server
+  dengan pesan → hapus item → void. Lulus.
+- `npm run check` hijau (421 test / 38 file, 72/72 SQL, 2 warning lama);
+  `npm run build` sukses (42 route). Invoice uji sudah dihapus dari DB.

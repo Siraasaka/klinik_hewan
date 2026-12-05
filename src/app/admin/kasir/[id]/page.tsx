@@ -26,7 +26,7 @@ import { formatRupiah } from "@/lib/domain/money";
 import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { AddInvoiceItemForm, CompleteVisitButton, InvoiceItemEditor, InvoiceItemLabelEditor, PaymentForm, SellDrugForm, VoidInvoiceButton } from "../forms";
+import { AddInvoiceItemForm, CompleteVisitButton, InvoiceItemLabelEditor, InvoiceItemPriceEditor, InvoiceItemQuantityEditor, InvoiceItemRemoveButton, PaymentForm, SellDrugForm, VoidInvoiceButton } from "../forms";
 import { BackLink } from "@/components/back-link";
 
 export const instant = false;
@@ -192,14 +192,22 @@ export default async function InvoiceDetailPage({
                     <th className="pb-2 pr-4 text-right">Harga</th>
                     <th className="pb-2 pr-4 text-right">Jumlah</th>
                     <th className="pb-2 pr-4 text-right">Subtotal</th>
-                    {editable && <th className="pb-2 text-right">Ubah</th>}
+                    {canEditFinancials && <th className="pb-2 text-right">Aksi</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((item) => (
                     <tr key={item.id} className="border-t align-middle">
                       <td className="py-2.5 pr-4">
-                        <p className="font-medium">{invoiceItemDisplayName(item)}</p>
+                        {editable ? (
+                          <InvoiceItemLabelEditor
+                            itemId={item.id}
+                            label={item.label}
+                            description={item.description}
+                          />
+                        ) : (
+                          <p className="font-medium">{invoiceItemDisplayName(item)}</p>
+                        )}
                         {item.label && (
                           <p className="text-muted-foreground text-xs">Asli: {item.description}</p>
                         )}
@@ -210,7 +218,25 @@ export default async function InvoiceDetailPage({
                         )}
                       </td>
                       <td className="py-2.5 pr-4 text-right tabular-nums">
-                        {item.unit_price === 0 ? (
+                        {canEditFinancials ? (
+                          <InvoiceItemPriceEditor
+                            itemId={item.id}
+                            unitPrice={item.unit_price}
+                            quantity={item.quantity}
+                            display={
+                              item.unit_price === 0 ? (
+                                <span
+                                  className="text-warning"
+                                  title="Belum bertarif — isi harga sebelum menerima pembayaran"
+                                >
+                                  Belum bertarif
+                                </span>
+                              ) : (
+                                formatRupiah(item.unit_price)
+                              )
+                            }
+                          />
+                        ) : item.unit_price === 0 ? (
                           <span className="text-warning" title="Belum bertarif — isi harga sebelum menerima pembayaran">
                             Belum bertarif
                           </span>
@@ -218,27 +244,27 @@ export default async function InvoiceDetailPage({
                           formatRupiah(item.unit_price)
                         )}
                       </td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums">{item.quantity}</td>
+                      <td className="py-2.5 pr-4 text-right tabular-nums">
+                        {canEditFinancials ? (
+                          <InvoiceItemQuantityEditor
+                            itemId={item.id}
+                            unitPrice={item.unit_price}
+                            quantity={item.quantity}
+                            stockLocked={item.ref_type === "drug"}
+                          />
+                        ) : (
+                          item.quantity
+                        )}
+                      </td>
                       <td className="py-2.5 pr-4 text-right font-medium tabular-nums">
                         {formatRupiah(item.line_total)}
                       </td>
-                      {editable && (
-                        <td className="py-2.5">
-                          <div className="space-y-2">
-                            <InvoiceItemLabelEditor
-                              itemId={item.id}
-                              label={item.label}
-                              description={item.description}
-                            />
-                            {canEditFinancials && (
-                              <InvoiceItemEditor
-                                itemId={item.id}
-                                unitPrice={item.unit_price}
-                                quantity={item.quantity}
-                                stockLocked={item.ref_type === "drug"}
-                              />
-                            )}
-                          </div>
+                      {canEditFinancials && (
+                        <td className="py-2.5 text-right">
+                          <InvoiceItemRemoveButton
+                            itemId={item.id}
+                            stockLocked={item.ref_type === "drug"}
+                          />
                         </td>
                       )}
                     </tr>
