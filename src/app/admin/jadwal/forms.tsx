@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/action";
 import type { DoctorOption } from "@/lib/db/public-booking";
 import { WEEKDAY_LABEL } from "@/lib/domain/scheduling";
@@ -13,7 +12,6 @@ import { cn } from "@/lib/utils";
 import {
   createScheduleAction,
   createTimeOffAction,
-  decideBookingAction,
   deleteTimeOffAction,
   toggleScheduleAction,
 } from "./actions";
@@ -206,37 +204,6 @@ export function RowAction({
       {children}
       <Button type="submit" size="sm" variant={variant} disabled={pending}>
         {pending ? "…" : label}
-      </Button>
-      {state.message && !state.ok && (
-        <p role="alert" className="text-destructive w-full text-right text-xs">
-          {state.message}
-        </p>
-      )}
-    </form>
-  );
-}
-
-/** Keputusan booking: catatan + pilihan status dalam satu form. */
-export function DecisionForm({ id }: { id: string }) {
-  const [state, action, pending] = useActionState(decideBookingAction, INITIAL);
-
-  return (
-    <form action={action} className="flex flex-wrap items-center justify-end gap-1.5">
-      <input type="hidden" name="id" value={id} />
-      <Textarea
-        name="note"
-        rows={1}
-        placeholder="Catatan (opsional)"
-        aria-label="Catatan keputusan"
-        className="min-h-8 w-40 py-1 text-xs"
-      />
-      <NativeSelect name="decision" defaultValue="confirm" aria-label="Keputusan" className="w-32">
-        <option value="confirm">Konfirmasi</option>
-        <option value="reject">Tolak</option>
-        <option value="cancel">Batalkan</option>
-      </NativeSelect>
-      <Button type="submit" size="sm" disabled={pending}>
-        {pending ? "…" : "Simpan"}
       </Button>
       {state.message && !state.ok && (
         <p role="alert" className="text-destructive w-full text-right text-xs">

@@ -4,11 +4,6 @@ import { revalidatePath } from "next/cache";
 import { fail, fieldErrors, type FormState, guardStaff, text } from "@/lib/action";
 import { writeAudit } from "@/lib/auth/audit";
 import {
-  confirmBooking,
-  decideBookingRequest,
-  type BookingStatus,
-} from "@/lib/db/bookings";
-import {
   deleteTimeOff,
   insertScheduleRule,
   insertTimeOff,
@@ -20,7 +15,6 @@ import type { StaffRole } from "@/lib/nav";
 
 const PATH = "/admin/jadwal";
 const SCHEDULE_WRITERS: StaffRole[] = ["admin"];
-const BOOKING_WRITERS: StaffRole[] = ["admin", "receptionist"];
 
 export async function createScheduleAction(
   _prev: FormState,
@@ -176,87 +170,4 @@ export async function deleteTimeOffAction(
 
   revalidatePath(PATH);
   return { ok: true, message: "Jam libur dihapus, slot kembali tersedia." };
-}
-
-const DECISIONS: Record<string, Extract<BookingStatus, "confirmed" | "rejected" | "cancelled">> = {
-  confirm: "confirmed",
-  reject: "rejected",
-  cancel: "cancelled",
-};
-
-export async function decideBookingAction(
-  _prev: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  const g = await guardStaff(BOOKING_WRITERS, PATH);
-  if ("error" in g) return g.error;
-
-  const id = text(formData, "id");
-  if (!idSchema.safeParse(id).success) {
-    return fail(PATH, { ok: false, message: "Permintaan booking tidak valid." });
-  }
-
-  const status = DECISIONS[text(formData, "decision")];
-  if (!status) return fail(PATH, { ok: false, message: "Keputusan tidak dikenal." });
-
-  const note = text(formData, "note").trim().slice(0, 300) || null;
-
-  // Konfirmasi booking wajib membuat kunjungan (source 'public') sekaligus
-  // menautkannya. Semua langkahnya ada di satu transaksi database.
-  if (status === "confirmed") {
-    try {
-      const result = await confirmBooking(id, note);
-
-      await writeAudit({
-        actorId: g.staff.id,
-        actorRole: g.staff.role,
-        action: "visit.create",
-        entityType: "visits",
-        entityId: result.visitId,
-        after: { source: "public", status: "confirmed" },
-      });
-
-      revalidatePath(PATH);
-      revalidatePath("/admin/antrean");
-      return {
-        ok: true,
-        message: "Booking dikonfirmasi dan kunjungan dibuat. Hubungi klien lewat WhatsApp.",
-      };
-    } catch (error) {
-      console.error("[booking.confirm]", error);
-      const message =
-        error instanceof Error && error.message.includes("sudah diputuskan")
-          ? error.message
-          : "Gagal mengonfirmasi booking. Coba lagi.";
-      return fail(PATH, { ok: false, message });
-    }
-  }
-
-  let updated;
-  try {
-    updated = await decideBookingRequest(id, status, g.staff.id, note);
-  } catch (error) {
-    console.error("[booking.decide]", error);
-    const message =
-      error instanceof Error && error.message.includes("sudah diputuskan")
-        ? error.message
-        : "Gagal menyimpan keputusan. Coba lagi.";
-    return fail(PATH, { ok: false, message });
-  }
-
-  await writeAudit({
-    actorId: g.staff.id,
-    actorRole: g.staff.role,
-    action: "booking.decide",
-    entityType: "booking_requests",
-    entityId: id,
-    before: { status: "pending" },
-    after: { status: updated.status, note },
-  });
-
-  revalidatePath(PATH);
-  return {
-    ok: true,
-    message: status === "rejected" ? "Booking ditolak." : "Booking dibatalkan.",
-  };
 }

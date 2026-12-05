@@ -2056,3 +2056,28 @@ Rencana yang ditunda (ingatkan owner):
   persisten.
 - Backup Free: `pg_dump` terjadwal + salinan bucket; tanpa Docker pakai
   `pg_dump` langsung. Butuh connection string DB; belum dijalankan.
+
+## M4.34 — Redesain Jadwal + inbox booking ke Antrean (5 Des 2026)
+
+Branch `feat/redesain-jadwal` di worktree terpisah. Perubahan UI saja, tanpa migrasi.
+
+- `/admin/jadwal` ditulis ulang: tab **Jadwal praktik** / **Libur & cuti**,
+  ringkasan hari ini, grid dokter × hari Senin–Minggu (kolom hari ini disorot),
+  daftar per hari untuk layar kecil, kartu jadwal nonaktif, daftar libur mendatang.
+- Permintaan booking pindah dari Jadwal ke `/admin/antrean`: strip peringatan +
+  sheet "Tinjau permintaan" berisi kartu permintaan dan form keputusan.
+  `decideBookingAction` dan `DecisionForm` pindah ke modul Antrean.
+- Bagian "Keputusan terakhir" dihapus; riwayatnya sudah ada di Audit log.
+
+Verifikasi 5 Des 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 384 test / 34 file, 69/69 SQL valid, 2 warning lama |
+| Visual | screenshot 1440 px + 390 px: praktik, libur, antrean, sheet keputusan |
+| Data uji | 1 booking pending disisipkan untuk screenshot lalu dihapus kembali |
+
+Catatan:
+
+- Booking pending hanya terlihat oleh admin/resepsionis (bukan dokter).
+- Sheet keputusan belum menutup otomatis setelah simpan (isu lama, bukan regresi).

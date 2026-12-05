@@ -6,6 +6,7 @@ import { CalendarCheck, PawPrint } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/action";
 import type { DoctorOption } from "@/lib/db/public-booking";
 import type { OwnerPetOption } from "@/lib/db/patients";
@@ -21,7 +22,7 @@ import {
 } from "@/lib/domain/patient";
 import { wibClock } from "@/lib/domain/scheduling";
 import { cn } from "@/lib/utils";
-import { checkInAction, triageAction } from "./actions";
+import { checkInAction, decideBookingAction, triageAction } from "./actions";
 
 const INITIAL: FormState = { ok: false };
 
@@ -569,6 +570,37 @@ export function TriageForm({
           {pending ? "Menyimpan…" : "Simpan tanda vital"}
         </Button>
       </div>
+    </form>
+  );
+}
+
+/** Keputusan permintaan booking: catatan + status dalam satu form. */
+export function DecisionForm({ id }: { id: string }) {
+  const [state, action, pending] = useActionState(decideBookingAction, INITIAL);
+
+  return (
+    <form action={action} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+      <input type="hidden" name="id" value={id} />
+      <Textarea
+        name="note"
+        rows={1}
+        placeholder="Catatan (opsional)"
+        aria-label="Catatan keputusan"
+        className="col-span-2 min-h-8 py-1 text-xs"
+      />
+      <NativeSelect name="decision" defaultValue="confirm" aria-label="Keputusan">
+        <option value="confirm">Konfirmasi</option>
+        <option value="reject">Tolak</option>
+        <option value="cancel">Batalkan</option>
+      </NativeSelect>
+      <Button type="submit" size="sm" disabled={pending}>
+        {pending ? "…" : "Simpan"}
+      </Button>
+      {state.message && !state.ok && (
+        <p role="alert" className="text-destructive col-span-2 text-xs">
+          {state.message}
+        </p>
+      )}
     </form>
   );
 }
