@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import {
   AlertTriangle,
   ArrowRight,
+  Building2,
   CalendarClock,
   CircleCheck,
   Download,
@@ -33,15 +34,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getSession } from "@/lib/auth/session";
+import { getClinicProfile } from "@/lib/db/clinic";
 import { getRevenueReport, listInvoiceSummaries } from "@/lib/db/billing";
 import { listBookingRequests } from "@/lib/db/bookings";
 import { listExpiringBatches } from "@/lib/db/inventory";
 import { listQueueRows } from "@/lib/db/queue";
 import { listVaccineDue } from "@/lib/db/vaccinations";
 import { auditPurgeNotice } from "@/lib/domain/audit";
+import { clinicProfileStatus } from "@/lib/domain/clinic-profile";
 import { formatRupiah } from "@/lib/domain/money";
 import { todayWib } from "@/lib/domain/scheduling";
 import { ACTIVE_QUEUE_STATUSES, type VisitStatus } from "@/lib/domain/visit-status";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 
 const DATE_LABEL = new Intl.DateTimeFormat("id-ID", {
   weekday: "long",
@@ -194,6 +198,10 @@ export default async function AdminDashboardPage() {
     getSession(),
   ]);
   const purge = session?.staff?.role === "admin" ? auditPurgeNotice(today) : null;
+  const clinicStatus =
+    session?.staff?.role === "admin" && isSupabaseConfigured()
+      ? clinicProfileStatus(await getClinicProfile())
+      : null;
 
   const activeQueue = queue.filter((row) =>
     ACTIVE_QUEUE_STATUSES.includes(row.status as VisitStatus),
@@ -244,6 +252,32 @@ export default async function AdminDashboardPage() {
           </Link>
         </Button>
       </div>
+
+      {clinicStatus && !clinicStatus.complete && (
+        <Card
+          data-tour="admin-clinic-setup"
+          className="border-primary/30 bg-primary/5 flex-row flex-wrap items-center gap-3 px-4 py-3"
+        >
+          <span className="bg-primary/10 text-primary grid size-9 shrink-0 place-items-center rounded-lg">
+            <Building2 className="size-4" />
+          </span>
+          <div className="min-w-48 flex-1">
+            <p className="text-sm font-medium">
+              Langkah pertama: lengkapi informasi klinik
+            </p>
+            <p className="text-muted-foreground text-xs">
+              Belum lengkap: {clinicStatus.missing.join(", ")}. Data ini dipakai
+              di landing page, struk, dan pesan WA.
+            </p>
+          </div>
+          <Button asChild size="sm">
+            <Link href="/admin/pengaturan?tab=profil">
+              Lengkapi sekarang
+              <ArrowRight className="size-4" />
+            </Link>
+          </Button>
+        </Card>
+      )}
 
       {purge && (
         <Card className="border-warning/40 bg-warning/5 flex-row flex-wrap items-center gap-3 px-4 py-3">

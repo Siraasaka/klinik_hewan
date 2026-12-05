@@ -2118,3 +2118,37 @@ Catatan:
 - Sheet keputusan belum menutup otomatis setelah simpan (isu lama, bukan regresi).
 - E2E `visit-to-receipt.spec.ts` sudah disesuaikan tetapi belum dijalankan ulang
   (butuh data live); jalankan sebelum rilis bila alur booking ingin diverifikasi.
+
+## M4.37 — Tour dinamis per peran & callout info klinik (5 Des 2026)
+
+Tanpa migrasi/RLS. Kartu tour kini mencari ruang di sekitar target, bukan
+selalu di bawah tengah.
+
+- `src/lib/domain/tour-placement.ts` (+ test): pilih sisi kanan/atas/bawah/kiri
+  yang muat dan tidak menimpa target; fallback memakai ruang terbesar.
+- `product-tour.tsx`: posisi fixed dihitung dari rect target, ukuran kartu
+  diukur ulang, sheet menu HP dibuka lewat event, langkah tanpa target bisa
+  dilewati, dan tour ditutup bila pengguna berpindah halaman. Langkah yang
+  menunggu konten memakai penanda `data-tour-loading` pada skeleton admin/portal.
+- `staff-tour.tsx`: langkah per peran (admin/dokter/resepsionis/paramedis)
+  menyorot item menu asli. Key naik ke `klinik-tour-v3:`.
+- `app-sidebar.tsx` + `admin-topbar.tsx`: `data-tour` per item dan listener
+  `klinik-tour:sidebar` untuk membuka/menutup sheet. Saat tur aktif sheet
+  memakai `modal={false}` dan menolak dismiss dari luar agar kartu bisa diklik.
+- `client-tour.tsx`: langkah per item nav portal (Booking, Kabar, Tagihan,
+  Akun), kartu otomatis di atas bottom nav. Key `klinik-tour-client-v2:`.
+- `clinic-profile.ts`: `clinicProfileStatus` + test. Dashboard admin menampilkan
+  callout "Lengkapi informasi klinik" (nama/alamat/kontak/jam buka) dan tour
+  admin memakai callout itu sebagai langkah pertama.
+
+Verifikasi 5 Des 2026:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 415 test / 38 file, 69/69 SQL valid, 2 warning lama |
+| `npm run build` | sukses; 42 route |
+| Playwright HP 390×844 | admin 7 langkah (callout + 6 menu) & klien 6 langkah; sheet menu terbuka; tidak ada target tertutup kartu; tanpa page error |
+| Playwright desktop 1280×900 | kartu di kanan sidebar, tidak menimpa item menu |
+
+Sudah diuji headless Edge; tetap uji perangkat fisik 390×844 dan 360×640
+sebelum rilis.

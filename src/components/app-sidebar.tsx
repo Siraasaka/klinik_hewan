@@ -166,6 +166,7 @@ export function AppSidebar({
                     <li key={itemKey}>
                       {item.href ? (
                         <div
+                          data-tour={`nav:${itemKey}`}
                           className={cn(
                             "flex items-center rounded-lg transition-colors",
                             parentActive
@@ -205,6 +206,7 @@ export function AppSidebar({
                           aria-expanded={open}
                           aria-controls={submenuId}
                           aria-label={`${open ? "Tutup" : "Buka"} submenu ${item.label}`}
+                          data-tour={`nav:${itemKey}`}
                           className={cn(
                             "flex h-10 w-full items-center gap-3 rounded-lg px-3 text-sm transition-colors",
                             parentActive
@@ -238,6 +240,7 @@ export function AppSidebar({
                                 <Link
                                   href={child.href}
                                   onClick={onNavigate}
+                                  data-tour={`nav:${child.href}`}
                                   aria-current={
                                     isActive ? "page" : undefined
                                   }
@@ -266,6 +269,7 @@ export function AppSidebar({
                     <Link
                       href={item.href}
                       onClick={onNavigate}
+                      data-tour={`nav:${itemKey}`}
                       aria-current={active ? "page" : undefined}
                       className={cn(
                         "flex h-10 items-center gap-3 rounded-lg px-3 text-sm transition-colors",
