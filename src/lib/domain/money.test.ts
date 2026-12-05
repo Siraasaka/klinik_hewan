@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeInvoiceTotals,
   formatRupiah,
+  formatRupiahCompact,
   MoneyError,
   outstanding,
   toRupiah,
@@ -23,6 +24,14 @@ describe("toRupiah", () => {
 describe("formatRupiah", () => {
   it("memformat dengan pemisah ribuan Indonesia", () => {
     expect(formatRupiah(4215000).replace(/\u00a0/g, " ")).toBe("Rp 4.215.000");
+  });
+});
+
+describe("formatRupiahCompact", () => {
+  it("meringkas jutaan, ribuan, dan nominal kecil", () => {
+    expect(formatRupiahCompact(12_950_000).replace(/\u00a0/g, " ")).toBe("Rp 12,95 jt");
+    expect(formatRupiahCompact(425_000).replace(/\u00a0/g, " ")).toBe("Rp 425 rb");
+    expect(formatRupiahCompact(500).replace(/\u00a0/g, " ")).toBe("Rp 500");
   });
 });
 
