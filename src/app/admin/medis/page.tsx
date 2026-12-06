@@ -1,11 +1,11 @@
 import { connection } from "next/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Search, FileText, ShieldAlert } from "lucide-react";
+import { FileText, ShieldAlert } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/pagination";
+import { SearchField } from "@/components/search-field";
 import {
   Table,
   TableBody,
@@ -116,19 +116,14 @@ async function ArchivePage({
         ))}
       </div>
 
-      <form action="/admin/medis" className="flex max-w-md items-center gap-2">
-        {archived && <input type="hidden" name="arsip" value="1" />}
-        <Input
-          name="q"
-          defaultValue={q}
-          placeholder="Cari nama hewan atau klien"
-          aria-label="Cari arsip rekam medis"
-        />
-        <Button type="submit" variant="outline">
-          <Search className="size-4" />
-          Cari
-        </Button>
-      </form>
+      <SearchField
+        q={q}
+        action="/admin/medis"
+        params={{ arsip: archived ? "1" : "" }}
+        placeholder="Cari nama hewan atau klien"
+        ariaLabel="Cari arsip rekam medis"
+        className="max-w-md"
+      />
 
       {rows.length === 0 ? (
         <Card>

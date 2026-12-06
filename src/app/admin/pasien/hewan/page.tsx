@@ -1,11 +1,10 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowRight, PawPrint, Search, Trash2 } from "lucide-react";
+import { ArrowRight, PawPrint, Trash2 } from "lucide-react";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
+import { SearchField } from "@/components/search-field";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { requireStaff } from "@/lib/auth/session";
 import { listOwners, listPetsForAdmin } from "@/lib/db/patients";
 import { PET_SPECIES_LABEL, type PetSpecies } from "@/lib/domain/patient";
@@ -41,24 +40,13 @@ export default async function HewanPage({
         {canWrite && <NewPetSheet owners={owners} />}
       </PageHeader>
 
-      <form action="/admin/pasien/hewan" method="get" className="flex flex-wrap gap-2">
-        <Input
-          name="q"
-          defaultValue={q}
-          placeholder="Cari nama hewan, klien, atau nomor WhatsApp…"
-          aria-label="Cari hewan"
-          className="max-w-sm"
-        />
-        <Button type="submit" variant="outline">
-          <Search className="size-4" />
-          Cari
-        </Button>
-        {q && (
-          <Button variant="ghost" asChild>
-            <Link href="/admin/pasien/hewan">Reset</Link>
-          </Button>
-        )}
-      </form>
+      <SearchField
+        q={q}
+        action="/admin/pasien/hewan"
+        placeholder="Cari nama hewan, klien, atau nomor WhatsApp…"
+        ariaLabel="Cari hewan"
+        className="max-w-sm"
+      />
 
       <Card>
         <CardContent className="px-0">

@@ -2,10 +2,11 @@
 
 import { useActionState, useState } from "react";
 import type { ReactNode } from "react";
-import { CalendarCheck, PawPrint } from "lucide-react";
+import { CalendarCheck, ChevronDown, PawPrint } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/action";
 import type { DoctorOption } from "@/lib/db/public-booking";
@@ -113,6 +114,117 @@ function DoctorSelect({ doctors }: { doctors: DoctorOption[] }) {
         </option>
       ))}
     </NativeSelect>
+  );
+}
+
+/** Label satu baris: nama hewan (spesies) · nama pemilik. */
+function petLabel(row: OwnerPetOption) {
+  return `${row.pet_name} (${PET_SPECIES_LABEL[row.species as PetSpecies] ?? row.species}) · ${row.client_name}`;
+}
+
+/**
+ * Pilih hewan dengan pencarian nama hewan, nama pemilik, atau no HP pemilik.
+ * Daftar difilter di memori; cukup untuk satu klinik.
+ */
+function PetPicker({
+  id,
+  owners,
+  value,
+  onChange,
+  invalid,
+}: {
+  id: string;
+  owners: OwnerPetOption[];
+  value: string;
+  onChange: (value: string) => void;
+  invalid?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const selected = owners.find((row) => row.pet_id === value) ?? null;
+  const needle = query.trim().toLowerCase();
+  const digits = query.replace(/\D/g, "");
+  const results = needle
+    ? owners.filter(
+        (row) =>
+          row.pet_name.toLowerCase().includes(needle) ||
+          row.client_name.toLowerCase().includes(needle) ||
+          (digits.length >= 3 && row.client_phone.replace(/\D/g, "").includes(digits)),
+      )
+    : owners;
+
+  const pick = (petId: string) => {
+    onChange(petId);
+    setOpen(false);
+    setQuery("");
+  };
+
+  return (
+    <>
+      <input type="hidden" name="pet_id" value={value} />
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            id={id}
+            type="button"
+            className={cn(
+              "flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-input bg-card px-2.5 text-left text-sm md:h-9",
+              "outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+              "dark:bg-input/30",
+              invalid && "border-destructive",
+            )}
+          >
+            <span className={cn("truncate", !selected && "text-muted-foreground")}>
+              {selected ? petLabel(selected) : value === "__new__" ? "Hewan baru" : "Pilih hewan…"}
+            </span>
+            <ChevronDown className="text-muted-foreground size-4 shrink-0" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-2">
+          <Input
+            autoFocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Cari nama hewan, pemilik, atau no HP…"
+            aria-label="Cari hewan"
+            className="h-9"
+          />
+          <ul className="mt-2 max-h-64 overflow-y-auto">
+            {results.slice(0, 50).map((row) => (
+              <li key={row.pet_id}>
+                <button
+                  type="button"
+                  onClick={() => pick(row.pet_id)}
+                  className="hover:bg-muted w-full rounded-md px-2 py-1.5 text-left"
+                >
+                  <span className="block truncate text-sm">{petLabel(row)}</span>
+                  <span className="text-muted-foreground tabular block text-xs">
+                    {row.client_phone}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {results.length === 0 && (
+              <li className="text-muted-foreground px-2 py-3 text-center text-xs">
+                Tidak ada hewan yang cocok.
+              </li>
+            )}
+            {results.length > 50 && (
+              <li className="text-muted-foreground px-2 py-1 text-xs">
+                {results.length} hasil — persempit pencarian.
+              </li>
+            )}
+          </ul>
+          <button
+            type="button"
+            onClick={() => pick("__new__")}
+            className="hover:bg-muted text-primary mt-1 w-full rounded-md px-2 py-2 text-left text-sm"
+          >
+            ＋ Tambah hewan baru / lainnya…
+          </button>
+        </PopoverContent>
+      </Popover>
+    </>
   );
 }
 
@@ -267,24 +379,13 @@ export function WalkInForm({
       <FormAlert state={state} />
 
       <Field label="Pilih hewan" htmlFor="walk-pet" error={state.errors?.pet_id} className="sm:col-span-2">
-        <NativeSelect
+        <PetPicker
           id="walk-pet"
-          name="pet_id"
-          required
+          owners={owners}
           value={petChoice}
-          onChange={(event) => setPetChoice(event.target.value)}
-        >
-          <option value="" disabled>
-            Pilih hewan…
-          </option>
-          <option value="__new__">＋ Tambah hewan baru / lainnya…</option>
-          {owners.map((row) => (
-            <option key={row.pet_id} value={row.pet_id}>
-              {row.pet_name} ({PET_SPECIES_LABEL[row.species as PetSpecies] ?? row.species}) ·{" "}
-              {row.client_name}
-            </option>
-          ))}
-        </NativeSelect>
+          onChange={setPetChoice}
+          invalid={!!state.errors?.pet_id}
+        />
         {selected && (
           <SummaryBox>
             <span className="font-medium">{selected.client_name}</span>
