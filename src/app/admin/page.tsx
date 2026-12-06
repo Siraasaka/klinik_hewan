@@ -9,6 +9,7 @@ import {
   CircleCheck,
   Download,
   PawPrint,
+  Pill,
   Receipt,
   ScrollText,
   Syringe,
@@ -37,11 +38,12 @@ import { getSession } from "@/lib/auth/session";
 import { getClinicProfile } from "@/lib/db/clinic";
 import { getRevenueReport, listInvoiceSummaries } from "@/lib/db/billing";
 import { listBookingRequests } from "@/lib/db/bookings";
-import { listExpiringBatches } from "@/lib/db/inventory";
+import { listDrugStock, listExpiringBatches } from "@/lib/db/inventory";
 import { listQueueRows } from "@/lib/db/queue";
 import { listVaccineDue } from "@/lib/db/vaccinations";
 import { auditPurgeNotice } from "@/lib/domain/audit";
 import { clinicProfileStatus } from "@/lib/domain/clinic-profile";
+import { stockLevel } from "@/lib/domain/inventory";
 import { formatRupiah } from "@/lib/domain/money";
 import { todayWib } from "@/lib/domain/scheduling";
 import { ACTIVE_QUEUE_STATUSES, type VisitStatus } from "@/lib/domain/visit-status";
@@ -75,11 +77,18 @@ export const instant = false;
  * sendiri supaya header, KPI, dan antrean terkirim lebih dulu. `min-h` membuat
  * tinggi kartu sama saat fallback diganti isi (CLS tetap 0).
  */
-async function AttentionPanel({ pendingBookings }: { pendingBookings: number }) {
-  const [vaccineDue, expiring, invoices] = await Promise.all([
+async function AttentionPanel({
+  pendingBookings,
+  showStock,
+}: {
+  pendingBookings: number;
+  showStock: boolean;
+}) {
+  const [vaccineDue, expiring, invoices, drugs] = await Promise.all([
     listVaccineDue(),
     listExpiringBatches(),
     listInvoiceSummaries(),
+    showStock ? listDrugStock() : [],
   ]);
 
   const outstanding = invoices.filter(
@@ -92,6 +101,7 @@ async function AttentionPanel({ pendingBookings }: { pendingBookings: number }) 
     0,
   );
   const dueSoon = vaccineDue.filter((row) => row.days_until_due <= 7);
+  const lowStock = drugs.filter((drug) => stockLevel(drug.stock, drug.min_stock) !== "ok");
 
   const attention: AttentionItem[] = [];
   if (pendingBookings > 0) {
@@ -115,6 +125,14 @@ async function AttentionPanel({ pendingBookings }: { pendingBookings: number }) 
       icon: AlertTriangle,
       title: `${expiring.length} batch kedaluwarsa < 60 hari`,
       detail: `${expiring[0].drug_name}${expiring[0].batch_number ? ` · ${expiring[0].batch_number}` : ""} · ${expiring[0].expiry_date}`,
+      href: "/admin/farmasi",
+    });
+  }
+  if (lowStock.length > 0) {
+    attention.push({
+      icon: Pill,
+      title: `${lowStock.length} obat stok menipis`,
+      detail: `${lowStock[0].name}${lowStock.length > 1 ? ` +${lowStock.length - 1} lainnya` : ""}`,
       href: "/admin/farmasi",
     });
   }
@@ -388,7 +406,10 @@ export default async function AdminDashboardPage() {
         </Card>
 
         <Suspense fallback={<AttentionSkeleton />}>
-          <AttentionPanel pendingBookings={pendingBookings.length} />
+          <AttentionPanel
+            pendingBookings={pendingBookings.length}
+            showStock={["admin", "vet", "paramedic"].includes(session?.staff?.role ?? "")}
+          />
         </Suspense>
       </div>
     </div>
