@@ -2288,3 +2288,21 @@ hilang saat invoice berubah `void`; konfirmasinya adalah badge status
   Back/Forward, dan tautan yang dibagikan tetap konsisten.
 - `npm run check` hijau (421 test / 38 file, 72/72 SQL, 2 warning lama);
   `npm run build` sukses (42 route).
+
+## M4.43 — Stok menipis di "Perlu perhatian" beranda (6 Des 2026)
+
+- `AttentionPanel` (`src/app/admin/page.tsx`) menambah baris "N obat stok
+  menipis" untuk peran admin/dokter/paramedis (receptionist tidak melihat,
+  karena tidak punya akses farmasi). Detail: nama obat pertama + jumlah lainnya.
+- Memakai `listDrugStock()` + `stockLevel()` yang sudah ada; tidak ada query
+  atau logika stok baru. Tautan ke `/admin/farmasi`.
+- Kartu rawat inap: angka besar Isolasi kini terpakai, hint jumlah tersedia;
+  grid statistik 2 kolom di mobile.
+- `npm run check` hijau (421 test / 38 file, 72/72 SQL, 2 warning lama).
+
+## M4.44 — Tombol ikon di daftar hewan (6 Des 2026)
+
+- Tombol "Ubah" (ikon pensil) dan "Arsipkan" (ikon tempat sampah) di
+  `/admin/pasien/hewan` kini ikon saja; `aria-label` + `title` tetap ada.
+- `FormSheet` menerima prop `iconOnly`, `ConfirmSubmit` menerima prop `label`.
+- `npm run check` hijau (421 test / 38 file, 2 warning lama).
