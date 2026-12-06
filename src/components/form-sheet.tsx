@@ -17,6 +17,7 @@ export function FormSheet({
   title,
   description,
   icon,
+  iconOnly = false,
   variant = "default",
   size = "default",
   open,
@@ -29,6 +30,8 @@ export function FormSheet({
   description?: string;
   /** Elemen ikon (bukan komponen) supaya bisa dikirim dari server component. */
   icon?: React.ReactNode;
+  /** Tampilkan ikon saja; label dipakai untuk pembaca layar dan tooltip. */
+  iconOnly?: boolean;
   variant?: "default" | "outline" | "ghost";
   size?: "default" | "sm";
   /** Opsional: kendalikan buka/tutup dari luar (mis. tutup setelah simpan). */
@@ -41,9 +44,14 @@ export function FormSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange} defaultOpen={defaultOpen}>
       <SheetTrigger asChild>
-        <Button variant={variant} size={size}>
+        <Button
+          variant={variant}
+          size={iconOnly ? "icon-sm" : size}
+          aria-label={iconOnly ? label : undefined}
+          title={iconOnly ? label : undefined}
+        >
           {icon ?? <Plus className="size-4" />}
-          {label}
+          {iconOnly ? null : label}
         </Button>
       </SheetTrigger>
       <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-lg">

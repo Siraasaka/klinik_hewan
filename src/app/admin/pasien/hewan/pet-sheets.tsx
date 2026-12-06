@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Pencil } from "lucide-react";
 import { FormSheet } from "@/components/form-sheet";
 import { Label } from "@/components/ui/label";
 import type { OwnerListRow, PetRecord } from "@/lib/db/patients";
@@ -58,7 +59,8 @@ export function EditPetSheet({ pet }: { pet: PetRecord }) {
       label="Ubah"
       title={`Ubah ${pet.name}`}
       variant="outline"
-      size="sm"
+      icon={<Pencil className="size-4" />}
+      iconOnly
     >
       <PetForm
         ownerId={pet.client_id}

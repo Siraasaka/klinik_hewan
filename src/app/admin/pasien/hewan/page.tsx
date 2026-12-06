@@ -97,10 +97,10 @@ export default async function HewanPage({
                       <EditPetSheet pet={pet} />
                       <form action={archivePetAction.bind(null, pet.id)}>
                         <ConfirmSubmit
+                          label="Arsipkan"
                           message={`Arsipkan ${pet.name}? Riwayat medisnya tetap tersimpan.`}
                         >
                           <Trash2 className="size-4" />
-                          Arsipkan
                         </ConfirmSubmit>
                       </form>
                     </div>
