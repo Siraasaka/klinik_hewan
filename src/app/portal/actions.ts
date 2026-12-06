@@ -89,6 +89,9 @@ export async function addOwnPetAction(_prev: FormState, formData: FormData): Pro
   const id = randomUUID();
   const { error } = await supabase.from("pets").insert({ ...parsed.data, id, client_id: me.ownerId });
   if (error) {
+    if (isDuplicate(error)) {
+      return { ok: false, errors: { name: ["Nama hewan sudah dipakai untuk akun ini."] } };
+    }
     console.error("[portal.add_pet]", error.message);
     return { ok: false, message: "Gagal menambah hewan. Coba lagi." };
   }

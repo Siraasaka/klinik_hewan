@@ -11,6 +11,7 @@ Revisi dari klien (1 Des 2026). Rekam medis = arsip catatan setelah pemeriksaan,
 | Ubah | Tidak ada | Tombol **Ubah** (dokter): simpan sebagai versi baru, **catatan perubahan wajib** |
 | Riwayat | Tidak terlihat | **Riwayat perubahan**: Versi 1, 2, … bisa dibuka; versi lama tidak bisa diubah |
 | Hapus | Tidak ada | **Arsipkan** (admin): alasan wajib + konfirmasi; soft delete, tab **Diarsipkan** + **Pulihkan** |
+| Lampiran | Bisa diunggah dari halaman baca | Hanya dari ruang Pemeriksaan selama kunjungan aktif (`triaged`/`in_exam`/`treatment`) atau lewat form **Ubah**; halaman baca hanya daftar, unduh, dan arsip |
 
 Daftar rekam medis hanya menampilkan versi terbaru tiap kunjungan. Rekam medis yang diarsipkan juga disembunyikan dari riwayat medis di detail hewan.
 

@@ -13,6 +13,10 @@ import { Separator } from "@/components/ui/separator";
 import type { FormState } from "@/lib/action";
 import { cn } from "@/lib/utils";
 import { findDrugAllergyConflicts } from "@/lib/domain/prescription";
+import {
+  ATTACHMENT_MAX_BATCH_BYTES,
+  ATTACHMENT_MAX_BYTES,
+} from "@/lib/domain/medical-record-attachment";
 import { AttachmentPanel, type AttachmentItem } from "./attachments";
 import {
   createDiagnosisAction,
@@ -200,6 +204,7 @@ export function AmendRecordForm({
   };
 }) {
   const [open, setOpen] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
   const [state, action, pending] = useActionState(amendMedicalRecordAction, INITIAL);
 
   if (!open) {
@@ -249,11 +254,42 @@ export function AmendRecordForm({
               placeholder="Misal: hasil lab keluar, dosis antibiotik dikurangi"
             />
           </Field>
+          <Field label="Lampiran (opsional)" htmlFor="amend-files">
+            <Input
+              id="amend-files"
+              name="files"
+              type="file"
+              multiple
+              accept="image/png,image/jpeg,image/webp,application/pdf"
+              className="text-sm"
+              onChange={(event) => {
+                const files = Array.from(event.currentTarget.files ?? []);
+                if (files.some((file) => file.size > ATTACHMENT_MAX_BYTES)) {
+                  setFileError("Satu file maksimal 10 MB.");
+                } else if (
+                  files.reduce((total, file) => total + file.size, 0) > ATTACHMENT_MAX_BATCH_BYTES
+                ) {
+                  setFileError("Total lampiran maksimal 10 MB per simpan.");
+                } else {
+                  setFileError(null);
+                }
+              }}
+            />
+            <p className="text-muted-foreground text-xs">
+              PNG, JPEG, WebP, atau PDF · maks 10 MB per file, total 10 MB. Lampiran menempel ke
+              versi baru.
+            </p>
+            {fileError && (
+              <p role="alert" className="text-destructive text-xs">
+                {fileError}
+              </p>
+            )}
+          </Field>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
               Batal
             </Button>
-            <Button type="submit" disabled={pending}>
+            <Button type="submit" disabled={pending || !!fileError}>
               {pending ? "Menyimpan…" : "Simpan versi baru"}
             </Button>
           </div>

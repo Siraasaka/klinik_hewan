@@ -14,6 +14,9 @@ export class AttachmentError extends Error {
 
 export const ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 
+/** Total per simpan di form Ubah; batas body Server Action 12 MB. */
+export const ATTACHMENT_MAX_BATCH_BYTES = 10 * 1024 * 1024;
+
 export const ATTACHMENT_MIME_TYPES = [
   "image/png",
   "image/jpeg",
@@ -31,6 +34,14 @@ const EXTENSIONS: Record<string, string> = {
 /** Peran yang boleh mengunggah lampiran. */
 export function canUploadAttachment(role: string): boolean {
   return ["admin", "vet", "paramedic"].includes(role);
+}
+
+/**
+ * Unggah dari ruang Pemeriksaan hanya selama kunjungan masih diperiksa.
+ * Setelah selesai, lampiran baru hanya lewat form Ubah (versi baru).
+ */
+export function canAttachDuringVisit(status: string): boolean {
+  return ["triaged", "in_exam", "treatment"].includes(status);
 }
 
 /** Lampiran yang diarsipkan hanya boleh dibuka admin. */

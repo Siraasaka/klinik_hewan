@@ -63,7 +63,6 @@ export function RecordDetailSheet({
   attachments,
   canAmend,
   canArchive,
-  canUpload,
   trigger,
 }: {
   record: RecordDetail;
@@ -72,7 +71,6 @@ export function RecordDetailSheet({
   attachments: readonly AttachmentItem[];
   canAmend: boolean;
   canArchive: boolean;
-  canUpload: boolean;
   trigger: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -167,7 +165,7 @@ export function RecordDetailSheet({
           <AttachmentPanel
             recordId={record.id}
             attachments={attachments}
-            canUpload={canUpload}
+            canUpload={false}
             canArchive={canArchive}
           />
 

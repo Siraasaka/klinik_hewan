@@ -21,8 +21,8 @@ Memori antar sesi. Update di akhir setiap fase, sebelum sesi ditutup.
 ### Database live
 
 - Project ref: `qbohhnodbckqmftepkqw` (`https://qbohhnodbckqmftepkqw.supabase.co`)
-- 41 migrasi file terpasang (0001 … 0041); entri MCP terakhir
-  `0041_client_portal_link`, sebelumnya `0040_booking_rate_limit_key`.
+- 74 migrasi file terpasang (0001 … 0074); entri MCP terakhir
+  `0074_visit_medical_record_number`, sebelumnya `0073_identity_soft_delete`.
 - Data live setelah audit keamanan 28 Nov 2026: `staff=4`, `owners=2`
   (Budi Santoso + satu baris uji `test`), `owner_users=1`, `pets=2`,
   `booking_requests=0`, `notification_outbox=0`, `visits=1` (kunjungan uji Luna
@@ -2308,3 +2308,39 @@ hilang saat invoice berubah `void`; konfirmasinya adalah badge status
 - `FormSheet` menerima prop `iconOnlyOnMobile`; `ConfirmSubmit` menerima
   `label` untuk `aria-label`/`title` saat teks disembunyikan.
 - `npm run check` hijau (421 test / 38 file, 2 warning lama).
+
+## M4.45 — Lampiran hanya saat kunjungan aktif atau saat Ubah (6 Des 2026)
+
+- Halaman baca (`/admin/medis/[id]` dan sheet riwayat hewan) tidak lagi
+  menampilkan form unggah; hanya daftar, unduh, dan arsip.
+- Ruang Pemeriksaan hanya bisa unggah saat kunjungan `triaged`/`in_exam`/
+  `treatment` (`canAttachDuringVisit`); action server ikut menolak setelahnya.
+- Form **Ubah** (versi baru) punya input lampiran opsional; file menempel ke
+  versi baru. Validasi ukuran total 10 MB agar aman dari batas body 12 MB.
+- `insertMedicalRecord` menerima `id` opsional untuk path storage versi baru.
+- `npm run check` hijau (422 test / 38 file, 2 warning lama).
+
+## M4.46 — Integritas identitas & nomor rekam medis (6 Des 2026)
+
+- `0073`: nomor WhatsApp klien unik hanya di antara klien aktif, nama hewan
+  unik per klien aktif, nomor dinormalisasi ke `62…` oleh trigger database.
+  Nomor/nama milik baris arsip boleh dipakai ulang; indeks parsial menjaga
+  keduanya.
+- Signup mandiri dan `confirm_booking` hanya mencocokkan klien aktif. Nomor
+  klien arsip tidak diklaim otomatis; staf memulihkan klien atau menautkan akun.
+- `link_client_portal` boleh memindahkan tautan dari klien arsip ke klien aktif
+  baru. Klien arsip bisa dipulihkan dari tab **Diarsipkan** di
+  `/admin/pasien/klien`; pemulihan menolak nomor yang sudah dipakai klien aktif
+  lain dan ikut memulihkan hewan yang diarsipkan bersamaan. Audit
+  `client.restore`.
+- `0074`: nomor rekam medis per kunjungan `RM-YYYYMMDD-####` terbit saat rekam
+  medis pertama disimpan. Revisi memakai nomor kunjungan yang sama. Nomor
+  tampil di ruang periksa, riwayat hewan, dan arsip rekam medis.
+- Form check-in antrean menutup sheet setelah berhasil. Walk-in yang mengulang
+  nama hewan memakai hewan yang sudah ada; hewan/klien baru dengan data arsip
+  tidak lagi bentrok.
+- Verifikasi SQL live (rollback): normalisasi nomor, indeks unik aktif, nama
+  hewan kembar, reuse baris arsip, nomor RM stabil antar rekam, konfirmasi
+  booking memilih klien aktif, dan pemindahan tautan portal. Tidak ada baris uji
+  tersisa.
+- `npm run check` hijau (422 test / 38 file, 74/74 SQL, 2 warning lama).

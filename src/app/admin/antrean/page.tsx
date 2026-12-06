@@ -42,7 +42,7 @@ import { isTransferred, serviceModule, transferHref } from "@/lib/domain/visit-t
 import type { VisitStatus } from "@/lib/domain/visit-status";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { CheckInForm, DecisionForm, QuickCheckIn, TriageForm } from "./forms";
+import { CheckInSheet, DecisionForm, QuickCheckIn, TriageForm } from "./forms";
 
 export const instant = false;
 
@@ -500,14 +500,12 @@ export default async function AntreanPage({
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5">
       <PageHeader title="Antrean" eyebrow={longDate(date)}>
-        <FormSheet label="Tambah pasien" title="Tambah pasien ke antrean">
-          <CheckInForm
-            owners={owners}
-            doctors={doctors}
-            services={services}
-            bookings={confirmed}
-          />
-        </FormSheet>
+        <CheckInSheet
+          owners={owners}
+          doctors={doctors}
+          services={services}
+          bookings={confirmed}
+        />
       </PageHeader>
 
       {canDecide && pendingBookings.length > 0 && (

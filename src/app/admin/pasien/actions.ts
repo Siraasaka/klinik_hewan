@@ -15,6 +15,7 @@ import {
   getOwnerDetail,
   getPetById,
   linkOwnerPortal,
+  restoreOwner,
   updateOwner,
   updateOwnerPhoto,
   updatePet,
@@ -256,6 +257,13 @@ export async function createPetAction(
   try {
     petId = await insertPet(ownerId, parsed.data, g.staff.id);
   } catch (error) {
+    if (isDuplicate(error)) {
+      return fail(path, {
+        ok: false,
+        message: "Nama hewan sudah dipakai.",
+        errors: { name: ["Nama ini sudah ada untuk klien ini."] },
+      });
+    }
     console.error("[pet.create]", error);
     return fail(path, { ok: false, message: "Gagal menyimpan hewan. Coba lagi." });
   }
@@ -553,6 +561,38 @@ export async function archiveOwnerAction(ownerId: string): Promise<void> {
   revalidatePath(path);
   revalidatePath("/admin/pasien/hewan");
   redirect(path);
+}
+
+export async function restoreOwnerAction(ownerId: string): Promise<void> {
+  const listPath = "/admin/pasien/klien";
+  const archivePath = `${listPath}?arsip=1`;
+  const g = await guardStaff(OWNER_WRITERS, listPath);
+  if ("error" in g) return;
+  if (!idSchema.safeParse(ownerId).success) redirect(`${archivePath}&gagal=umum`);
+
+  let owner: Awaited<ReturnType<typeof restoreOwner>>;
+  try {
+    owner = await restoreOwner(ownerId);
+  } catch (error) {
+    if (error instanceof PatientError) {
+      const reason = error.message.includes("Nomor telepon") ? "nomor" : "hewan";
+      redirect(`${archivePath}&gagal=${reason}`);
+    }
+    console.error("[client.restore]", error);
+    redirect(`${archivePath}&gagal=umum`);
+  }
+
+  await writeAudit({
+    actorId: g.staff.id,
+    actorRole: g.staff.role,
+    action: "client.restore",
+    entityType: "clients",
+    entityId: ownerId,
+    before: owner,
+  });
+
+  revalidatePath(listPath);
+  redirect(listPath);
 }
 
 export async function archivePetAction(petId: string): Promise<void> {
