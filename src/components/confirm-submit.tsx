@@ -10,14 +10,14 @@ export function ConfirmSubmit({
   children,
 }: {
   message: string;
-  /** Bila diisi, tombol tampil ikon saja; label dipakai untuk pembaca layar. */
+  /** Nama aksesibel/tooltip saat teks tombol disembunyikan di layar sempit. */
   label?: string;
   children: ReactNode;
 }) {
   return (
     <Button
       type="submit"
-      size={label ? "icon-sm" : "sm"}
+      size="sm"
       variant="destructive"
       aria-label={label}
       title={label}

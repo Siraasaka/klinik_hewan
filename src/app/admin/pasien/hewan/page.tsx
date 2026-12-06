@@ -101,6 +101,7 @@ export default async function HewanPage({
                           message={`Arsipkan ${pet.name}? Riwayat medisnya tetap tersimpan.`}
                         >
                           <Trash2 className="size-4" />
+                          <span className="hidden sm:inline">Arsipkan</span>
                         </ConfirmSubmit>
                       </form>
                     </div>

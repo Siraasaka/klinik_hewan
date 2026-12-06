@@ -59,8 +59,9 @@ export function EditPetSheet({ pet }: { pet: PetRecord }) {
       label="Ubah"
       title={`Ubah ${pet.name}`}
       variant="outline"
+      size="sm"
       icon={<Pencil className="size-4" />}
-      iconOnly
+      iconOnlyOnMobile
     >
       <PetForm
         ownerId={pet.client_id}

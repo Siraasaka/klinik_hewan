@@ -58,6 +58,16 @@ const initials = (name: string) =>
 const first = (errors: Record<string, string[]> | undefined) =>
   Object.fromEntries(Object.entries(errors ?? {}).map(([k, v]) => [k, v[0]]));
 
+function RoleStatus({ row, pending }: { row: StaffRow; pending: boolean }) {
+  if (pending) return <Badge variant="outline">Belum gabung</Badge>;
+  if (!row.active) return <Badge variant="outline">Nonaktif</Badge>;
+  return (
+    <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", ROLE_TONE[row.role])}>
+      {ROLE_LABEL[row.role]}
+    </span>
+  );
+}
+
 export function PegawaiList({
   initial: rows,
   pendingIds,
@@ -96,22 +106,17 @@ export function PegawaiList({
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{displayName(row)}</p>
-                  <p className="text-muted-foreground truncate text-sm">{row.email}</p>
+                  <p className="mt-1 md:hidden">
+                    <RoleStatus row={row} pending={pending.has(row.id)} />
+                  </p>
+                  <p className="text-muted-foreground hidden truncate text-sm md:block">{row.email}</p>
                 </div>
                 <span className="tabular text-muted-foreground hidden w-32 text-sm lg:block">{row.phone}</span>
                 <span className="text-muted-foreground hidden w-28 text-sm md:block">
                   {dateFormat.format(new Date(`${row.created_at}T00:00:00Z`))}
                 </span>
-                <span className="flex w-28 justify-start">
-                  {pending.has(row.id) ? (
-                    <Badge variant="outline">Belum gabung</Badge>
-                  ) : row.active ? (
-                    <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", ROLE_TONE[row.role])}>
-                      {ROLE_LABEL[row.role]}
-                    </span>
-                  ) : (
-                    <Badge variant="outline">Nonaktif</Badge>
-                  )}
+                <span className="hidden w-28 justify-start md:flex">
+                  <RoleStatus row={row} pending={pending.has(row.id)} />
                 </span>
                 <EditStaffSheet row={row} self={row.id === selfId} pending={pending.has(row.id)} />
               </li>
@@ -286,6 +291,7 @@ function EditStaffSheet({ row, self, pending: invitePending }: { row: StaffRow; 
       variant="ghost"
       size="sm"
       icon={<Pencil className="size-4" />}
+      iconOnlyOnMobile
     >
       <div className="space-y-8">
         <form action={submit} className="space-y-4">
