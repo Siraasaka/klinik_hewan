@@ -204,15 +204,17 @@ function PetCard({
             variant="outline"
             size="sm"
             icon={<Pencil className="size-4" />}
+            iconOnlyOnMobile
           >
             <PetForm ownerId={ownerId} pet={pet} />
           </FormSheet>
           <form action={archivePetAction.bind(null, pet.id)}>
             <ConfirmSubmit
+              label="Arsipkan"
               message={`Arsipkan ${pet.name}? Riwayat medisnya tetap tersimpan.`}
             >
               <Trash2 className="size-4" />
-              Arsipkan
+              <span className="hidden sm:inline">Arsipkan</span>
             </ConfirmSubmit>
           </form>
 
@@ -326,15 +328,17 @@ export default async function PasienDetailPage({
                   title={`Ubah ${owner.full_name}`}
                   variant="outline"
                   icon={<Pencil className="size-4" />}
+                  iconOnlyOnMobile
                 >
                   <OwnerForm owner={owner} />
                 </FormSheet>
                 <form action={archiveOwnerAction.bind(null, owner.id)}>
                   <ConfirmSubmit
+                    label="Arsipkan"
                     message={`Arsipkan ${owner.full_name}? Semua hewannya ikut diarsipkan.`}
                   >
                     <Trash2 className="size-4" />
-                    Arsipkan
+                    <span className="hidden sm:inline">Arsipkan</span>
                   </ConfirmSubmit>
                 </form>
               </>

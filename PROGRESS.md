@@ -2300,9 +2300,11 @@ hilang saat invoice berubah `void`; konfirmasinya adalah badge status
   grid statistik 2 kolom di mobile.
 - `npm run check` hijau (421 test / 38 file, 72/72 SQL, 2 warning lama).
 
-## M4.44 — Tombol ikon di daftar hewan (6 Des 2026)
+## M4.44 — Tombol ubah/arsip hemat ruang di mobile (6 Des 2026)
 
-- Tombol "Ubah" (ikon pensil) dan "Arsipkan" (ikon tempat sampah) di
-  `/admin/pasien/hewan` kini ikon saja; `aria-label` + `title` tetap ada.
-- `FormSheet` menerima prop `iconOnly`, `ConfirmSubmit` menerima prop `label`.
+- Di layar < `sm`, tombol "Ubah" (ikon pensil) dan "Arsipkan" (ikon tempat
+  sampah) tampil ikon saja; mulai `sm` teks tampil lagi. Berlaku di daftar
+  hewan, klien, pegawai, dan detail klien.
+- `FormSheet` menerima prop `iconOnlyOnMobile`; `ConfirmSubmit` menerima
+  `label` untuk `aria-label`/`title` saat teks disembunyikan.
 - `npm run check` hijau (421 test / 38 file, 2 warning lama).

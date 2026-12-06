@@ -95,6 +95,7 @@ export default async function KlienPage({
                         variant="outline"
                         size="sm"
                         icon={<Pencil className="size-4" />}
+                        iconOnlyOnMobile
                       >
                         <OwnerForm
                           owner={owner}
@@ -103,10 +104,11 @@ export default async function KlienPage({
                       </FormSheet>
                       <form action={archiveOwnerAction.bind(null, owner.id)}>
                         <ConfirmSubmit
+                          label="Arsipkan"
                           message={`Arsipkan ${owner.full_name}? Semua hewannya ikut diarsipkan.`}
                         >
                           <Trash2 className="size-4" />
-                          Arsipkan
+                          <span className="hidden sm:inline">Arsipkan</span>
                         </ConfirmSubmit>
                       </form>
                     </div>
