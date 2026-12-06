@@ -6,16 +6,15 @@ import {
   History,
   Inbox,
   ListOrdered,
-  Search,
   Stethoscope,
 } from "lucide-react";
 import { FormSheet } from "@/components/form-sheet";
 import { PageHeader } from "@/components/page-header";
+import { SearchField } from "@/components/search-field";
 import { VisitStatusBadge } from "@/components/visit-status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { TransitionForm } from "@/components/visit-transition-form";
 import { requireStaff } from "@/lib/auth/session";
 import { listBookingRequests, type BookingRequestRow } from "@/lib/db/bookings";
@@ -597,17 +596,13 @@ export default async function AntreanPage({
           </div>
 
           <div className="space-y-2 px-4 pb-3">
-            <form method="get" className="relative">
-              {status !== "all" && <input type="hidden" name="status" value={status} />}
-              <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-              <Input
-                name="q"
-                defaultValue={q}
-                placeholder="Cari hewan, klien, dokter…"
-                aria-label="Cari antrean berikutnya"
-                className="h-9 pl-8 text-sm"
-              />
-            </form>
+            <SearchField
+              q={q}
+              action="/admin/antrean"
+              params={{ status: status === "all" ? "" : status }}
+              placeholder="Cari hewan, klien, dokter…"
+              ariaLabel="Cari antrean berikutnya"
+            />
             <div className="flex flex-wrap gap-1">
               {FILTERS.map((filter) => {
                 const count =

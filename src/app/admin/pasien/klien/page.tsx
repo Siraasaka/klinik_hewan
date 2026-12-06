@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowRight, Pencil, Search, Trash2, Users } from "lucide-react";
+import { ArrowRight, Pencil, Trash2, Users } from "lucide-react";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { FormSheet } from "@/components/form-sheet";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
+import { SearchField } from "@/components/search-field";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { requireStaff } from "@/lib/auth/session";
 import { listOwners } from "@/lib/db/patients";
 import { archiveOwnerAction } from "../actions";
@@ -42,28 +41,13 @@ export default async function KlienPage({
         )}
       </PageHeader>
 
-      <form
+      <SearchField
+        q={q}
         action="/admin/pasien/klien"
-        method="get"
-        className="flex flex-wrap gap-2"
-      >
-        <Input
-          name="q"
-          defaultValue={q}
-          placeholder="Cari nama atau nomor WhatsApp…"
-          aria-label="Cari klien"
-          className="max-w-sm"
-        />
-        <Button type="submit" variant="outline">
-          <Search className="size-4" />
-          Cari
-        </Button>
-        {q && (
-          <Button variant="ghost" asChild>
-            <Link href="/admin/pasien/klien">Reset</Link>
-          </Button>
-        )}
-      </form>
+        placeholder="Cari nama atau nomor WhatsApp…"
+        ariaLabel="Cari klien"
+        className="max-w-sm"
+      />
 
       <Card>
         <CardContent className="px-0">

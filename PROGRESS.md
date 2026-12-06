@@ -2261,3 +2261,30 @@ hilang saat invoice berubah `void`; konfirmasinya adalah badge status
   dengan pesan → hapus item → void. Lulus.
 - `npm run check` hijau (421 test / 38 file, 72/72 SQL, 2 warning lama);
   `npm run build` sukses (42 route). Invoice uji sudah dihapus dari DB.
+
+## M4.41 — Pencarian hewan di check-in antrean (6 Des 2026)
+
+- `Pilih hewan` pada form walk-in bukan lagi `<select>` panjang: tombol membuka
+  popover berisi kotak cari + daftar hasil. Cocokkan nama hewan, nama pemilik,
+  atau digit no HP pemilik (08… maupun 62… sama-sama cocok).
+- Hasil dibatasi 50 baris dengan catatan "persempit pencarian"; opsi
+  "＋ Tambah hewan baru / lainnya…" tetap ada di bawah daftar.
+- Komponen lokal `PetPicker` di `src/app/admin/antrean/forms.tsx`; `pet_id`
+  tetap dikirim lewat hidden input, validasi server tidak berubah.
+- `npm run check` hijau (421 test / 38 file, 72/72 SQL, 2 warning lama).
+
+## M4.42 — Satu komponen pencarian live untuk semua daftar (6 Des 2026)
+
+- Komponen baru `src/components/search-field.tsx` (`SearchField`): mengetik
+  langsung memperbarui URL dengan debounce 300 ms, Enter menerapkan segera,
+  tombol **X** mengosongkan kata kunci. Tanpa JS tetap jalan sebagai form GET.
+- Dipasang di: Klien, Hewan, Arsip rekam medis (+`arsip`), Antrean-berikutnya
+  (+`status`), dan toolbar Kasir (+`period`,`value`) serta Laporan
+  (+`mode`, periode, `service`, `doctor`). Tombol "Cari" dan link "Reset" di
+  halaman Klien/Hewan dihapus; X menggantikannya.
+- Duplikasi di `KasirToolbar` dan `LaporanToolbar` dihapus (draft + timer +
+  commitSearch); keduanya kini hanya mengurus filter periode.
+- Halaman pindah pakai `router.replace(..., { scroll: false })` sehingga Enter,
+  Back/Forward, dan tautan yang dibagikan tetap konsisten.
+- `npm run check` hijau (421 test / 38 file, 72/72 SQL, 2 warning lama);
+  `npm run build` sukses (42 route).

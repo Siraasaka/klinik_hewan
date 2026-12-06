@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ListFilter, RotateCcw, Search, X } from "lucide-react";
+import { ListFilter, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SearchField } from "@/components/search-field";
 import {
   PERIOD_GRANULARITIES,
   PERIOD_LABEL,
@@ -76,18 +77,8 @@ export function LaporanToolbar({
   doctors: Array<{ id: string; full_name: string }>;
 }) {
   const router = useRouter();
-  const [searchDraft, setSearchDraft] = useState({ applied: query, text: query });
   const [valueDraft, setValueDraft] = useState({ applied: value, text: value });
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const text = searchDraft.applied === query ? searchDraft.text : query;
   const picked = valueDraft.applied === value ? valueDraft.text : value;
-
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
 
   const commit = (next: {
     q?: string;
@@ -96,22 +87,16 @@ export function LaporanToolbar({
     service?: string;
     doctor?: string;
   }) => {
-    if (timer.current) clearTimeout(timer.current);
     router.replace(
       laporanHref({
         mode: next.mode ?? mode,
         value: next.value ?? picked,
-        q: next.q ?? text,
+        q: next.q ?? query,
         service: next.service ?? serviceId,
         doctor: next.doctor ?? doctorId,
       }),
       { scroll: false },
     );
-  };
-
-  const commitSearch = (next: string) => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => commit({ q: next }), 300);
   };
 
   const selectedService = services.find((service) => service.id === serviceId)?.name;
@@ -120,35 +105,20 @@ export function LaporanToolbar({
 
   return (
     <div className="space-y-2.5">
-      <form
-        action="/admin/laporan"
-        onSubmit={(event) => {
-          event.preventDefault();
-          commit({ q: text });
-        }}
-        className="flex flex-wrap items-center gap-2"
-      >
-        <input type="hidden" name="mode" value={mode} />
-        <input type="hidden" name={periodName(mode)} value={picked} />
-        <input type="hidden" name="service" value={serviceId} />
-        <input type="hidden" name="doctor" value={doctorId} />
-
-        <div className="relative w-full min-w-0 sm:w-80">
-          <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-          <Input
-            name="q"
-            value={text}
-            onChange={(event) => {
-              const next = event.target.value;
-              setSearchDraft({ applied: query, text: next });
-              commitSearch(next);
-            }}
-            placeholder="Cari invoice, layanan, obat, dokter…"
-            aria-label="Cari invoice, layanan, obat, atau dokter"
-            autoComplete="off"
-            className="h-9 pl-8"
-          />
-        </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchField
+          q={query}
+          action="/admin/laporan"
+          params={{
+            mode,
+            [periodName(mode)]: picked,
+            service: serviceId,
+            doctor: doctorId,
+          }}
+          placeholder="Cari invoice, layanan, obat, dokter…"
+          ariaLabel="Cari invoice, layanan, obat, atau dokter"
+          className="w-full min-w-0 sm:w-80"
+        />
 
         <Popover>
           <PopoverTrigger asChild>
@@ -252,7 +222,6 @@ export function LaporanToolbar({
               size="sm"
               className="w-full justify-start"
               onClick={() => {
-                setSearchDraft({ applied: query, text: "" });
                 setValueDraft({ applied: value, text: value });
                 router.replace(
                   laporanHref({ mode, value, q: "", service: "", doctor: "" }),
@@ -265,7 +234,7 @@ export function LaporanToolbar({
             </Button>
           </PopoverContent>
         </Popover>
-      </form>
+      </div>
 
       {hasFilters && (
         <div className="flex flex-wrap items-center gap-1.5">
@@ -285,13 +254,7 @@ export function LaporanToolbar({
             />
           )}
           {query.trim() && (
-            <FilterChip
-              label={`Cari: ${query.trim()}`}
-              onRemove={() => {
-                setSearchDraft({ applied: query, text: "" });
-                commit({ q: "" });
-              }}
-            />
+            <FilterChip label={`Cari: ${query.trim()}`} onRemove={() => commit({ q: "" })} />
           )}
         </div>
       )}

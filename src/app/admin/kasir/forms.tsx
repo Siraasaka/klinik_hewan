@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   Ban,
@@ -10,11 +10,11 @@ import {
   ReceiptText,
   RotateCcw,
   Save,
-  Search,
   Trash2,
   X,
 } from "lucide-react";
 import { FormSheet } from "@/components/form-sheet";
+import { SearchField } from "@/components/search-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -136,27 +136,13 @@ export function KasirToolbar({
   query: string;
 }) {
   const router = useRouter();
-  // Draft menempel pada nilai URL saat mulai diketik; begitu URL berubah
-  // (debounce, filter, Back/Forward), draft basi otomatis diabaikan.
-  const [searchDraft, setSearchDraft] = useState({ applied: query, text: query });
   const [valueDraft, setValueDraft] = useState({ applied: value, text: value });
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const text = searchDraft.applied === query ? searchDraft.text : query;
   const picked = valueDraft.applied === value ? valueDraft.text : value;
 
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    [],
-  );
-
-  const commit = (next: { q?: string; period?: PeriodGranularity; value?: string }) => {
-    // Pencarian tertunda tidak boleh menimpa perubahan periode yang lebih baru.
-    if (timer.current) clearTimeout(timer.current);
+  const commit = (next: { period?: PeriodGranularity; value?: string }) => {
     router.replace(
       kasirHref({
-        q: next.q ?? text,
+        q: query,
         period: next.period ?? period,
         value: next.value ?? picked,
       }),
@@ -164,43 +150,16 @@ export function KasirToolbar({
     );
   };
 
-  const commitSearch = (next: string) => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(
-      () => commit({ q: next }),
-      300,
-    );
-  };
-
   return (
-    <form
-      action="/admin/kasir"
-      onSubmit={(event) => {
-        // Enter menerapkan segera; GET form tetap jadi fallback tanpa JS.
-        event.preventDefault();
-        commit({ q: text });
-      }}
-      className="flex w-full items-center gap-2 sm:w-auto"
-    >
-      <input type="hidden" name="period" value={period} />
-      <input type="hidden" name="value" value={picked} />
-
-      <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
-        <Search className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
-        <Input
-          name="q"
-          value={text}
-          onChange={(event) => {
-            const next = event.target.value;
-            setSearchDraft({ applied: query, text: next });
-            commitSearch(next);
-          }}
-          placeholder="Cari invoice, hewan, klien, HP…"
-          aria-label="Cari invoice, hewan, klien, atau nomor HP"
-          autoComplete="off"
-          className="h-9 pl-8"
-        />
-      </div>
+    <div className="flex w-full items-center gap-2 sm:w-auto">
+      <SearchField
+        q={query}
+        action="/admin/kasir"
+        params={{ period, value: picked }}
+        placeholder="Cari invoice, hewan, klien, HP…"
+        ariaLabel="Cari invoice, hewan, klien, atau nomor HP"
+        className="min-w-0 flex-1 sm:w-72 sm:flex-none"
+      />
 
       <Popover>
         <PopoverTrigger asChild>
@@ -275,7 +234,7 @@ export function KasirToolbar({
           </Button>
         </PopoverContent>
       </Popover>
-    </form>
+    </div>
   );
 }
 
