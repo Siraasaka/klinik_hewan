@@ -24,7 +24,7 @@ import {
   listPrescriptionsByVisit,
 } from "@/lib/db/prescriptions";
 import { getSevereAllergens } from "@/lib/domain/medical-record";
-import { canUploadAttachment } from "@/lib/domain/medical-record-attachment";
+import { canAttachDuringVisit, canUploadAttachment } from "@/lib/domain/medical-record-attachment";
 import { PET_SEX_LABEL, PET_SPECIES_LABEL, type PetSex, type PetSpecies } from "@/lib/domain/patient";
 import { availableTransitions } from "@/lib/domain/queue";
 import type { VisitStatus } from "@/lib/domain/visit-status";
@@ -263,6 +263,9 @@ export default async function RuangPeriksaPage({ params }: { params: Promise<{ v
               {pet?.client?.full_name ?? "—"}
               {pet?.client?.phone && <span className="tabular"> · {pet.client.phone}</span>}
             </p>
+            <p className="text-muted-foreground mt-1 text-xs">
+              No. RM <span className="tabular">{visit.medical_record_number ?? "belum terbit"}</span>
+            </p>
             <p className="text-muted-foreground mt-1 flex flex-wrap gap-x-4 text-xs">
               <span className="inline-flex items-center gap-1.5">
                 <Stethoscope className="size-3.5" />
@@ -375,7 +378,10 @@ export default async function RuangPeriksaPage({ params }: { params: Promise<{ v
                   canWriteClinical={canTreat}
                   attachments={attachmentsMap[record.id] ?? []}
                   canUploadAttachments={
-                    canAttach && record.superseded_at === null && record.archived_at === null
+                    canAttach &&
+                    canAttachDuringVisit(status) &&
+                    record.superseded_at === null &&
+                    record.archived_at === null
                   }
                   canArchiveAttachments={staff.role === "admin"}
                 />

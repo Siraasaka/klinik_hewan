@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { CalendarCheck, ChevronDown, PawPrint } from "lucide-react";
+import { FormSheet } from "@/components/form-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -327,29 +328,54 @@ function ModeChoice({
   );
 }
 
+type CheckInFormProps = {
+  owners: OwnerPetOption[];
+  doctors: DoctorOption[];
+  services: VisitServiceOption[];
+  bookings: ConfirmedVisitRow[];
+  onSuccess?: () => void;
+};
+
 /** Satu pintu masuk antrean: pilih Walk in atau Booked, lalu isi form terkait. */
 export function CheckInForm({
   owners,
   doctors,
   services,
   bookings,
-}: {
-  owners: OwnerPetOption[];
-  doctors: DoctorOption[];
-  services: VisitServiceOption[];
-  bookings: ConfirmedVisitRow[];
-}) {
+  onSuccess,
+}: CheckInFormProps) {
   const [mode, setMode] = useState<CheckInMode>("walk_in");
 
   return (
     <div className="space-y-4">
       <ModeChoice mode={mode} onChange={setMode} />
       {mode === "walk_in" ? (
-        <WalkInForm owners={owners} doctors={doctors} services={services} />
+        <WalkInForm
+          owners={owners}
+          doctors={doctors}
+          services={services}
+          onSuccess={onSuccess}
+        />
       ) : (
-        <BookingCheckInForm bookings={bookings} services={services} />
+        <BookingCheckInForm bookings={bookings} services={services} onSuccess={onSuccess} />
       )}
     </div>
+  );
+}
+
+/** Check-in dalam sheet; tutup otomatis setelah berhasil. */
+export function CheckInSheet(props: CheckInFormProps) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <FormSheet
+      label="Tambah pasien"
+      title="Tambah pasien ke antrean"
+      open={open}
+      onOpenChange={setOpen}
+    >
+      <CheckInForm {...props} onSuccess={() => setOpen(false)} />
+    </FormSheet>
   );
 }
 
@@ -358,10 +384,12 @@ export function WalkInForm({
   owners,
   doctors,
   services,
+  onSuccess,
 }: {
   owners: OwnerPetOption[];
   doctors: DoctorOption[];
   services: VisitServiceOption[];
+  onSuccess?: () => void;
 }) {
   const [state, action, pending] = useActionState(checkInAction, INITIAL);
   const [petChoice, setPetChoice] = useState("");
@@ -371,6 +399,10 @@ export function WalkInForm({
   const clients = Array.from(
     new Map(owners.map((row) => [row.client_id, row])).values(),
   );
+
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
 
   return (
     <form action={action} className="grid gap-4 sm:grid-cols-2">
@@ -519,13 +551,19 @@ export function WalkInForm({
 export function BookingCheckInForm({
   bookings,
   services,
+  onSuccess,
 }: {
   bookings: ConfirmedVisitRow[];
   services: VisitServiceOption[];
+  onSuccess?: () => void;
 }) {
   const [state, action, pending] = useActionState(checkInAction, INITIAL);
   const [visitId, setVisitId] = useState("");
   const selected = bookings.find((row) => row.id === visitId);
+
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
 
   if (bookings.length === 0) {
     return <p className="text-muted-foreground text-sm">Tidak ada booking terkonfirmasi untuk hari ini.</p>;

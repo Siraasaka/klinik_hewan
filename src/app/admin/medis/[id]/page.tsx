@@ -19,7 +19,6 @@ import {
 import { listAttachmentsByRecordIds } from "@/lib/db/medical-record-attachments";
 import { listPrescriptionItems, listPrescriptionsByVisit } from "@/lib/db/prescriptions";
 import { PET_SPECIES_LABEL, type PetSpecies } from "@/lib/domain/patient";
-import { canUploadAttachment } from "@/lib/domain/medical-record-attachment";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
 import { archiveMedicalRecordAction, restoreMedicalRecordAction } from "../actions";
@@ -48,14 +47,17 @@ function Item({ label, value, wide }: { label: string; value: string | null; wid
 
 export default async function MedicalRecordDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ lampiran?: string }>;
 }) {
   await connection();
   const staff = await requireStaff();
   if (!READ_ROLES.includes(staff.role)) notFound();
 
   const { id } = await params;
+  const { lampiran } = await searchParams;
   const record = await getMedicalRecord(id).catch(() => null);
   if (!record) notFound();
 
@@ -94,6 +96,16 @@ export default async function MedicalRecordDetailPage({
         <ArrowLeft className="size-4" />
         Rekam medis
       </BackLink>
+
+      {lampiran === "gagal" && (
+        <p
+          role="alert"
+          className="border-destructive/30 bg-destructive/5 text-destructive rounded-lg border px-4 py-3 text-sm"
+        >
+          Versi baru tersimpan, tetapi ada lampiran yang gagal diunggah. Tambahkan ulang lewat
+          tombol Ubah.
+        </p>
+      )}
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -211,7 +223,7 @@ export default async function MedicalRecordDetailPage({
           <AttachmentPanel
             recordId={record.id}
             attachments={attachments}
-            canUpload={canUploadAttachment(staff.role) && isLatest && !archived}
+            canUpload={false}
             canArchive={isAdmin}
           />
         </CardContent>

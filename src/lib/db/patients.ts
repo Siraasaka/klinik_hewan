@@ -172,17 +172,19 @@ export async function linkOwnerPortal(ownerId: string, email: string): Promise<v
   throw new Error(`Gagal menautkan akun portal: ${error.message}`);
 }
 
-/** Daftar klien aktif, termasuk yang belum punya hewan. */
-export async function listOwners(query: string): Promise<OwnerListRow[]> {
+/** Daftar klien aktif atau arsip, termasuk yang belum punya hewan. */
+export async function listOwners(query: string, archived = false): Promise<OwnerListRow[]> {
   const supabase = await getSupabaseServerClient();
   const q = sanitizeSearch(query);
 
   let request = supabase
     .from("clients")
     .select("id, full_name, phone, email, address, notes, photo_path, created_at")
-    .is("archived_at", null)
     .order("full_name")
     .limit(200);
+  request = archived
+    ? request.not("archived_at", "is", null)
+    : request.is("archived_at", null);
 
   if (q) {
     const filters = [`full_name.ilike.%${q}%`];
@@ -197,14 +199,18 @@ export async function listOwners(query: string): Promise<OwnerListRow[]> {
   const owners = (data ?? []) as unknown as OwnerDetail[];
   if (owners.length === 0) return [];
 
-  const { data: pets, error: petError } = await supabase
+  let petRequest = supabase
     .from("pets")
     .select("client_id")
     .in(
       "client_id",
       owners.map((owner) => owner.id),
-    )
-    .is("archived_at", null);
+    );
+  petRequest = archived
+    ? petRequest.not("archived_at", "is", null)
+    : petRequest.is("archived_at", null);
+
+  const { data: pets, error: petError } = await petRequest;
 
   if (petError) throw new Error(`Gagal menghitung hewan: ${petError.message}`);
 
@@ -425,6 +431,62 @@ export async function archiveOwner(ownerId: string): Promise<void> {
   if (error) throw error;
 }
 
+/** Pulihkan klien arsip beserta hewan yang diarsipkan pada saat yang sama. */
+export async function restoreOwner(ownerId: string): Promise<OwnerDetail> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("clients")
+    .select("id, full_name, phone, email, address, notes, photo_path, created_at, archived_at")
+    .eq("id", ownerId)
+    .not("archived_at", "is", null)
+    .maybeSingle();
+
+  if (error) throw new Error(`Gagal memuat klien arsip: ${error.message}`);
+  if (!data) throw new PatientError("Klien arsip tidak ditemukan.");
+  const owner = data as OwnerDetail & { archived_at: string };
+
+  const { data: conflict, error: conflictError } = await supabase
+    .from("clients")
+    .select("id")
+    .eq("phone", owner.phone)
+    .is("archived_at", null)
+    .neq("id", ownerId)
+    .limit(1)
+    .maybeSingle();
+
+  if (conflictError) throw new Error(`Gagal memeriksa nomor klien: ${conflictError.message}`);
+  if (conflict) {
+    throw new PatientError(
+      "Nomor telepon sudah dipakai klien aktif lain. Arsipkan klien tersebut dulu.",
+    );
+  }
+
+  // Arsip klien menandai semua hewannya dengan timestamp yang sama.
+  const { error: petError } = await supabase
+    .from("pets")
+    .update({ archived_at: null })
+    .eq("client_id", ownerId)
+    .eq("archived_at", owner.archived_at);
+
+  if (petError) {
+    if (petError.code === "23505") {
+      throw new PatientError(
+        "Ada nama hewan yang sudah dipakai hewan aktif lain. Rapikan dulu sebelum memulihkan.",
+      );
+    }
+    throw new Error(`Gagal memulihkan hewan: ${petError.message}`);
+  }
+
+  const { error: ownerError } = await supabase
+    .from("clients")
+    .update({ archived_at: null })
+    .eq("id", ownerId);
+
+  if (ownerError) throw new Error(`Gagal memulihkan klien: ${ownerError.message}`);
+
+  return owner;
+}
+
 /** Arsipkan satu hewan (soft delete); riwayat medis tetap tersimpan. */
 export async function archivePet(petId: string): Promise<void> {
   const supabase = await getSupabaseServerClient();
@@ -489,6 +551,7 @@ export async function findOwnerByPhone(phone: string): Promise<OwnerDetail | nul
     .from("clients")
     .select("id, full_name, phone, email, address, notes, photo_path, created_at")
     .eq("phone", phone)
+    .is("archived_at", null)
     .maybeSingle();
 
   if (error) throw new Error(`Gagal mencari klien: ${error.message}`);

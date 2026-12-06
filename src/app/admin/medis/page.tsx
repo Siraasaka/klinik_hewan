@@ -152,6 +152,7 @@ async function ArchivePage({
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-6">Waktu</TableHead>
+                  <TableHead className="hidden sm:table-cell">No. RM</TableHead>
                   <TableHead>Hewan &amp; Klien</TableHead>
                   <TableHead className="hidden md:table-cell">Dokter</TableHead>
                   <TableHead className="hidden lg:table-cell">
@@ -168,6 +169,9 @@ async function ArchivePage({
                       <p className="text-muted-foreground text-xs">
                         {ARCHIVE_TIME.format(new Date(row.created_at))} WIB
                       </p>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground tabular hidden sm:table-cell">
+                      {row.medical_record_number ?? "—"}
                     </TableCell>
                     <TableCell>
                       <Link

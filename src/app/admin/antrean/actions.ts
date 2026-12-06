@@ -10,6 +10,7 @@ import {
 } from "@/lib/db/bookings";
 import { getActiveInvoiceByVisit } from "@/lib/db/billing";
 import {
+  findPetByOwnerAndName,
   getOwnerDetail,
   getPetById,
   insertOwner,
@@ -226,25 +227,44 @@ export async function checkInAction(
       });
     }
 
+    let petCreated = false;
     try {
       petId = await insertPet(clientId, parsedPet.data, g.staff.id);
+      petCreated = true;
     } catch (error) {
-      console.error("[visit.create] pet", error);
-      return fail(PATH, { ok: false, message: "Gagal menyimpan hewan. Coba lagi." });
+      if (isDuplicate(error)) {
+        // Percobaan sebelumnya bisa sudah membuat hewan lalu gagal di langkah
+        // berikutnya; pakai hewan yang ada alih-alih menggandakan.
+        const existing = await findPetByOwnerAndName(clientId, parsedPet.data.name);
+        if (existing) {
+          petId = existing.id;
+        } else {
+          return fail(PATH, {
+            ok: false,
+            message: "Nama hewan sudah dipakai.",
+            errors: { name: ["Nama ini sudah ada untuk klien ini."] },
+          });
+        }
+      } else {
+        console.error("[visit.create] pet", error);
+        return fail(PATH, { ok: false, message: "Gagal menyimpan hewan. Coba lagi." });
+      }
     }
 
-    await writeAudit({
-      actorId: g.staff.id,
-      actorRole: g.staff.role,
-      action: "pet.create",
-      entityType: "pets",
-      entityId: petId,
-      after: {
-        client_id: clientId,
-        name: parsedPet.data.name,
-        species: parsedPet.data.species,
-      },
-    });
+    if (petCreated) {
+      await writeAudit({
+        actorId: g.staff.id,
+        actorRole: g.staff.role,
+        action: "pet.create",
+        entityType: "pets",
+        entityId: petId,
+        after: {
+          client_id: clientId,
+          name: parsedPet.data.name,
+          species: parsedPet.data.species,
+        },
+      });
+    }
   } else {
     if (!idSchema.safeParse(petChoice).success) {
       return fail(PATH, {

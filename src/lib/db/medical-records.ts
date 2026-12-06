@@ -52,6 +52,7 @@ export type PetMedicalHistoryRecord = MedicalRecordRow & {
 
 export type PetMedicalHistory = {
   visit_id: string;
+  medical_record_number: string | null;
   status: string;
   scheduled_at: string | null;
   created_at: string;
@@ -62,6 +63,7 @@ export type PetMedicalHistory = {
 
 type RawHistoryVisit = {
   id: string;
+  medical_record_number: string | null;
   status: string;
   scheduled_at: string | null;
   created_at: string;
@@ -122,6 +124,7 @@ export async function getMedicalRecord(id: string): Promise<MedicalRecordRow | n
 export type MedicalRecordArchiveRow = {
   id: string;
   visit_id: string;
+  medical_record_number: string | null;
   created_at: string;
   assessment: string | null;
   pet_name: string;
@@ -142,6 +145,10 @@ type RawArchiveRow = {
   created_at: string;
   assessment: string | null;
   archive_reason: string | null;
+  visits:
+    | { medical_record_number: string | null }
+    | { medical_record_number: string | null }[]
+    | null;
   pets:
     | {
         name: string;
@@ -189,6 +196,7 @@ export async function listMedicalRecordArchive(
     .from("medical_records")
     .select(
       "id, visit_id, created_at, assessment, archive_reason, " +
+        "visits(medical_record_number), " +
         "pets!inner(name, species, clients(full_name)), staff:author_id(full_name)",
       { count: "exact" },
     )
@@ -211,6 +219,7 @@ export async function listMedicalRecordArchive(
       return {
         id: row.id,
         visit_id: row.visit_id,
+        medical_record_number: one(row.visits)?.medical_record_number ?? null,
         created_at: row.created_at,
         assessment: row.assessment,
         pet_name: pet?.name ?? "—",
@@ -259,7 +268,7 @@ export async function listMedicalHistoryByPet(petId: string): Promise<PetMedical
   const { data, error } = await supabase
     .from("visits")
     .select(
-      "id, status, scheduled_at, created_at, chief_complaint, staff:doctor_id(full_name), " +
+      "id, medical_record_number, status, scheduled_at, created_at, chief_complaint, staff:doctor_id(full_name), " +
         "medical_records(id, visit_id, pet_id, author_id, subjective, objective, assessment, plan, " +
         "follow_up_on, supersedes_id, superseded_at, superseded_by, created_at, " +
         "change_note, archived_at, archive_reason, " +
@@ -292,6 +301,7 @@ export async function listMedicalHistoryByPet(petId: string): Promise<PetMedical
 
     return {
       visit_id: row.id,
+      medical_record_number: row.medical_record_number,
       status: row.status,
       scheduled_at: row.scheduled_at,
       created_at: row.created_at,
@@ -304,6 +314,7 @@ export async function listMedicalHistoryByPet(petId: string): Promise<PetMedical
 
 /** Insert rekam medis baru (atau revisi dengan supersedes_id). Hanya dokter. */
 export async function insertMedicalRecord(input: {
+  id?: string;
   visit_id: string;
   pet_id: string;
   author_id: string;
@@ -380,6 +391,7 @@ export type VisitSummary = {
   id: string;
   status: string;
   priority: boolean;
+  medical_record_number: string | null;
   pet_id: string;
   doctor_id: string | null;
   queue_number: number | null;
@@ -403,7 +415,7 @@ export async function getVisitForMedicalRecord(visitId: string): Promise<VisitSu
   const { data, error } = await supabase
     .from("visits")
     .select(
-      "id, status, priority, pet_id, doctor_id, queue_number, chief_complaint, checked_in_at, " +
+      "id, status, priority, medical_record_number, pet_id, doctor_id, queue_number, chief_complaint, checked_in_at, " +
         "pet:pets!visits_pet_client_fk(name, species, breed, sex, birth_date, client:clients(full_name, phone)), " +
         "doctor:staff!visits_doctor_id_fkey(full_name), service:services(name)",
     )

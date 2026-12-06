@@ -3,6 +3,7 @@ import {
   assertAttachmentFile,
   attachmentFileName,
   attachmentStoragePath,
+  canAttachDuringVisit,
   canDownloadAttachment,
   canUploadAttachment,
   AttachmentError,
@@ -58,5 +59,14 @@ describe("lampiran rekam medis", () => {
     expect(canDownloadAttachment("admin", true)).toBe(true);
     expect(canDownloadAttachment("vet", true)).toBe(false);
     expect(canDownloadAttachment("paramedic", true)).toBe(false);
+  });
+
+  it("hanya mengizinkan unggah ruang periksa selama kunjungan aktif", () => {
+    for (const status of ["triaged", "in_exam", "treatment"]) {
+      expect(canAttachDuringVisit(status)).toBe(true);
+    }
+    for (const status of ["awaiting_payment", "paid", "completed", "cancelled", "no_show"]) {
+      expect(canAttachDuringVisit(status)).toBe(false);
+    }
   });
 });

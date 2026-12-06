@@ -55,7 +55,6 @@ import {
   type PetSpecies,
 } from "@/lib/domain/patient";
 import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status";
-import { canUploadAttachment } from "@/lib/domain/medical-record-attachment";
 import type { StaffRole } from "@/lib/nav";
 import { PetEditSheet } from "./edit-sheet";
 import { ProfilePhotoForm } from "../../photo-form";
@@ -115,7 +114,6 @@ function RecordRow({
       attachments={attachments}
       canAmend={canAmend}
       canArchive={canArchive}
-      canUpload={canUploadAttachment(role) && active}
       trigger={
         <button
           type="button"
@@ -162,6 +160,9 @@ function VisitHistory({
         <div>
           <p className="font-medium">
             {stamp(visit.scheduled_at ?? visit.created_at)}
+          </p>
+          <p className="text-muted-foreground text-xs">
+            No. RM <span className="tabular">{visit.medical_record_number ?? "—"}</span>
           </p>
           <p className="text-muted-foreground text-sm">
             {VISIT_STATUS_LABEL[visit.status as VisitStatus] ?? visit.status}

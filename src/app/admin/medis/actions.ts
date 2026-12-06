@@ -42,10 +42,12 @@ import {
   treatmentSchema,
 } from "@/lib/domain/medical-record";
 import {
+  ATTACHMENT_MAX_BATCH_BYTES,
   assertAttachmentFile,
   attachmentFileName,
   attachmentStoragePath,
   AttachmentError,
+  canAttachDuringVisit,
   canDownloadAttachment,
 } from "@/lib/domain/medical-record-attachment";
 import {
@@ -197,9 +199,24 @@ export async function amendMedicalRecordAction(
   if (record.archived_at) return { ok: false, message: "Rekam medis ini diarsipkan; pulihkan dulu." };
   if (record.superseded_at) return { ok: false, message: "Sudah ada versi lebih baru. Muat ulang halaman." };
 
-  let newId: string;
+  const files = formData.getAll("files").filter((f): f is File => f instanceof File && f.name !== "");
   try {
-    newId = await insertMedicalRecord({
+    for (const file of files) {
+      assertAttachmentFile({ name: file.name, type: file.type, size: file.size });
+    }
+  } catch (error) {
+    if (error instanceof AttachmentError) return { ok: false, message: error.message };
+    throw error;
+  }
+  if (files.reduce((total, file) => total + file.size, 0) > ATTACHMENT_MAX_BATCH_BYTES) {
+    return { ok: false, message: "Total lampiran maksimal 10 MB per simpan." };
+  }
+
+  // Versi baru harus ada dulu: policy storage mensyaratkan record id di path.
+  const newId = crypto.randomUUID();
+  try {
+    await insertMedicalRecord({
+      id: newId,
       visit_id: record.visit_id,
       pet_id: record.pet_id,
       author_id: g.staff.id,
@@ -210,6 +227,39 @@ export async function amendMedicalRecordAction(
   } catch (error) {
     console.error("[medical_record.amend]", error);
     return { ok: false, message: "Gagal menyimpan perubahan. Coba lagi." };
+  }
+
+  let attachmentFailed = false;
+  for (const file of files) {
+    const fileName = attachmentFileName(file.name);
+    try {
+      const storagePath = attachmentStoragePath(newId, file.type);
+      await putAttachmentFile(storagePath, file);
+      const attachmentId = await insertAttachment({
+        medical_record_id: newId,
+        file_name: fileName,
+        mime_type: file.type,
+        size_bytes: file.size,
+        storage_path: storagePath,
+        uploaded_by: g.staff.id,
+      });
+      await writeAudit({
+        actorId: g.staff.id,
+        actorRole: g.staff.role,
+        action: "medical_record.attachment_add",
+        entityType: "medical_record_attachments",
+        entityId: attachmentId,
+        after: {
+          medical_record_id: newId,
+          file_name: fileName,
+          mime_type: file.type,
+          size_bytes: file.size,
+        },
+      });
+    } catch (error) {
+      attachmentFailed = true;
+      console.error("[medical_record.amend.attachment_add]", fileName, error);
+    }
   }
 
   await writeAudit({
@@ -223,7 +273,7 @@ export async function amendMedicalRecordAction(
   });
 
   revalidatePath(ARCHIVE_PATH, "layout");
-  redirect(`${ARCHIVE_PATH}/${newId}`);
+  redirect(`${ARCHIVE_PATH}/${newId}${attachmentFailed ? "?lampiran=gagal" : ""}`);
 }
 
 /** Arsipkan (soft delete) versi terbaru rekam medis. Hanya admin; alasan wajib. */
@@ -777,6 +827,15 @@ export async function dispensePrescriptionAction(
 
 const ATTACHMENT_BUCKET = "medical-attachments";
 
+/** Unggah satu file ke bucket privat. Melempar error agar pemanggil bisa menangani. */
+async function putAttachmentFile(storagePath: string, file: File): Promise<void> {
+  const supabase = await getSupabaseServerClient();
+  const { error } = await supabase.storage
+    .from(ATTACHMENT_BUCKET)
+    .upload(storagePath, file, { contentType: file.type, upsert: false });
+  if (error) throw error;
+}
+
 /**
  * Unggah lampiran rekam medis (D3). Admin/dokter/paramedis, maks 10 MB.
  * File disimpan di bucket privat; baris DB hanya dibuat setelah upload berhasil.
@@ -800,6 +859,16 @@ export async function uploadAttachmentAction(
     return fail(PATH, { ok: false, message: "Versi ini sudah digantikan; buka versi terbaru." });
   }
 
+  const visit = await getVisitForMedicalRecord(record.visit_id);
+  if (!visit) return fail(PATH, { ok: false, message: "Kunjungan tidak ditemukan." });
+  if (!canAttachDuringVisit(visit.status)) {
+    return fail(PATH, {
+      ok: false,
+      message:
+        "Kunjungan sudah selesai. Lampiran baru hanya bisa ditambahkan lewat form Ubah rekam medis.",
+    });
+  }
+
   const file = formData.get("file");
   if (!(file instanceof File)) return fail(PATH, { ok: false, message: "Pilih file lampiran." });
 
@@ -811,13 +880,10 @@ export async function uploadAttachmentAction(
   }
 
   const storagePath = attachmentStoragePath(recordId, file.type);
-  const supabase = await getSupabaseServerClient();
-  const { error: uploadError } = await supabase.storage
-    .from(ATTACHMENT_BUCKET)
-    .upload(storagePath, file, { contentType: file.type, upsert: false });
-
-  if (uploadError) {
-    console.error("[medical_record.attachment_upload]", uploadError);
+  try {
+    await putAttachmentFile(storagePath, file);
+  } catch (error) {
+    console.error("[medical_record.attachment_upload]", error);
     return fail(PATH, { ok: false, message: "Gagal mengunggah file. Coba lagi." });
   }
 
