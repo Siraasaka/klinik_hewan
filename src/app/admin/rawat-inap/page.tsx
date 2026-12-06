@@ -93,8 +93,8 @@ export default async function BoardingPage({
     },
     {
       label: "Isolasi",
-      value: isolationKennels.length,
-      hint: `${isolationKennels.filter((kennel) => occupiedIds.has(kennel.id)).length} terpakai`,
+      value: isolationKennels.filter((kennel) => occupiedIds.has(kennel.id)).length,
+      hint: `${isolationKennels.filter((kennel) => !occupiedIds.has(kennel.id)).length} tersedia`,
       icon: ShieldAlert,
     },
     {
@@ -138,7 +138,7 @@ export default async function BoardingPage({
         )}
       </PageHeader>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         {stats.map((stat) => {
           const Icon = stat.icon;
           return (
