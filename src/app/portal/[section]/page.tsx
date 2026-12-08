@@ -12,7 +12,6 @@ import { BackLink } from "@/components/back-link";
 import { VisitStatusBadge } from "@/components/visit-status-badge";
 import { cn } from "@/lib/utils";
 import type { VisitStatus } from "@/lib/domain/visit-status";
-import { signOut } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requirePortalOwner } from "@/lib/auth/session";
@@ -398,7 +397,7 @@ async function AccountContent({ ownerId }: { ownerId: string }) {
         </CardContent>
       </Card>
 
-      <form action={signOut}>
+      <form method="post" action="/auth/keluar">
         <Button type="submit" variant="outline" className="gap-2">
           <LogOut className="size-4" />
           Keluar dari akun

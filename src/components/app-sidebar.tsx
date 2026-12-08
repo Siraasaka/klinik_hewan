@@ -26,7 +26,6 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { signOut } from "@/app/actions/auth";
 import { TOUR_EVENT } from "@/components/staff-tour";
 import {
   STAFF_ROLE_LABEL,
@@ -78,11 +77,13 @@ export function AppSidebar({
   role,
   name,
   demo = false,
+  counts = {},
   onNavigate,
 }: {
   role: StaffRole;
   name: string;
   demo?: boolean;
+  counts?: Record<string, number>;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -279,7 +280,12 @@ export function AppSidebar({
                       )}
                     >
                       <Icon className="size-[18px]" />
-                      {item.label}
+                      <span className="flex-1">{item.label}</span>
+                      {counts[item.href] > 0 && (
+                        <span className="bg-sidebar-primary text-sidebar-primary-foreground min-w-5 rounded-full px-1.5 text-center text-[11px] leading-5 font-bold tabular-nums">
+                          {counts[item.href]}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );
@@ -317,7 +323,7 @@ export function AppSidebar({
           >
             <CircleHelp className="size-[18px]" />
           </button>
-          <form action={signOut}>
+          <form method="post" action="/auth/keluar">
             <button
               type="submit"
               aria-label="Keluar"

@@ -45,7 +45,8 @@ import { auditPurgeNotice } from "@/lib/domain/audit";
 import { clinicProfileStatus } from "@/lib/domain/clinic-profile";
 import { stockLevel } from "@/lib/domain/inventory";
 import { formatRupiah } from "@/lib/domain/money";
-import { todayWib } from "@/lib/domain/scheduling";
+import { addDays, todayWib } from "@/lib/domain/scheduling";
+import { cn } from "@/lib/utils";
 import { ACTIVE_QUEUE_STATUSES, type VisitStatus } from "@/lib/domain/visit-status";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 
@@ -63,7 +64,39 @@ const TIME_LABEL = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
+const HOUR = new Intl.DateTimeFormat("id-ID", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Jakarta" });
+
+function greeting(now: Date): string {
+  const hour = Number(HOUR.format(now));
+  if (hour < 11) return "Selamat pagi";
+  if (hour < 15) return "Selamat siang";
+  if (hour < 18) return "Selamat sore";
+  return "Selamat malam";
+}
+
+/** "↑ 2 dari kemarin" — kosong bila kemarin dan hari ini sama-sama nol. */
+function versus(today: number, yesterday: number, percent = false) {
+  if (today === 0 && yesterday === 0) return null;
+  const diff = today - yesterday;
+  const up = diff >= 0;
+  const amount = percent
+    ? yesterday > 0
+      ? `${Math.round(Math.abs(diff / yesterday) * 100)}%`
+      : null
+    : String(Math.abs(diff));
+  if (!amount) return null;
+  return (
+    <>
+      <b className={up ? "text-success" : "text-destructive"}>
+        {up ? "↑" : "↓"} {amount}
+      </b>{" "}
+      dari kemarin
+    </>
+  );
+}
+
 type AttentionItem = {
+  tone: string;
   icon: typeof Syringe;
   title: string;
   detail: string;
@@ -106,6 +139,7 @@ async function AttentionPanel({
   const attention: AttentionItem[] = [];
   if (pendingBookings > 0) {
     attention.push({
+      tone: "bg-pastel-sky text-[oklch(0.5_0.12_240)]",
       icon: CalendarClock,
       title: `${pendingBookings} permintaan booking menunggu`,
       detail: "Konfirmasi atau tolak di halaman antrean",
@@ -114,6 +148,7 @@ async function AttentionPanel({
   }
   if (dueSoon.length > 0) {
     attention.push({
+      tone: "bg-pastel-lilac text-[oklch(0.5_0.13_300)]",
       icon: Syringe,
       title: `${dueSoon.length} vaksin jatuh tempo`,
       detail: "Jatuh tempo dalam 7 hari atau sudah terlambat",
@@ -122,6 +157,7 @@ async function AttentionPanel({
   }
   if (expiring.length > 0) {
     attention.push({
+      tone: "bg-pastel-butter text-[oklch(0.5_0.11_80)]",
       icon: AlertTriangle,
       title: `${expiring.length} batch kedaluwarsa < 60 hari`,
       detail: `${expiring[0].drug_name}${expiring[0].batch_number ? ` · ${expiring[0].batch_number}` : ""} · ${expiring[0].expiry_date}`,
@@ -130,6 +166,7 @@ async function AttentionPanel({
   }
   if (lowStock.length > 0) {
     attention.push({
+      tone: "bg-pastel-rose text-destructive",
       icon: Pill,
       title: `${lowStock.length} obat stok menipis`,
       detail: `${lowStock[0].name}${lowStock.length > 1 ? ` +${lowStock.length - 1} lainnya` : ""}`,
@@ -138,6 +175,7 @@ async function AttentionPanel({
   }
   if (outstanding.length > 0) {
     attention.push({
+      tone: "bg-pastel-peach text-[oklch(0.5_0.1_55)]",
       icon: Receipt,
       title: `${outstanding.length} tagihan belum lunas`,
       detail: `Total ${formatRupiah(outstandingTotal)}`,
@@ -150,6 +188,13 @@ async function AttentionPanel({
       <CardHeader>
         <CardTitle>Perlu perhatian</CardTitle>
         <CardDescription>Tindak lanjut hari ini</CardDescription>
+        {attention.length > 0 && (
+          <CardAction>
+            <span className="bg-destructive/10 text-destructive rounded-full px-2.5 py-0.5 text-xs font-bold tabular-nums">
+              {attention.length}
+            </span>
+          </CardAction>
+        )}
       </CardHeader>
       <CardContent className="space-y-1">
         {attention.length === 0 ? (
@@ -165,7 +210,7 @@ async function AttentionPanel({
                 href={item.href}
                 className="hover:bg-muted/60 -mx-2 flex items-start gap-3 rounded-lg px-2 py-3 transition-colors"
               >
-                <span className="bg-muted grid size-8 shrink-0 place-items-center rounded-lg">
+                <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", item.tone)}>
                   <Icon className="size-4" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -209,11 +254,14 @@ export default async function AdminDashboardPage() {
   const today = todayWib();
 
   // Hanya data lipatan atas yang menahan shell; sisanya streaming (AttentionPanel).
-  const [queue, bookings, revenue, session] = await Promise.all([
+  const yesterday = addDays(today, -1);
+  const [queue, bookings, revenue, session, queueYesterday, revenueYesterday] = await Promise.all([
     listQueueRows(today),
     listBookingRequests(),
     getRevenueReport({ from: today, to: today }),
     getSession(),
+    listQueueRows(yesterday),
+    getRevenueReport({ from: yesterday, to: yesterday }),
   ]);
   const purge = session?.staff?.role === "admin" ? auditPurgeNotice(today) : null;
   const clinicStatus =
@@ -228,31 +276,43 @@ export default async function AdminDashboardPage() {
   const urgent = activeQueue.filter((row) => row.priority).length;
 
   const pendingBookings = bookings.filter((row) => row.status === "pending");
+  const doneYesterday = queueYesterday.filter((row) => row.status === "paid" || row.status === "completed").length;
+  const firstName = (session?.staff?.full_name ?? "").split(" ")[0];
+  const summary = [
+    activeQueue.length ? `${activeQueue.length} pasien di antrean` : "Antrean kosong",
+    pendingBookings.length ? `${pendingBookings.length} booking menunggu` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   const kpis = [
     {
       label: "Antrean aktif",
       value: String(activeQueue.length),
-      hint: urgent > 0 ? `${urgent} pasien darurat` : "Pasien di klinik",
+      hint: urgent > 0 ? <b className="text-warning">{urgent} pasien darurat</b> : "Pasien di klinik",
       icon: Users,
+      tone: "bg-accent text-primary",
     },
     {
       label: "Selesai hari ini",
       value: String(done.length),
-      hint: `${queue.length} kunjungan hari ini`,
+      hint: versus(done.length, doneYesterday) ?? `${queue.length} kunjungan hari ini`,
       icon: CircleCheck,
+      tone: "bg-success/10 text-success",
     },
     {
       label: "Pendapatan hari ini",
       value: formatRupiah(revenue.total),
-      hint: "Pembayaran terkonfirmasi",
+      hint: versus(revenue.total, revenueYesterday.total, true) ?? "Pembayaran terkonfirmasi",
       icon: TrendingUp,
+      tone: "bg-pastel-butter text-[oklch(0.5_0.11_80)]",
     },
     {
       label: "Booking menunggu",
       value: String(pendingBookings.length),
       hint: "Perlu dikonfirmasi",
       icon: CalendarClock,
+      tone: "bg-pastel-sky text-[oklch(0.5_0.12_240)]",
     },
   ];
 
@@ -260,10 +320,14 @@ export default async function AdminDashboardPage() {
     <div className="mx-auto w-full max-w-7xl space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-muted-foreground text-sm">{DATE_LABEL.format(new Date())}</p>
-          <h1 className="font-heading mt-1 text-2xl font-semibold">Ringkasan hari ini</h1>
+          <p className="text-muted-foreground text-sm md:hidden">{DATE_LABEL.format(new Date())}</p>
+          <h1 className="font-heading mt-1 text-2xl font-semibold">
+            {greeting(new Date())}
+            {firstName ? `, ${firstName}` : ""}
+          </h1>
+          <p className="text-muted-foreground mt-0.5 text-sm">{summary}</p>
         </div>
-        <Button asChild>
+        <Button asChild className="md:hidden">
           <Link href="/admin/antrean">
             Buka antrean
             <ArrowRight className="size-4" />
@@ -318,7 +382,7 @@ export default async function AdminDashboardPage() {
         </Card>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
@@ -333,8 +397,8 @@ export default async function AdminDashboardPage() {
                   </p>
                   <p className="text-muted-foreground mt-1 text-xs">{kpi.hint}</p>
                 </div>
-                <span className="bg-accent text-accent-foreground grid size-9 place-items-center rounded-lg">
-                  <Icon className="size-4" />
+                <span className={cn("grid size-10 place-items-center rounded-xl", kpi.tone)}>
+                  <Icon className="size-5" />
                 </span>
               </CardContent>
             </Card>
@@ -362,7 +426,7 @@ export default async function AdminDashboardPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-12 pl-6">No</TableHead>
+                    <TableHead className="w-16 pl-6">No</TableHead>
                     <TableHead>Pasien</TableHead>
                     <TableHead className="hidden sm:table-cell">Klien</TableHead>
                     <TableHead className="hidden md:table-cell">Dokter</TableHead>
@@ -372,9 +436,16 @@ export default async function AdminDashboardPage() {
                 </TableHeader>
                 <TableBody>
                   {activeQueue.slice(0, 6).map((row) => (
-                    <TableRow key={row.id}>
-                      <TableCell className="tabular text-muted-foreground pl-6">
-                        {String(row.queue_number).padStart(2, "0")}
+                    <TableRow key={row.id} className={cn(row.priority && "bg-destructive/5")}>
+                      <TableCell className="pl-6">
+                        <span
+                          className={cn(
+                            "font-heading grid size-9 place-items-center rounded-xl text-sm font-semibold tabular-nums",
+                            row.priority ? "bg-destructive/10 text-destructive" : "bg-accent text-primary",
+                          )}
+                        >
+                          {String(row.queue_number).padStart(2, "0")}
+                        </span>
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">

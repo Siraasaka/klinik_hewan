@@ -1,20 +1,16 @@
 import Image from "next/image";
 import Link from "next/link";
 import heroPhoto from "../../public/hero-klinik.jpg";
-import { Fredoka } from "next/font/google";
 import {
   AlertTriangle,
   ArrowRight,
   BedDouble,
   CalendarCheck,
-  Cat,
   Clock,
-  Dog,
   Heart,
   MapPin,
   MessageCircle,
   PawPrint,
-  Rabbit,
   Scissors,
   Stethoscope,
   Syringe,
@@ -27,10 +23,8 @@ import { RevealOnScroll } from "@/components/reveal-on-scroll";
 import { Button } from "@/components/ui/button";
 import { clinicInfoFromProfile, openingHourLines, SOCIAL_LABEL } from "@/lib/clinic-info";
 import { getPublicClinic } from "@/lib/db/clinic";
+import { PET_SPECIES_LABEL } from "@/lib/domain/patient";
 import { cn } from "@/lib/utils";
-
-// Font bulat khusus landing supaya terasa ramah.
-const cute = Fredoka({ subsets: ["latin"], weight: ["500", "600", "700"] });
 
 const SERVICES: Array<{
   icon: LucideIcon;
@@ -123,41 +117,14 @@ const FAQ: Array<{ q: string; a: string }> = [
   },
 ];
 
-const ANIMALS: Array<{ icon: LucideIcon; label: string }> = [
-  { icon: Cat, label: "Kucing" },
-  { icon: Dog, label: "Anjing" },
-  { icon: Rabbit, label: "Kelinci" },
-];
-
-function Sticker({
-  icon: Icon,
-  className,
-  index,
-}: {
-  icon: LucideIcon;
-  className: string;
-  index: number;
-}) {
-  return (
-    <span
-      aria-hidden
-      style={{ "--i": index } as React.CSSProperties}
-      className={cn(
-        "intro-pop bg-card absolute grid size-14 place-items-center rounded-2xl shadow-[0_8px_24px_-8px_oklch(0.4_0.05_180/0.35)] ring-1 ring-foreground/5",
-        className,
-      )}
-    >
-      <Icon className="size-7" />
-    </span>
-  );
-}
-
 export default async function Home() {
   const profile = await getPublicClinic();
   const clinic = clinicInfoFromProfile(profile);
   const hours = openingHourLines(clinic.openingHours);
-  // Foto dari Pengaturan (Storage); tanpa itu pakai foto bawaan yang di-blur.
+  // Foto dari Pengaturan (Storage); tanpa itu pakai foto bawaan.
   const customHero = profile?.landing_photo_url?.startsWith("https://") ? profile.landing_photo_url : null;
+  const [main, ...rest] = SERVICES;
+  const MainIcon = main.icon;
   return (
     <div className="flex min-h-dvh flex-col overflow-x-clip">
       <RevealOnScroll />
@@ -168,254 +135,192 @@ export default async function Home() {
             "var d=document.documentElement;d.dataset.intro='1';setTimeout(function(){delete d.dataset.intro},3000)",
         }}
       />
-      <header className="bg-background/90 sticky top-0 z-30 backdrop-blur-sm">
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
-          <Link href="/" className="flex items-center gap-2">
-            <span className="bg-primary text-primary-foreground grid size-9 place-items-center rounded-xl">
-              <PawPrint className="size-5" />
-            </span>
-            <span className={cn(cute.className, "text-xl font-semibold")}>
-              {clinic.name}
-            </span>
-          </Link>
-          <nav className="flex items-center gap-1 text-sm">
-            <a
-              href="#layanan"
-              className="text-muted-foreground hover:text-foreground hidden px-3 py-2 md:block"
-            >
-              Layanan
-            </a>
-            <a
-              href="#cara-booking"
-              className="text-muted-foreground hover:text-foreground hidden px-3 py-2 md:block"
-            >
-              Cara booking
-            </a>
-            <a
-              href="#lokasi"
-              className="text-muted-foreground hover:text-foreground hidden px-3 py-2 lg:block"
-            >
-              Lokasi
-            </a>
-            <a
-              href="#faq"
-              className="text-muted-foreground hover:text-foreground hidden px-3 py-2 lg:block"
-            >
-              FAQ
-            </a>
-            <Button variant="ghost" asChild>
-              <Link href="/masuk">Masuk</Link>
-            </Button>
-            <Button asChild className="rounded-full px-4">
-              <Link href="/booking">Booking</Link>
-            </Button>
-          </nav>
-        </div>
-      </header>
 
       <main className="flex-1">
-        {/* Hero: pendek supaya kartu layanan sudah terlihat di layar pertama */}
-        <section className="mx-auto grid w-full max-w-6xl items-center gap-14 px-4 pt-16 pb-20 md:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] md:px-6 md:gap-10 md:pt-10 md:pb-10">
-          <div>
-            <ul
-              className="intro-up flex flex-wrap gap-2"
+        {/* Hero: foto penuh, teks di atas gradien gelap */}
+        <section className="relative isolate flex min-h-[640px] flex-col overflow-hidden text-white md:h-[86vh] md:max-h-[820px]">
+          {/* Foto sementara dari Unsplash (Alexander Mass). Ganti lewat Pengaturan. */}
+          <Image
+            src={customHero ?? heroPhoto}
+            alt={customHero ? "Foto klinik" : "Dokter hewan memeriksa anjing dachshund"}
+            priority
+            placeholder={customHero ? "empty" : "blur"}
+            {...(customHero ? { width: 1920, height: 1080 } : {})}
+            sizes="100vw"
+            className="intro-fade absolute inset-0 -z-20 size-full object-cover object-[70%_40%]"
+          />
+          <div
+            aria-hidden
+            className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,oklch(0.22_0.045_186/0.55),oklch(0.22_0.045_186/0.92)_70%)] md:bg-[linear-gradient(90deg,oklch(0.22_0.045_186/0.95)_0%,oklch(0.22_0.045_186/0.8)_42%,oklch(0.22_0.045_186/0.05)_78%)]"
+          />
+
+          <header className="mx-auto flex h-18 w-full max-w-6xl items-center justify-between gap-4 px-4 md:px-6">
+            <Link href="/" className="flex items-center gap-2.5">
+              <span className="bg-primary grid size-9 place-items-center rounded-xl">
+                <PawPrint className="size-5" />
+              </span>
+              <span className="font-heading text-lg font-semibold">{clinic.name}</span>
+            </Link>
+            <nav className="flex items-center gap-1 text-sm">
+              {[
+                ["#layanan", "Layanan", "md:block"],
+                ["#cara-booking", "Cara booking", "md:block"],
+                ["#lokasi", "Lokasi", "lg:block"],
+                ["#faq", "FAQ", "lg:block"],
+              ].map(([href, label, show]) => (
+                <a key={href} href={href} className={cn("hidden px-3 py-2 text-white/85 hover:text-white", show)}>
+                  {label}
+                </a>
+              ))}
+              <Link href="/masuk" className="px-3 py-2 font-semibold">
+                Masuk
+              </Link>
+              <Button asChild className="text-foreground rounded-xl bg-white px-4 hover:bg-white/90">
+                <Link href="/booking">Booking</Link>
+              </Button>
+            </nav>
+          </header>
+
+          <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 pb-24 md:px-6 md:pb-28">
+            <p
+              className="intro-up text-sm font-semibold tracking-wider text-[oklch(0.85_0.1_175)] uppercase"
               style={{ "--i": 1 } as React.CSSProperties}
             >
-              {ANIMALS.map(({ icon: Icon, label }) => (
-                <li
-                  key={label}
-                  className="bg-card text-foreground/80 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ring-1 ring-foreground/10"
-                >
-                  <Icon className="text-primary size-4" />
-                  {label}
-                </li>
-              ))}
-            </ul>
+              {Object.entries(PET_SPECIES_LABEL)
+                .filter(([key]) => key !== "lainnya")
+                .map(([, label]) => label)
+                .join(" · ")}
+            </p>
             <h1
-              className={cn(
-                cute.className,
-                "intro-up mt-5 text-4xl leading-[1.1] font-semibold text-balance md:text-[3.4rem]",
-              )}
+              className="font-heading intro-up mt-4 max-w-2xl text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[4.2rem]"
               style={{ "--i": 2 } as React.CSSProperties}
             >
-              Klinik hewan untuk{" "}
-              <span className="text-primary">si kesayangan</span> di rumah.
+              Perawatan sepenuh hati untuk si kesayangan.
             </h1>
-            {clinic.tagline && (
-              <p
-                className="intro-up text-primary mt-3 text-base font-medium"
-                style={{ "--i": 3 } as React.CSSProperties}
-              >
-                {clinic.tagline}
-              </p>
-            )}
             <p
-              className="intro-up text-muted-foreground mt-4 max-w-md text-lg"
+              className="intro-up mt-5 max-w-lg text-lg text-white/85"
               style={{ "--i": 3 } as React.CSSProperties}
             >
-              Periksa, vaksin, grooming, steril, dan rawat inap. Booking jadwal
-              dokter dari HP.
+              {clinic.tagline ? `${clinic.tagline} ` : ""}Periksa, vaksin, grooming, steril, dan rawat
+              inap. Booking dari HP, riwayat tersimpan rapi.
             </p>
             <div
-              className="intro-up mt-7 flex flex-wrap items-center gap-3"
+              className="intro-up mt-8 flex flex-wrap gap-3"
               style={{ "--i": 4 } as React.CSSProperties}
             >
-              <Button
-                asChild
-                size="lg"
-                className="h-12 rounded-full px-6 text-base"
-              >
+              <Button asChild size="lg" className="text-foreground h-12 rounded-xl bg-white px-6 text-base hover:bg-white/90">
                 <Link href="/booking">
                   Booking jadwal
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>
-              <span className="text-muted-foreground inline-flex items-center gap-2 text-sm">
-                <Clock className="size-4" />
-                {hours[0] ? `${hours[0].label}, ${hours[0].value}` : "Jam buka menyusul"}
-              </span>
+              <Button
+                asChild
+                size="lg"
+                variant="outline"
+                className="h-12 rounded-xl border-white/40 bg-transparent px-6 text-base text-white hover:bg-white/10 hover:text-white"
+              >
+                <a href="#layanan">Lihat layanan</a>
+              </Button>
             </div>
-          </div>
-
-          {/* Foto sementara dari Unsplash (Alexander Mass). Ganti dengan foto klinik. */}
-          <div
-            className="intro-up relative order-first mx-auto mt-6 w-full max-w-md md:order-none md:mt-0 md:max-w-none"
-            style={{ "--i": 0 } as React.CSSProperties}
-          >
-            <div className="bg-pastel-mint relative aspect-[16/10] rounded-[2.5rem] p-3 md:aspect-[5/4]">
-              <Image
-                src={customHero ?? heroPhoto}
-                alt={customHero ? "Foto klinik" : "Dokter hewan memeriksa anjing dachshund"}
-                priority
-                placeholder={customHero ? "empty" : "blur"}
-                {...(customHero ? { width: 1040, height: 832 } : {})}
-                sizes="(min-width: 768px) 520px, 100vw"
-                className="size-full rounded-[2rem] object-cover object-[50%_55%]"
-              />
-            </div>
-            <Sticker
-              icon={Cat}
-              index={5}
-              className="text-primary -top-4 -left-3 -rotate-6"
-            />
-            <Sticker
-              icon={Dog}
-              index={6}
-              className="-right-3 top-1/3 rotate-6 text-[oklch(0.55_0.12_55)]"
-            />
-            <Sticker
-              icon={Heart}
-              index={7}
-              className="-bottom-4 left-1/4 -rotate-3 text-[oklch(0.6_0.17_15)]"
-            />
           </div>
         </section>
 
-        {/* Layanan */}
-        <section
-          id="layanan"
-          className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 pb-16 md:px-6 md:pb-24"
+        {/* Info cepat: menempel di bawah hero */}
+        <div
+          className="intro-up relative z-10 mx-auto -mt-14 w-full max-w-6xl px-4 md:px-6"
+          style={{ "--i": 5 } as React.CSSProperties}
         >
-          <h2
-            className={cn(cute.className, "reveal", "text-3xl font-semibold")}
-          >
-            Layanan kami
+          <div className="bg-card grid gap-1 rounded-3xl p-2 shadow-[0_30px_60px_-30px_oklch(0.3_0.05_180/0.5)] ring-1 ring-foreground/5 md:grid-cols-[1fr_1fr_1fr_auto] md:items-center">
+            {[
+              { label: "Jam buka", value: hours[0] ? `${hours[0].label} · ${hours[0].value}` : "Menyusul", href: "#lokasi" },
+              { label: "Lokasi", value: clinic.address ?? "Alamat menyusul", href: "#lokasi" },
+              { label: "Darurat", value: "Langsung datang, tanpa booking", href: "#lokasi" },
+            ].map((item, index) => (
+              <a
+                key={item.label}
+                href={item.href}
+                className={cn(
+                  "min-w-0 rounded-2xl px-5 py-3 hover:bg-muted/60",
+                  index > 0 && "md:border-l md:rounded-none",
+                )}
+              >
+                <span className="text-muted-foreground block text-[11px] font-bold tracking-wider uppercase">
+                  {item.label}
+                </span>
+                <span className="block truncate font-semibold">{item.value}</span>
+              </a>
+            ))}
+            <Button asChild size="lg" className="m-1 h-12 rounded-2xl px-6">
+              <Link href="/booking">
+                Booking jadwal
+                <ArrowRight className="size-4" />
+              </Link>
+            </Button>
+          </div>
+        </div>
+
+        {/* Layanan: bento, Periksa umum paling besar */}
+        <section id="layanan" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 md:px-6 md:py-24">
+          <p className="text-primary text-xs font-bold tracking-wider uppercase">Layanan</p>
+          <h2 className="font-heading reveal mt-2 text-3xl font-semibold tracking-tight md:text-4xl">
+            Satu klinik untuk semuanya
           </h2>
-          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-            {SERVICES.map(
-              ({ icon: Icon, title, body, tone, iconTone, span }, index) => (
-                <article
-                  key={title}
-                  style={{ "--i": index % 3 } as React.CSSProperties}
-                  className={cn(
-                    "reveal group relative isolate flex items-start gap-4 overflow-hidden rounded-[2rem] p-5 transition-[translate,box-shadow] duration-300 hover:-translate-y-1.5 hover:shadow-[0_18px_40px_-18px_oklch(0.4_0.05_180/0.45)] sm:block sm:p-7 sm:pb-16",
-                    tone,
-                    span,
-                  )}
-                >
-                  {/* Ikon besar samar di pojok: memberi "gambar" tanpa foto */}
-                  <Icon
-                    aria-hidden
-                    className={cn(
-                      "absolute -right-6 -bottom-8 -z-10 size-28 rotate-12 sm:size-44 opacity-15 transition-transform duration-500 group-hover:scale-110 group-hover:rotate-0",
-                      iconTone,
-                    )}
-                  />
-                  <span
-                    className={cn(
-                      "bg-card grid size-14 shrink-0 -rotate-6 place-items-center sm:size-16 rounded-2xl shadow-[0_8px_24px_-8px_oklch(0.4_0.05_180/0.35)] ring-1 ring-foreground/5 transition-transform duration-300 group-hover:rotate-6 group-hover:scale-110",
-                      iconTone,
-                    )}
-                  >
-                    <Icon className="size-7 sm:size-8" />
-                  </span>
-                  <div className="min-w-0">
-                  <h3
-                    className={cn(
-                      cute.className,
-                      "text-xl font-semibold sm:mt-5 sm:text-2xl md:text-[1.7rem]",
-                    )}
-                  >
-                    {title}
-                  </h3>
-                  <p className="text-foreground/75 mt-1 max-w-xs text-[0.95rem] sm:mt-1.5 sm:text-base">{body}</p>
-                  </div>
-                </article>
-              ),
-            )}
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr] lg:grid-rows-2">
+            <article className="reveal bg-pastel-mint flex flex-col justify-end rounded-3xl p-7 sm:col-span-2 lg:col-span-1 lg:row-span-2 lg:min-h-80">
+              <span className="bg-card text-primary grid size-12 place-items-center rounded-2xl">
+                <MainIcon className="size-6" />
+              </span>
+              <h3 className="font-heading mt-5 text-2xl font-semibold">{main.title}</h3>
+              <p className="text-foreground/70 mt-1.5 max-w-sm">{main.body}</p>
+            </article>
+            {rest.map(({ icon: Icon, title, body, tone, iconTone }, index) => (
+              <article
+                key={title}
+                style={{ "--i": index % 2 } as React.CSSProperties}
+                className="reveal bg-card rounded-3xl border p-6 transition-shadow hover:shadow-[0_18px_40px_-24px_oklch(0.4_0.05_180/0.45)]"
+              >
+                <span className={cn("grid size-12 place-items-center rounded-2xl", tone, iconTone)}>
+                  <Icon className="size-6" />
+                </span>
+                <h3 className="font-heading mt-5 text-lg font-semibold">{title}</h3>
+                <p className="text-muted-foreground mt-1 text-sm">{body}</p>
+              </article>
+            ))}
           </div>
         </section>
 
         {/* Cara booking */}
-        <section
-          id="cara-booking"
-          className="bg-card scroll-mt-20 py-16 md:py-24"
-        >
+        <section id="cara-booking" className="bg-card scroll-mt-20 border-y py-20 md:py-24">
           <div className="mx-auto w-full max-w-6xl px-4 md:px-6">
-            <h2
-              className={cn(cute.className, "reveal", "text-3xl font-semibold")}
-            >
-              Cara booking
-            </h2>
-            <ol className="relative mt-10 grid gap-10 md:grid-cols-3 md:gap-6">
-              <span
-                aria-hidden
-                className="border-primary/25 absolute top-8 right-[16%] left-[16%] hidden border-t-2 border-dashed md:block"
-              />
-              {STEPS.map(({ icon: Icon, title, body }, index) => (
-                <li
-                  key={title}
-                  className="reveal relative flex gap-4 md:flex-col md:items-center md:text-center"
-                >
-                  <span className="bg-pastel-mint text-primary relative grid size-16 shrink-0 place-items-center rounded-full ring-8 ring-[var(--card)]">
-                    <Icon className="size-7" />
-                    <span className="bg-primary text-primary-foreground absolute -top-1 -right-1 grid size-7 place-items-center rounded-full text-sm font-semibold">
-                      {index + 1}
-                    </span>
-                  </span>
-                  <div>
-                    <h3 className={cn(cute.className, "text-xl font-semibold")}>
-                      {title}
-                    </h3>
-                    <p className="text-muted-foreground mt-1 md:mx-auto md:max-w-56">
-                      {body}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div className="mt-12 flex justify-center">
-              <Button
-                asChild
-                size="lg"
-                className="h-12 rounded-full px-6 text-base"
-              >
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="text-primary text-xs font-bold tracking-wider uppercase">Cara booking</p>
+                <h2 className="font-heading reveal mt-2 text-3xl font-semibold tracking-tight md:text-4xl">
+                  Tiga langkah, tanpa antre lama
+                </h2>
+              </div>
+              <Button asChild size="lg" className="h-12 rounded-xl px-6">
                 <Link href="/booking">
                   Booking jadwal
                   <ArrowRight className="size-4" />
                 </Link>
               </Button>
             </div>
+            <ol className="mt-8 grid gap-4 md:grid-cols-3">
+              {STEPS.map(({ icon: Icon, title, body }, index) => (
+                <li key={title} className="reveal bg-background rounded-3xl border p-6">
+                  <div className="flex items-center justify-between">
+                    <span className="bg-accent text-primary rounded-full px-3 py-1 text-xs font-bold tabular-nums">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <Icon className="text-primary/60 size-5" />
+                  </div>
+                  <h3 className="font-heading mt-5 text-lg font-semibold">{title}</h3>
+                  <p className="text-muted-foreground mt-1 text-sm">{body}</p>
+                </li>
+              ))}
+            </ol>
           </div>
         </section>
 
@@ -424,14 +329,14 @@ export default async function Home() {
           id="lokasi"
           className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-16 md:px-6 md:py-24"
         >
-          <h2 className={cn(cute.className, "reveal text-3xl font-semibold")}>
+          <h2 className={"font-heading reveal text-3xl font-semibold tracking-tight md:text-4xl"}>
             Kunjungi klinik
           </h2>
           <div className="mt-6 grid items-start gap-4 md:grid-cols-2">
             <div className="space-y-4">
               <div
                 id="jam"
-                className="reveal bg-primary text-primary-foreground relative scroll-mt-20 overflow-hidden rounded-3xl p-8 md:p-10"
+                className="reveal bg-sidebar text-white relative scroll-mt-20 overflow-hidden rounded-3xl p-8 md:p-10"
               >
                 <PawPrint
                   aria-hidden
@@ -439,7 +344,7 @@ export default async function Home() {
                 />
                 <Clock className="size-8" />
                 <h3
-                  className={cn(cute.className, "mt-6 text-2xl font-semibold")}
+                  className={cn("font-heading", "mt-6 text-2xl font-semibold")}
                 >
                   Jam buka
                 </h3>
@@ -449,7 +354,7 @@ export default async function Home() {
                       <dt className="opacity-90">{line.label}</dt>
                       <dd
                         className={cn(
-                          cute.className,
+                          "font-heading",
                           "tabular font-semibold",
                           index === 0 ? "text-4xl" : "text-2xl",
                         )}
@@ -486,7 +391,7 @@ export default async function Home() {
               </div>
             </div>
             <div className="space-y-4">
-              <div className="reveal bg-pastel-sky overflow-hidden rounded-3xl">
+              <div className="reveal bg-card overflow-hidden rounded-3xl border">
                 {clinic.address ? (
                   <iframe
                     title={`Peta lokasi ${clinic.name}`}
@@ -501,7 +406,7 @@ export default async function Home() {
                     <MapPin className="size-6" />
                   </span>
                   <div className="min-w-0">
-                    <h3 className={cn(cute.className, "text-xl font-semibold")}>
+                    <h3 className={cn("font-heading", "text-xl font-semibold")}>
                       Alamat
                     </h3>
                     <p className="text-foreground/80 mt-0.5">
@@ -525,12 +430,12 @@ export default async function Home() {
                 </div>
               </div>
 
-              <div className="reveal bg-pastel-lilac flex gap-4 rounded-3xl p-6 md:p-8">
+              <div className="reveal bg-card flex gap-4 rounded-3xl border p-6 md:p-8">
                 <span className="bg-card grid size-14 shrink-0 place-items-center rounded-2xl text-[oklch(0.5_0.13_300)]">
                   <MessageCircle className="size-7" />
                 </span>
                 <div className="min-w-0">
-                  <h3 className={cn(cute.className, "text-2xl font-semibold")}>
+                  <h3 className={cn("font-heading", "text-2xl font-semibold")}>
                     Hubungi kami
                   </h3>
                   {clinic.whatsapp ? (
@@ -590,7 +495,7 @@ export default async function Home() {
             <div>
               <h2
                 className={cn(
-                  cute.className,
+                  "font-heading",
                   "reveal text-3xl font-semibold text-balance md:text-4xl",
                 )}
               >

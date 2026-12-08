@@ -324,9 +324,10 @@ function SignUpPanel({ configured }: { configured: boolean }) {
   const disabled = pending || !configured;
 
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} className="space-y-3.5">
       <FormAlert state={state} />
 
+      <div className="grid gap-3.5 sm:grid-cols-2">
       <Field label="Nama lengkap" htmlFor="full_name" error={state.errors?.full_name}>
         <Input
           id="full_name"
@@ -350,6 +351,7 @@ function SignUpPanel({ configured }: { configured: boolean }) {
           disabled={disabled}
         />
       </Field>
+      </div>
 
       <Field label="Email" htmlFor="signup_email" error={state.errors?.email}>
         <Input
@@ -373,7 +375,7 @@ function SignUpPanel({ configured }: { configured: boolean }) {
         />
       </Field>
 
-      <p className="text-muted-foreground text-xs">
+      <p className="text-muted-foreground -mt-1.5 text-xs">
         Minimal 8 karakter, ada huruf kecil, huruf besar, dan angka.
       </p>
 
