@@ -61,17 +61,13 @@ import { ProfilePhotoForm } from "../../photo-form";
 import { FormSheet } from "@/components/form-sheet";
 import { BackLink } from "@/components/back-link";
 import { RecordDetailSheet } from "./record-sheet";
+import { cn } from "@/lib/utils";
 
 export const instant = false;
 
 const HISTORY_ROLES: readonly StaffRole[] = ["admin", "vet", "paramedic"];
 const dateFmt = new Intl.DateTimeFormat("id-ID", {
   dateStyle: "medium",
-  timeZone: "Asia/Jakarta",
-});
-const dateTimeFmt = new Intl.DateTimeFormat("id-ID", {
-  dateStyle: "medium",
-  timeStyle: "short",
   timeZone: "Asia/Jakarta",
 });
 
@@ -84,68 +80,45 @@ const weight = (value: number | string | null) =>
     : `${Number(value).toLocaleString("id-ID", { maximumFractionDigits: 2 })} kg`;
 const day = (value: string | null) =>
   value ? dateFmt.format(new Date(`${value}T00:00:00+07:00`)) : "—";
-const stamp = (value: string | null) =>
-  value ? dateTimeFmt.format(new Date(value)) : "—";
 
-function RecordRow({
-  record,
-  role,
-  attachments,
-}: {
-  record: PetMedicalHistoryRecord;
-  role: StaffRole;
-  attachments: MedicalRecordAttachmentRow[];
-}) {
-  const summary =
-    record.assessment ||
-    record.subjective ||
-    record.plan ||
-    record.objective ||
-    "Lihat catatan rekam medis";
-  const active = !record.superseded_at && !record.archived_at;
-  const canAmend = ["vet", "admin"].includes(role) && active;
-  const canArchive = role === "admin" && active;
+const weekdayFmt = new Intl.DateTimeFormat("id-ID", { weekday: "short", timeZone: "Asia/Jakarta" });
+const dayNumFmt = new Intl.DateTimeFormat("id-ID", { day: "numeric", timeZone: "Asia/Jakarta" });
+const timeFmt = new Intl.DateTimeFormat("id-ID", { timeStyle: "short", timeZone: "Asia/Jakarta" });
+const monthFmt = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
 
+const DONE_STATUSES = ["completed", "paid"];
+const VOID_STATUSES = ["cancelled", "no_show", "rescheduled"];
+
+const visitDate = (visit: PetMedicalHistory) => new Date(visit.scheduled_at ?? visit.created_at);
+
+/** Rekam medis yang berlaku: bukan revisi lama dan tidak diarsip. */
+const activeRecords = (visit: PetMedicalHistory) =>
+  visit.records.filter((record) => !record.superseded_at && !record.archived_at);
+
+function recordTitle(record: PetMedicalHistoryRecord): string {
+  const primary = record.diagnoses.find((dx) => dx.is_primary) ?? record.diagnoses[0];
+  const text = primary?.name || record.assessment || record.subjective || record.plan || "";
+  return text.split("\n")[0].trim() || "Rekam medis";
+}
+
+function initials(name: string): string {
+  return name
+    .replace(/^drh\.?\s*/i, "")
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+}
+
+function Chip({ children }: { children: React.ReactNode }) {
   return (
-    <RecordDetailSheet
-      record={{ ...record, author_name: null }}
-      diagnoses={record.diagnoses}
-      treatments={record.treatments}
-      attachments={attachments}
-      canAmend={canAmend}
-      canArchive={canArchive}
-      trigger={
-        <button
-          type="button"
-          className="hover:bg-muted/50 flex w-full items-start justify-between gap-3 rounded-lg border p-3 text-left transition-colors"
-        >
-          <span className="min-w-0">
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium">{stamp(record.created_at)}</span>
-              {record.supersedes_id && <Badge variant="outline">Revisi</Badge>}
-              {record.superseded_at && <Badge variant="secondary">Digantikan</Badge>}
-            </span>
-            <span className="text-muted-foreground mt-1 line-clamp-2 block text-sm">
-              {summary}
-            </span>
-            <span className="text-muted-foreground mt-1 flex flex-wrap items-center gap-3 text-xs">
-              <span className="text-primary font-medium">Lihat detail</span>
-              {attachments.length > 0 && (
-                <span className="flex items-center gap-1">
-                  <Paperclip className="size-3" aria-hidden="true" />
-                  {attachments.length} lampiran
-                </span>
-              )}
-            </span>
-          </span>
-          <ChevronRight className="text-muted-foreground mt-1 size-4 shrink-0" aria-hidden="true" />
-        </button>
-      }
-    />
+    <span className="text-muted-foreground inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs">
+      {children}
+    </span>
   );
 }
 
-function VisitHistory({
+function VisitRow({
   visit,
   role,
   attachments,
@@ -154,54 +127,152 @@ function VisitHistory({
   role: StaffRole;
   attachments: Map<string, MedicalRecordAttachmentRow[]>;
 }) {
-  return (
-    <div className="rounded-xl border p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <p className="font-medium">
-            {stamp(visit.scheduled_at ?? visit.created_at)}
-          </p>
-          <p className="text-muted-foreground text-xs">
-            No. RM <span className="tabular">{visit.medical_record_number ?? "—"}</span>
-          </p>
-          <p className="text-muted-foreground text-sm">
-            {VISIT_STATUS_LABEL[visit.status as VisitStatus] ?? visit.status}
-            {visit.doctor_name ? ` · ${visit.doctor_name}` : ""}
-          </p>
-          {visit.chief_complaint && (
-            <p className="text-muted-foreground mt-1 text-sm">
-              Keluhan: {visit.chief_complaint}
-            </p>
-          )}
-        </div>
-        <Badge variant="secondary">{visit.records.length} rekam medis</Badge>
-      </div>
-      {visit.records.length === 0 ? (
-        <p className="text-muted-foreground mt-3 text-sm">
-          Belum ada rekam medis pada kunjungan ini.
-        </p>
-      ) : (
-        <div className="mt-3 space-y-2">
-          {visit.records.map((record) => (
-            <RecordRow
-              key={record.id}
-              record={record}
-              role={role}
-              attachments={attachments.get(record.id) ?? []}
-            />
-          ))}
-        </div>
-      )}
-    </div>
+  const date = visitDate(visit);
+  const records = activeRecords(visit);
+  const main = records[0];
+  const voided = VOID_STATUSES.includes(visit.status);
+  const statusLabel = VISIT_STATUS_LABEL[visit.status as VisitStatus] ?? visit.status;
+  const attachmentCount = records.reduce(
+    (total, record) => total + (attachments.get(record.id)?.length ?? 0),
+    0,
   );
+  const title = main
+    ? recordTitle(main)
+    : voided
+      ? `Kunjungan ${statusLabel.toLowerCase()}`
+      : "Rekam medis belum ditulis";
+
+  const content = (
+    <>
+      <span
+        className={cn(
+          "w-[54px] shrink-0 overflow-hidden rounded-xl border text-center",
+          voided && "opacity-60",
+        )}
+      >
+        <span className="bg-primary text-primary-foreground block py-0.5 text-[10px] font-bold uppercase">
+          {weekdayFmt.format(date)}
+        </span>
+        <span className="font-heading block pt-1 text-xl leading-none font-semibold">
+          {dayNumFmt.format(date)}
+        </span>
+        <span className="text-muted-foreground block pt-0.5 pb-1 text-[11px] tabular-nums">
+          {timeFmt.format(date)}
+        </span>
+      </span>
+      <span className="min-w-0 flex-1">
+        <span
+          className={cn(
+            "block",
+            main ? "font-heading text-base font-semibold capitalize" : "text-muted-foreground text-sm font-medium",
+          )}
+        >
+          {title}
+        </span>
+        {visit.chief_complaint && (
+          <span className="text-muted-foreground mt-0.5 line-clamp-1 block text-sm">
+            Keluhan: {visit.chief_complaint}
+          </span>
+        )}
+        <span className="mt-1.5 flex flex-wrap gap-1.5">
+          {visit.doctor_name && (
+            <Chip>
+              <span className="bg-accent text-primary -ml-1.5 grid size-5 place-items-center rounded-full text-[10px] font-bold">
+                {initials(visit.doctor_name)}
+              </span>
+              {visit.doctor_name}
+            </Chip>
+          )}
+          {visit.medical_record_number && (
+            <Chip>
+              <span className="tabular-nums">{visit.medical_record_number}</span>
+            </Chip>
+          )}
+          {attachmentCount > 0 && (
+            <Chip>
+              <Paperclip className="size-3" aria-hidden="true" />
+              {attachmentCount} lampiran
+            </Chip>
+          )}
+          {records.length > 1 && <Chip>+{records.length - 1} catatan lain</Chip>}
+        </span>
+      </span>
+      <span
+        className={cn(
+          "inline-flex shrink-0 items-center gap-1.5 self-start rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap sm:self-center",
+          DONE_STATUSES.includes(visit.status)
+            ? "bg-success/10 text-success"
+            : voided
+              ? "bg-muted text-muted-foreground"
+              : "bg-info/10 text-info",
+        )}
+      >
+        <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+        {statusLabel}
+      </span>
+      <ChevronRight
+        className={cn("text-muted-foreground size-4 shrink-0 self-center", !main && "invisible")}
+        aria-hidden="true"
+      />
+    </>
+  );
+  const rowClass = "flex w-full items-start gap-4 border-t px-5 py-4 text-left sm:items-center";
+
+  if (!main) return <div className={rowClass}>{content}</div>;
+  return (
+    <RecordDetailSheet
+      record={{ ...main, author_name: null }}
+      diagnoses={main.diagnoses}
+      treatments={main.treatments}
+      attachments={attachments.get(main.id) ?? []}
+      canAmend={["vet", "admin"].includes(role)}
+      canArchive={role === "admin"}
+      trigger={
+        <button type="button" className={cn(rowClass, "hover:bg-muted/40 transition-colors")}>
+          {content}
+        </button>
+      }
+    />
+  );
+}
+
+function VisitHistoryList({
+  history,
+  role,
+  attachments,
+}: {
+  history: PetMedicalHistory[];
+  role: StaffRole;
+  attachments: Map<string, MedicalRecordAttachmentRow[]>;
+}) {
+  const months: { label: string; visits: PetMedicalHistory[] }[] = [];
+  for (const visit of history) {
+    const label = monthFmt.format(visitDate(visit));
+    const last = months.at(-1);
+    if (last?.label === label) last.visits.push(visit);
+    else months.push({ label, visits: [visit] });
+  }
+  return months.map((month) => (
+    <section key={month.label}>
+      <h3 className="bg-muted/70 text-muted-foreground border-t px-5 py-2 text-xs font-bold tracking-wider uppercase">
+        {month.label}
+      </h3>
+      {month.visits.map((visit) => (
+        <VisitRow key={visit.visit_id} visit={visit} role={role} attachments={attachments} />
+      ))}
+    </section>
+  ));
 }
 
 export default async function PetDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ riwayat?: string }>;
 }) {
   const { id } = await params;
+  const onlyRecords = (await searchParams).riwayat === "rm";
   if (!idSchema.safeParse(id).success) notFound();
 
   await connection();
@@ -268,9 +339,12 @@ export default async function PetDetailPage({
     console.error("[pet.weights]", error);
   }
   const recordCount = history.reduce(
-    (total, visit) => total + visit.records.length,
+    (total, visit) => total + activeRecords(visit).length,
     0,
   );
+  const shownHistory = onlyRecords
+    ? history.filter((visit) => activeRecords(visit).length > 0)
+    : history;
   const showUnavailable = historyUnavailable;
 
   return (
@@ -470,35 +544,57 @@ export default async function PetDetailPage({
       </Card>
 
       {canReadHistory ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Riwayat kunjungan & rekam medis
-            </CardTitle>
-            <CardDescription>
-              {history.length} kunjungan · {recordCount} rekam medis
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {showUnavailable ? (
-              <p className="text-muted-foreground text-sm">
-                Riwayat rekam medis belum tersedia untuk peran ini.
-              </p>
-            ) : history.length === 0 ? (
-              <p className="text-muted-foreground text-sm">
-                Belum ada kunjungan tercatat.
-              </p>
-            ) : (
-              history.map((visit) => (
-                <VisitHistory
-                  key={visit.visit_id}
-                  visit={visit}
-                  role={staff.role}
-                  attachments={attachments}
-                />
-              ))
-            )}
-          </CardContent>
+        <Card className="gap-0 overflow-hidden py-0">
+          <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+            <div>
+              <h2 className="font-heading text-base font-semibold">Riwayat kunjungan</h2>
+              <div className="mt-2 flex flex-wrap gap-2 text-xs">
+                <span className="bg-muted text-muted-foreground rounded-lg px-3 py-1.5">
+                  <b className="font-heading text-foreground mr-1 text-sm">{history.length}</b>kunjungan
+                </span>
+                <span className="bg-muted text-muted-foreground rounded-lg px-3 py-1.5">
+                  <b className="font-heading text-foreground mr-1 text-sm">{recordCount}</b>rekam medis
+                </span>
+                {history[0] && (
+                  <span className="bg-muted text-muted-foreground rounded-lg px-3 py-1.5">
+                    Terakhir{" "}
+                    <b className="text-foreground">{dateFmt.format(visitDate(history[0]))}</b>
+                  </span>
+                )}
+              </div>
+            </div>
+            <nav aria-label="Filter riwayat" className="bg-muted inline-flex gap-0.5 rounded-xl p-1 text-xs font-semibold">
+              {[
+                { label: "Semua", href: `/admin/pasien/hewan/${id}`, on: !onlyRecords },
+                { label: "Ada rekam medis", href: `/admin/pasien/hewan/${id}?riwayat=rm`, on: onlyRecords },
+              ].map((option) => (
+                <Link
+                  key={option.label}
+                  href={option.href}
+                  scroll={false}
+                  replace
+                  aria-current={option.on ? "page" : undefined}
+                  className={cn(
+                    "rounded-lg px-3 py-1.5 transition-colors",
+                    option.on ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {option.label}
+                </Link>
+              ))}
+            </nav>
+          </div>
+          {showUnavailable ? (
+            <p className="text-muted-foreground border-t px-5 py-8 text-center text-sm">
+              Riwayat rekam medis belum tersedia untuk peran ini.
+            </p>
+          ) : shownHistory.length === 0 ? (
+            <p className="text-muted-foreground border-t px-5 py-8 text-center text-sm">
+              {onlyRecords ? "Belum ada kunjungan dengan rekam medis." : "Belum ada kunjungan tercatat."}
+            </p>
+          ) : (
+            <VisitHistoryList history={shownHistory} role={staff.role} attachments={attachments} />
+          )}
         </Card>
       ) : (
         <p className="text-muted-foreground text-sm">

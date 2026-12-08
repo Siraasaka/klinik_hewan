@@ -261,6 +261,11 @@ html::-webkit-scrollbar {
     translate: 0 40px;
   }
 }
+@keyframes intro-fade {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes intro-pop {
   0% {
     opacity: 0;
@@ -278,6 +283,9 @@ html::-webkit-scrollbar {
   [data-intro] .intro-up {
     animation: intro-up 0.9s cubic-bezier(0.16, 1, 0.3, 1) backwards;
     animation-delay: calc(var(--i, 0) * 120ms);
+  }
+  [data-intro] .intro-fade {
+    animation: intro-fade 0.7s ease-out backwards;
   }
   [data-intro] .intro-pop {
     animation: intro-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
