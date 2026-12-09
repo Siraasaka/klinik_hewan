@@ -50,12 +50,6 @@ const KASIR_STATUS_LABEL: Partial<Record<InvoiceStatus, string>> = {
   issued: "Belum bayar",
 };
 
-const UPDATED_AT_FORMAT = new Intl.DateTimeFormat("id-ID", {
-  dateStyle: "short",
-  timeStyle: "short",
-  timeZone: "Asia/Jakarta",
-});
-
 const VISIT_DATE_FORMAT = new Intl.DateTimeFormat("id-ID", {
   day: "numeric",
   month: "short",
@@ -102,20 +96,6 @@ function SummaryCard({
         </CardContent>
       )}
     </Card>
-  );
-}
-
-/** Baris pemisah kelompok di dalam satu tabel. */
-function GroupRow({ label, colSpan }: { label: string; colSpan: number }) {
-  return (
-    <tr>
-      <td
-        colSpan={colSpan}
-        className="bg-muted/40 text-muted-foreground border-t py-2 pr-4 text-xs font-semibold"
-      >
-        {label}
-      </td>
-    </tr>
   );
 }
 
@@ -167,6 +147,7 @@ export default async function KasirPage({
     date?: string;
     q?: string;
     page?: string;
+    tab?: string;
   }>;
 }) {
   await connection();
@@ -209,7 +190,7 @@ export default async function KasirPage({
   const periodRows = uniqueInvoices(periodInvoices).filter(
     (invoice) => invoice.status !== "void",
   );
-  const { period: periodGroup, unpaid: unpaidGroup } = splitInvoiceRows(
+  const { period: periodGroup } = splitInvoiceRows(
     uniqueInvoices([...periodInvoices, ...unpaidInvoices]),
     range,
   );
@@ -221,15 +202,30 @@ export default async function KasirPage({
     0,
   );
 
+  const unpaidRows = sortForCashier(
+    uniqueInvoices(unpaidInvoices).filter((invoice) => invoice.status !== "void"),
+  );
+  const isToday = period === "day" && value === todayWib();
+  const tabs = [
+    { key: "tagih", label: "Perlu ditagih", count: visits.length, alert: visits.length > 0 },
+    { key: "periode", label: isToday ? "Hari ini" : label, count: periodGroup.length, alert: false },
+    { key: "belum", label: "Belum lunas", count: unpaidRows.length, alert: unpaidRows.length > 0 },
+  ] as const;
+  type TabKey = (typeof tabs)[number]["key"];
+  // Tab default: yang pertama berisi pekerjaan, supaya kasir tidak membuka tab kosong.
+  const tab: TabKey = tabs.some((entry) => entry.key === params.tab)
+    ? (params.tab as TabKey)
+    : (tabs.find((entry) => entry.count > 0)?.key ?? "periode");
+
   const sortedSearch = searching ? sortForCashier(uniqueInvoices(searchInvoices)) : null;
-  const mainInvoices = sortedSearch ?? sortForCashier(periodGroup);
+  const mainInvoices =
+    sortedSearch ?? (tab === "belum" ? unpaidRows : tab === "periode" ? sortForCashier(periodGroup) : []);
   const totalPages = Math.max(1, Math.ceil(mainInvoices.length / PAGE_SIZE));
   const page = parsePage(params.page, totalPages);
   const pageInvoices = mainInvoices.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const empty =
-    visits.length === 0 &&
-    mainInvoices.length === 0 &&
-    (searching || unpaidGroup.length === 0);
+  const showVisits = searching || tab === "tagih";
+  const rowCount = (showVisits ? visits.length : 0) + mainInvoices.length;
+  const sisaTampil = mainInvoices.reduce((sum, invoice) => sum + remainingAmount(invoice), 0);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
@@ -262,115 +258,162 @@ export default async function KasirPage({
         />
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ReceiptText className="size-4" />
-            {searching ? `Hasil pencarian “${rawQuery}”` : `Tagihan · ${label}`}
-          </CardTitle>
-          <CardDescription>
-            {searching
-              ? "Seluruh arsip — filter periode diabaikan selama pencarian."
-              : "Kunjungan yang menunggu invoice selalu tampil penuh; tagihan belum lunas tetap muncul walau di luar periode ini."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {empty ? (
-            <div className="space-y-3 py-6 text-center">
-              <p className="text-muted-foreground text-sm">
-                {searching
-                  ? `Tidak ada invoice atau kunjungan yang cocok dengan “${rawQuery}”.`
-                  : "Tidak ada kunjungan atau invoice pada periode ini."}
-              </p>
-              <div className="flex flex-wrap justify-center gap-2">
-                {searching && (
-                  <Button asChild size="sm" variant="outline">
-                    <Link href={kasirHref({ period, value })}>Bersihkan pencarian</Link>
-                  </Button>
-                )}
-                <Button asChild size="sm" variant="ghost">
-                  <Link href="/admin/kasir">Reset filter</Link>
-                </Button>
-              </div>
+      <Card className="gap-0 overflow-hidden py-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
+          <div>
+            <h2 className="font-heading flex items-center gap-2 text-base font-semibold">
+              <ReceiptText className="size-4" />
+              {searching ? `Hasil pencarian “${rawQuery}”` : "Tagihan"}
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              {searching ? "Seluruh arsip, filter periode diabaikan." : label}
+            </p>
+          </div>
+          {searching && (
+            <Button asChild size="sm" variant="outline">
+              <Link href={kasirHref({ period, value })}>Bersihkan pencarian</Link>
+            </Button>
+          )}
+        </div>
+
+        {!searching && (
+          <nav aria-label="Kelompok tagihan" className="px-5 pt-4 pb-4">
+            <div className="bg-muted inline-flex max-w-full gap-1 overflow-x-auto rounded-xl p-1">
+              {tabs.map((entry) => {
+                const active = entry.key === tab;
+                return (
+                  <Link
+                    key={entry.key}
+                    href={kasirHref({ period, value, tab: entry.key })}
+                    scroll={false}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors",
+                      active
+                        ? "bg-card text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {entry.label}
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-px text-xs tabular-nums",
+                        active && entry.alert
+                          ? "bg-destructive text-white"
+                          : "bg-border text-foreground/70",
+                      )}
+                    >
+                      {entry.count}
+                    </span>
+                  </Link>
+                );
+              })}
             </div>
-          ) : (
-            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Daftar tagihan">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="text-muted-foreground border-b text-left">
-                    <th className="pb-2 pr-4">Tagihan / Kunjungan</th>
-                    <th className="pb-2 pr-4">Hewan &amp; Klien</th>
-                    <th className="pb-2 pr-4 text-right">Total</th>
-                    <th className="pb-2 pr-4 text-right">Sisa</th>
-                    <th className="pb-2 pr-4">Status</th>
-                    <th className="pb-2 pr-4">Terakhir diubah</th>
-                    <th className="pb-2 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <GroupRow label={`Kunjungan siap ditagih (${visits.length})`} colSpan={7} />
-                  {visits.map((visit) => (
+          </nav>
+        )}
+
+        {rowCount === 0 ? (
+          <div className="text-muted-foreground border-t px-5 py-12 text-center text-sm">
+            {searching
+              ? `Tidak ada invoice atau kunjungan yang cocok dengan “${rawQuery}”.`
+              : tab === "tagih"
+                ? "Tidak ada kunjungan yang menunggu invoice."
+                : tab === "belum"
+                  ? "Semua tagihan sudah lunas."
+                  : `Belum ada invoice pada ${isToday ? "hari ini" : label}.`}
+          </div>
+        ) : (
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Daftar tagihan">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead>
+                <tr className="bg-muted/60 text-muted-foreground border-y text-left text-xs tracking-wide uppercase">
+                  <th className="px-5 py-2.5 font-semibold">Pasien</th>
+                  <th className="px-3 py-2.5 font-semibold">Invoice</th>
+                  <th className="px-3 py-2.5 font-semibold">Pembayaran</th>
+                  <th className="px-3 py-2.5 font-semibold">Status</th>
+                  <th className="px-5 py-2.5"><span className="sr-only">Aksi</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {showVisits &&
+                  visits.map((visit) => (
                     <VisitRow key={visit.id} visit={visit} canCreate={isCashier} />
                   ))}
+                {pageInvoices.map((invoice) => (
+                  <InvoiceRow key={invoice.id} invoice={invoice} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-                  {searching ? (
-                    <>
-                      <GroupRow
-                        label={`Invoice cocok · seluruh arsip (${mainInvoices.length})`}
-                        colSpan={7}
-                      />
-                      {pageInvoices.map((invoice) => (
-                        <InvoiceRow key={invoice.id} invoice={invoice} />
-                      ))}
-                    </>
-                  ) : (
-                    <>
-                      <GroupRow
-                        label={`Invoice · ${label} (${periodGroup.length})`}
-                        colSpan={7}
-                      />
-                      {pageInvoices.map((invoice) => (
-                        <InvoiceRow key={invoice.id} invoice={invoice} />
-                      ))}
+        {mainInvoices.length > 0 && (
+          <div className="text-muted-foreground flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3 text-sm">
+            <span>{mainInvoices.length} invoice</span>
+            <span>
+              Total sisa{" "}
+              <b className="text-foreground tabular-nums">{formatRupiah(sisaTampil)}</b>
+            </span>
+          </div>
+        )}
 
-                      {unpaidGroup.length > 0 && (
-                        <>
-                          <GroupRow
-                            label={`Tunggakan · belum lunas di luar periode (${unpaidGroup.length})`}
-                            colSpan={7}
-                          />
-                          {unpaidGroup.map((invoice) => (
-                            <InvoiceRow key={invoice.id} invoice={invoice} />
-                          ))}
-                        </>
-                      )}
-                    </>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          )}
-
+        <div className="px-5 empty:hidden">
           <Pagination
             page={page}
             totalPages={totalPages}
             totalItems={mainInvoices.length}
             pageSize={PAGE_SIZE}
-            hrefForPage={(target) => kasirHref({ q: rawQuery, period, value, page: target })}
+            hrefForPage={(target) =>
+              kasirHref({ q: rawQuery, period, value, page: target, tab: searching ? undefined : tab })
+            }
           />
-        </CardContent>
+        </div>
       </Card>
     </div>
   );
 }
 
+const SHORT_DATE = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Asia/Jakarta",
+});
+
+function PatientCell({ pet, client, phone }: { pet: string | null; client: string | null; phone: string | null }) {
+  return (
+    <td className="px-5 py-3.5">
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="bg-pastel-peach grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold text-[oklch(0.5_0.1_55)]"
+        >
+          {(pet ?? client ?? "?").trim().charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          <p className="truncate font-semibold capitalize">{pet ?? "Tanpa hewan"}</p>
+          <p className="text-muted-foreground truncate text-xs">
+            {client}
+            {phone ? <> · <span className="tabular-nums">{phone}</span></> : null}
+          </p>
+        </div>
+      </div>
+    </td>
+  );
+}
+
 /** Baris invoice di daftar kasir. */
 function InvoiceRow({ invoice }: { invoice: InvoiceSummaryRow }) {
+  const sisa = remainingAmount(invoice);
+  const paidPct = invoice.total > 0 ? Math.min(100, (invoice.paid_amount / invoice.total) * 100) : 100;
+  const lunas = invoice.status === "paid";
   return (
-    <tr className="border-t">
-      <td className="py-3 pr-4">
-        <p className="font-medium tabular-nums">{invoice.number}</p>
+    <tr className="hover:bg-muted/30 border-b last:border-b-0">
+      <PatientCell pet={invoice.pet_name} client={invoice.client_name} phone={invoice.client_phone} />
+      <td className="px-3 py-3.5">
+        <p className="font-semibold tabular-nums">{invoice.number}</p>
         <p className="text-muted-foreground text-xs">
+          {SHORT_DATE.format(new Date(invoice.created_at))} ·{" "}
           {invoice.queue_number
             ? `Antrean ${String(invoice.queue_number).padStart(2, "0")}`
             : invoice.visit_id
@@ -378,25 +421,29 @@ function InvoiceRow({ invoice }: { invoice: InvoiceSummaryRow }) {
               : "Invoice manual"}
         </p>
       </td>
-      <td className="py-3 pr-4">
-        <p className="font-medium">{invoice.pet_name ?? "—"}</p>
-        <p className="text-muted-foreground text-xs">
-          {invoice.client_name} · <span className="tabular">{invoice.client_phone}</span>
+      <td className="px-3 py-3.5">
+        <p className="whitespace-nowrap">
+          <span className="font-heading font-semibold tabular-nums">
+            {formatRupiah(lunas ? invoice.total : sisa)}
+          </span>{" "}
+          <span className="text-muted-foreground text-xs">
+            {lunas
+              ? "lunas"
+              : invoice.paid_amount > 0
+                ? `sisa dari ${formatRupiah(invoice.total)}`
+                : "belum dibayar"}
+          </span>
         </p>
+        <div className="bg-muted mt-1.5 h-1.5 w-36 overflow-hidden rounded-full" aria-hidden="true">
+          <div className="bg-success h-full rounded-full" style={{ width: `${paidPct}%` }} />
+        </div>
       </td>
-      <td className="py-3 pr-4 text-right tabular-nums">{formatRupiah(invoice.total)}</td>
-      <td className="py-3 pr-4 text-right tabular-nums">
-        {formatRupiah(remainingAmount(invoice))}
-      </td>
-      <td className="py-3 pr-4">
+      <td className="px-3 py-3.5">
         <InvoiceStatusBadge status={invoice.status} />
       </td>
-      <td className="text-muted-foreground py-3 pr-4 text-xs tabular-nums">
-        {UPDATED_AT_FORMAT.format(new Date(invoice.updated_at))}
-      </td>
-      <td className="py-3 text-right">
-        <Button asChild size="sm" variant="outline">
-          <Link href={`/admin/kasir/${invoice.id}`}>Buka</Link>
+      <td className="px-5 py-3.5 text-right">
+        <Button asChild size="sm" variant={lunas ? "outline" : "default"}>
+          <Link href={`/admin/kasir/${invoice.id}`}>{lunas ? "Lihat" : "Bayar"}</Link>
         </Button>
       </td>
     </tr>
@@ -406,36 +453,27 @@ function InvoiceRow({ invoice }: { invoice: InvoiceSummaryRow }) {
 /** Baris kunjungan siap ditagih: tanpa nominal, aksinya membuat invoice. */
 function VisitRow({ visit, canCreate }: { visit: QueueRow; canCreate: boolean }) {
   return (
-    <tr className={cn("border-t", visit.priority && "bg-danger/5")}>
-      <td className="py-3 pr-4">
-        <p className="font-medium tabular-nums">
+    <tr className={cn("hover:bg-muted/30 border-b last:border-b-0", visit.priority && "bg-danger/5")}>
+      <PatientCell pet={visit.pet_name} client={visit.client_name} phone={visit.client_phone} />
+      <td className="px-3 py-3.5">
+        <p className="font-semibold tabular-nums">
           Antrean {String(visit.queue_number).padStart(2, "0")}
         </p>
         <p className="text-muted-foreground text-xs tabular-nums">
-          {VISIT_DATE_FORMAT.format(new Date(`${visit.queue_date}T00:00:00Z`))}
+          {VISIT_DATE_FORMAT.format(new Date(`${visit.queue_date}T00:00:00Z`))} ·{" "}
+          {VISIT_STATUS_LABEL[visit.status as VisitStatus] ?? visit.status}
         </p>
       </td>
-      <td className="py-3 pr-4">
-        <p className="font-medium">{visit.pet_name}</p>
-        <p className="text-muted-foreground text-xs">
-          {visit.client_name} · <span className="tabular">{visit.client_phone}</span>
-        </p>
-      </td>
-      <td className="text-muted-foreground py-3 pr-4 text-right tabular-nums">—</td>
-      <td className="text-muted-foreground py-3 pr-4 text-right tabular-nums">—</td>
-      <td className="py-3 pr-4">
+      <td className="text-muted-foreground px-3 py-3.5 text-xs">Belum ada invoice</td>
+      <td className="px-3 py-3.5">
         <Badge
           variant="outline"
           className="border-warning/40 bg-warning/10 whitespace-nowrap text-warning"
         >
           Siap ditagih
         </Badge>
-        <p className="text-muted-foreground mt-1 text-xs">
-          {VISIT_STATUS_LABEL[visit.status as VisitStatus] ?? visit.status}
-        </p>
       </td>
-      <td className="text-muted-foreground py-3 pr-4 text-xs">—</td>
-      <td className="py-3 text-right">
+      <td className="px-5 py-3.5 text-right">
         {canCreate ? (
           <CreateInvoiceButton visitId={visit.id} />
         ) : (

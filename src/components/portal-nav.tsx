@@ -49,8 +49,8 @@ export function PortalTopNav() {
                 className={cn(
                   "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
                   active
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "bg-white/12 text-white"
+                    : "text-white/70 hover:text-white",
                 )}
               >
                 <Icon className="size-4" />

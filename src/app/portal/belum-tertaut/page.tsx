@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { LogOut, MessageCircle, UserRoundX } from "lucide-react";
-import { signOut } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { getSession } from "@/lib/auth/session";
@@ -47,7 +46,7 @@ export default async function UnlinkedPage() {
                 </a>
               </Button>
             )}
-            <form action={signOut}>
+            <form method="post" action="/auth/keluar">
               <Button type="submit" variant="outline" className="w-full">
                 <LogOut className="size-4" />
                 Keluar

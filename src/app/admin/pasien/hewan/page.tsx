@@ -1,19 +1,26 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowRight, PawPrint, Trash2 } from "lucide-react";
+import { ChevronRight, PawPrint, Trash2 } from "lucide-react";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { PageHeader } from "@/components/page-header";
-import { SearchField } from "@/components/search-field";
 import { Card, CardContent } from "@/components/ui/card";
 import { requireStaff } from "@/lib/auth/session";
 import { listOwners, listPetsForAdmin } from "@/lib/db/patients";
 import { PET_SPECIES_LABEL, type PetSpecies } from "@/lib/domain/patient";
+import { cn } from "@/lib/utils";
 import { archivePetAction } from "../actions";
 import { EditPetSheet, NewPetSheet } from "./pet-sheets";
 
 export const instant = false;
 
 const ALL_STAFF = ["admin", "receptionist", "vet", "paramedic"];
+
+const AVATAR_TONES = [
+  "bg-pastel-peach text-[oklch(0.5_0.1_55)]",
+  "bg-pastel-sky text-[oklch(0.5_0.12_240)]",
+  "bg-pastel-lilac text-[oklch(0.5_0.13_300)]",
+  "bg-pastel-mint text-primary",
+];
 
 function speciesLabel(value: string): string {
   return PET_SPECIES_LABEL[value as PetSpecies] ?? value;
@@ -35,20 +42,12 @@ export default async function HewanPage({
     <div className="mx-auto w-full max-w-5xl space-y-6">
       <PageHeader
         title="Hewan"
-        description="Daftar hewan terdaftar. Riwayat medis selalu menempel pada hewan."
+        description={`${rows.length} hewan${q ? " cocok" : " terdaftar"}`}
       >
         {canWrite && <NewPetSheet owners={owners} />}
       </PageHeader>
 
-      <SearchField
-        q={q}
-        action="/admin/pasien/hewan"
-        placeholder="Cari nama hewan, klien, atau nomor WhatsApp…"
-        ariaLabel="Cari hewan"
-        className="max-w-sm"
-      />
-
-      <Card>
+      <Card className="gap-0 overflow-hidden py-0">
         <CardContent className="px-0">
           {rows.length === 0 ? (
             <div className="px-6 py-12 text-center">
@@ -63,52 +62,71 @@ export default async function HewanPage({
               </p>
             </div>
           ) : (
-            <ul className="divide-y">
-              {rows.map((pet) => (
-                <li
-                  key={pet.id}
-                  className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-5"
-                >
-                  <Link
-                    href={`/admin/pasien/hewan/${pet.id}`}
-                    className="hover:bg-muted/50 flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-1.5 transition-colors"
-                  >
-                    <span className="bg-accent text-accent-foreground grid size-10 shrink-0 place-items-center rounded-full">
-                      <PawPrint className="size-4" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-medium">
-                        {pet.name}{" "}
-                        <span className="text-muted-foreground text-sm font-normal">
-                          {speciesLabel(pet.species)}
-                          {pet.breed ? ` · ${pet.breed}` : ""}
-                        </span>
-                      </p>
-                      <p className="text-muted-foreground truncate text-sm">
-                        {pet.client_name} ·{" "}
-                        <span className="tabular">{pet.client_phone}</span>
-                      </p>
-                    </div>
-                    <ArrowRight className="text-muted-foreground size-4 shrink-0" />
-                  </Link>
-
-                  {canWrite && (
-                    <div className="flex items-center gap-1">
-                      <EditPetSheet pet={pet} />
-                      <form action={archivePetAction.bind(null, pet.id)}>
-                        <ConfirmSubmit
-                          label="Arsipkan"
-                          message={`Arsipkan ${pet.name}? Riwayat medisnya tetap tersimpan.`}
-                        >
-                          <Trash2 className="size-4" />
-                          <span className="hidden sm:inline">Arsipkan</span>
-                        </ConfirmSubmit>
-                      </form>
-                    </div>
-                  )}
-                </li>
-              ))}
-            </ul>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px] text-sm">
+                <thead>
+                  <tr className="bg-muted/60 text-muted-foreground border-b text-left text-xs tracking-wide uppercase">
+                    <th className="px-5 py-2.5 font-semibold">Hewan</th>
+                    <th className="px-3 py-2.5 font-semibold">Klien</th>
+                    <th className="px-5 py-2.5"><span className="sr-only">Aksi</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((pet, index) => (
+                    <tr key={pet.id} className="hover:bg-muted/30 border-b last:border-b-0">
+                      <td className="px-5 py-3">
+                        <Link href={`/admin/pasien/hewan/${pet.id}`} className="group flex items-center gap-3">
+                          <span
+                            className={cn(
+                              "grid size-10 shrink-0 place-items-center rounded-full text-sm font-bold uppercase",
+                              AVATAR_TONES[index % AVATAR_TONES.length],
+                            )}
+                          >
+                            {pet.name.trim().charAt(0)}
+                          </span>
+                          <span className="min-w-0">
+                            <span className="group-hover:text-primary block font-semibold capitalize">{pet.name}</span>
+                            <span className="text-muted-foreground block truncate text-xs capitalize">
+                              {speciesLabel(pet.species)}
+                              {pet.breed ? ` · ${pet.breed}` : ""}
+                            </span>
+                          </span>
+                        </Link>
+                      </td>
+                      <td className="px-3 py-3">
+                        <p className="font-medium">{pet.client_name}</p>
+                        <p className="text-muted-foreground text-xs tabular-nums">{pet.client_phone}</p>
+                      </td>
+                      <td className="px-5 py-3">
+                        <div className="flex items-center justify-end gap-1">
+                          {canWrite && (
+                            <>
+                              <EditPetSheet pet={pet} />
+                              <form action={archivePetAction.bind(null, pet.id)}>
+                                <ConfirmSubmit
+                                  label="Arsipkan"
+                                  message={`Arsipkan ${pet.name}? Riwayat medisnya tetap tersimpan.`}
+                                >
+                                  <Trash2 className="size-4" />
+                                  <span className="hidden sm:inline">Arsipkan</span>
+                                </ConfirmSubmit>
+                              </form>
+                            </>
+                          )}
+                          <Link
+                            href={`/admin/pasien/hewan/${pet.id}`}
+                            aria-label={`Buka ${pet.name}`}
+                            className="text-muted-foreground hover:text-foreground grid size-8 place-items-center rounded-lg"
+                          >
+                            <ChevronRight className="size-4" />
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </CardContent>
       </Card>

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { LogOut, PawPrint } from "lucide-react";
-import { signOut } from "@/app/actions/auth";
 import { ClientTour, ClientTourButton } from "@/components/client-tour";
 import { PortalNav, PortalTopNav } from "@/components/portal-nav";
 import { Button } from "@/components/ui/button";
@@ -18,25 +17,25 @@ export default async function PortalLayout({
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="bg-background/90 sticky top-0 z-30 border-b backdrop-blur-sm">
+      <header className="bg-sidebar sticky top-0 z-30 text-white">
         <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-4 px-4 md:h-16 md:px-6">
           <Link href="/portal" className="flex items-center gap-2">
-            <span className="bg-primary text-primary-foreground grid size-7 place-items-center rounded-lg">
+            <span className="bg-primary text-primary-foreground grid size-8 place-items-center rounded-lg">
               <PawPrint className="size-4" />
             </span>
-            <span className="font-heading text-sm font-semibold">
+            <span className="font-heading text-base font-semibold">
               Klinik Hewan
             </span>
           </Link>
           <PortalTopNav />
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 [&_button]:text-white/75 [&_button:hover]:bg-white/10 [&_button:hover]:text-white">
             <ClientTourButton />
-            <form action={signOut}>
+            <form method="post" action="/auth/keluar">
               <Button
                 type="submit"
                 variant="ghost"
                 size="sm"
-                className="text-muted-foreground hover:text-foreground gap-1.5"
+                className="gap-1.5"
               >
                 <LogOut className="size-4" />
                 Keluar
