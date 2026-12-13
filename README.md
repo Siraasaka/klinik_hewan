@@ -1,5 +1,9 @@
 # Klinik Hewan 
 
+> Proyek kolaborasi **Muhammad Ikhwan Maulana** dan **Muhammad Ilham** ([@poor-aren](https://github.com/poor-aren)).
+> Demo: <https://www.ilhamaren.web.id>
+> Dokumen blueprint komersial pihak ketiga tidak disertakan di repo ini.
+
 Sistem manajemen klinik hewan single-tenant dengan UI berbahasa Indonesia. Aplikasi mencakup booking publik, antrean dan triase, rekam medis SOAP, resep dan farmasi, kasir, vaksinasi, rawat inap, grooming, portal klien, laporan, serta notifikasi WhatsApp melalui worker terpisah. 
 
 ## Fitur utama
@@ -141,3 +145,12 @@ Sebelum go-live, ikuti checklist [`docs/GO-LIVE-M4.3.md`](docs/GO-LIVE-M4.3.md),
 - [`docs/adr/`](docs/adr/) — keputusan arsitektur.
 - [`docs/SPEC/`](docs/SPEC/) — spesifikasi fitur.
 - [`docs/archive/`](docs/archive/) — dokumentasi historis, bukan instruksi terkini.
+
+## Kontributor
+
+- **Muhammad Ikhwan Maulana** ([@Siraasaka](https://github.com/Siraasaka)) - arsitektur, implementasi, test, dokumentasi.
+- **Muhammad Ilham** ([@poor-aren](https://github.com/poor-aren)) - kontribusi kode dan deployment demo.
+
+## Lisensi
+
+Kode aplikasi dirilis untuk keperluan portofolio. Blueprint sistem yang menjadi acuan adalah produk komersial pihak ketiga dan tidak termasuk dalam repo ini.
