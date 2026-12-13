@@ -149,7 +149,7 @@ Sebelum go-live, ikuti checklist [`docs/GO-LIVE-M4.3.md`](docs/GO-LIVE-M4.3.md),
 ## Kontributor
 
 - **Muhammad Ikhwan Maulana** ([@Siraasaka](https://github.com/Siraasaka)) - arsitektur, implementasi, test, dokumentasi.
-- **Muhammad Ilham** ([@poor-aren](https://github.com/poor-aren)) - kontribusi kode dan deployment demo.
+- **Muhammad Ilham** ([@poor-aren](https://github.com/poor-aren)) - sebagian besar penyempurnaan UI/UX, kontribusi kode, dan deployment demo.
 
 ## Lisensi
 
