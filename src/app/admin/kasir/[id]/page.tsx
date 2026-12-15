@@ -139,9 +139,9 @@ export default async function InvoiceDetailPage({
               {INVOICE_STATUS_LABEL[status]}
             </Badge>
             <Button asChild size="sm" variant="outline">
-              <Link href={`/admin/kasir/${invoice.id}/struk?format=58`} target="_blank">
+              <Link href={`/admin/kasir/${invoice.id}/struk?format=58`}>
                 <Printer className="size-3.5" />
-                Struk
+                Lihat invoice
               </Link>
             </Button>
           </div>

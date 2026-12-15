@@ -44,8 +44,8 @@ describe("billing domain", () => {
       expect(paymentSchema.safeParse({ amount: 1000.5, method: "cash" }).success).toBe(false);
     });
 
-    it("menolak metode di luar tunai/transfer/QRIS", () => {
-      expect(paymentSchema.safeParse({ amount: 1000, method: "card" }).success).toBe(false);
+    it("terima debit/kartu, tolak metode asing", () => {
+      expect(paymentSchema.safeParse({ amount: 1000, method: "card" }).success).toBe(true);
       expect(paymentSchema.safeParse({ amount: 1000, method: "bitcoin" }).success).toBe(false);
     });
 
@@ -230,13 +230,14 @@ describe("billing domain", () => {
     it("default ke 58 mm", () => {
       expect(parseReceiptFormat(undefined)).toBe("58");
       expect(parseReceiptFormat("")).toBe("58");
-      expect(parseReceiptFormat("a4")).toBe("58");
+      expect(parseReceiptFormat("a3")).toBe("58");
     });
 
-    it("menerima 80 mm dan A5", () => {
+    it("menerima 80 mm dan A4; tautan lama A5 jadi A4", () => {
       expect(parseReceiptFormat("80")).toBe("80");
-      expect(parseReceiptFormat("a5")).toBe("a5");
-      expect(RECEIPT_FORMATS.a5.widthMm).toBe(148);
+      expect(parseReceiptFormat("a4")).toBe("a4");
+      expect(parseReceiptFormat("a5")).toBe("a4");
+      expect(RECEIPT_FORMATS.a4.widthMm).toBe(210);
     });
   });
 

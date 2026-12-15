@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight, Menu, Search } from "lucide-react";
@@ -23,34 +23,20 @@ const DATE_LABEL = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
-/** Bar atas desktop: cari pasien (Ctrl K), tanggal, dan pintasan antrean. */
+/** Bar atas desktop: cari pasien, tanggal, dan pintasan antrean. */
 export function AdminDesktopBar() {
-  const input = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        input.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
   return (
     <header className="bg-card sticky top-0 z-30 hidden h-15 items-center gap-4 border-b px-8 md:flex">
       <form action="/admin/pasien/hewan" role="search" className="w-full max-w-md">
         <label className="bg-background focus-within:border-primary flex h-10 items-center gap-2 rounded-xl border px-3">
           <Search className="text-muted-foreground size-4 shrink-0" />
           <input
-            ref={input}
             name="q"
             type="search"
             placeholder="Cari hewan, klien, atau nomor WhatsApp…"
             aria-label="Cari pasien"
             className="placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-sm outline-none"
           />
-          <kbd className="text-muted-foreground bg-card hidden rounded-md border px-1.5 text-[11px] lg:block">Ctrl K</kbd>
         </label>
       </form>
       <span className="text-muted-foreground ml-auto hidden text-sm whitespace-nowrap lg:block" suppressHydrationWarning>

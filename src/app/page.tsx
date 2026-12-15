@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { Fredoka, Nunito } from "next/font/google";
 import Link from "next/link";
 import heroPhoto from "../../public/hero-klinik.jpg";
 import {
@@ -25,6 +26,10 @@ import { clinicInfoFromProfile, openingHourLines, SOCIAL_LABEL } from "@/lib/cli
 import { getPublicClinic } from "@/lib/db/clinic";
 import { PET_SPECIES_LABEL } from "@/lib/domain/patient";
 import { cn } from "@/lib/utils";
+
+// Landing saja: huruf bulat. Variabel Poppins/Inter ditimpa di wrapper halaman.
+const fredoka = Fredoka({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-fredoka" });
+const nunito = Nunito({ subsets: ["latin"], weight: ["500", "600", "700", "800"], variable: "--font-nunito" });
 
 const SERVICES: Array<{
   icon: LucideIcon;
@@ -126,7 +131,10 @@ export default async function Home() {
   const [main, ...rest] = SERVICES;
   const MainIcon = main.icon;
   return (
-    <div className="flex min-h-dvh flex-col overflow-x-clip">
+    <div
+      className={cn("flex min-h-dvh flex-col overflow-x-clip", fredoka.variable, nunito.variable)}
+      style={{ "--font-poppins": "var(--font-fredoka)", "--font-inter": "var(--font-nunito)" } as React.CSSProperties}
+    >
       <RevealOnScroll />
       {/* Animasi pembuka setiap kali halaman dibuka atau di-refresh. */}
       <script
@@ -138,7 +146,7 @@ export default async function Home() {
 
       <main className="flex-1">
         {/* Hero: foto penuh, teks di atas gradien gelap */}
-        <section className="relative isolate flex min-h-[640px] flex-col overflow-hidden text-white md:h-[86vh] md:max-h-[820px]">
+        <section className="relative isolate flex min-h-[640px] flex-col overflow-hidden rounded-b-[36px] text-white md:h-[86vh] md:max-h-[820px] md:rounded-b-[56px]">
           {/* Foto sementara dari Unsplash (Alexander Mass). Ganti lewat Pengaturan. */}
           <Image
             src={customHero ?? heroPhoto}
@@ -175,7 +183,7 @@ export default async function Home() {
               <Link href="/masuk" className="px-3 py-2 font-semibold">
                 Masuk
               </Link>
-              <Button asChild className="text-foreground rounded-xl bg-white px-4 hover:bg-white/90">
+              <Button asChild className="text-foreground rounded-full bg-white px-4 font-bold hover:bg-white/90">
                 <Link href="/booking">Booking</Link>
               </Button>
             </nav>
@@ -183,16 +191,22 @@ export default async function Home() {
 
           <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-4 pb-24 md:px-6 md:pb-28">
             <p
-              className="intro-up text-sm font-semibold tracking-wider text-[oklch(0.85_0.1_175)] uppercase"
+              className="intro-up flex items-center gap-1.5 text-sm font-bold text-[oklch(0.85_0.1_175)]"
               style={{ "--i": 1 } as React.CSSProperties}
             >
+              <Heart className="size-4" aria-hidden="true" />
               {Object.entries(PET_SPECIES_LABEL)
                 .filter(([key]) => key !== "lainnya")
                 .map(([, label]) => label)
                 .join(" · ")}
+              <span aria-hidden className="ml-2 flex items-center gap-1.5 opacity-60">
+                {[-20, 15, -10].map((r) => (
+                  <PawPrint key={r} className="size-3.5" style={{ transform: `rotate(${r}deg)` }} />
+                ))}
+              </span>
             </p>
             <h1
-              className="font-heading intro-up mt-4 max-w-2xl text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-5xl lg:text-[4.2rem]"
+              className="font-heading intro-up mt-4 max-w-2xl text-4xl leading-[1.05] font-semibold text-balance sm:text-5xl lg:text-[4.2rem]"
               style={{ "--i": 2 } as React.CSSProperties}
             >
               Perawatan sepenuh hati untuk si kesayangan.
@@ -208,7 +222,7 @@ export default async function Home() {
               className="intro-up mt-8 flex flex-wrap gap-3"
               style={{ "--i": 4 } as React.CSSProperties}
             >
-              <Button asChild size="lg" className="text-foreground h-12 rounded-xl bg-white px-6 text-base hover:bg-white/90">
+              <Button asChild size="lg" className="text-foreground h-12 rounded-full bg-white px-6 text-base font-bold hover:bg-white/90">
                 <Link href="/booking">
                   Booking jadwal
                   <ArrowRight className="size-4" />
@@ -218,7 +232,7 @@ export default async function Home() {
                 asChild
                 size="lg"
                 variant="outline"
-                className="h-12 rounded-xl border-white/40 bg-transparent px-6 text-base text-white hover:bg-white/10 hover:text-white"
+                className="h-12 rounded-full border-white/50 bg-transparent px-6 text-base font-bold text-white hover:bg-white/10 hover:text-white"
               >
                 <a href="#layanan">Lihat layanan</a>
               </Button>
@@ -231,7 +245,7 @@ export default async function Home() {
           className="intro-up relative z-10 mx-auto -mt-14 w-full max-w-6xl px-4 md:px-6"
           style={{ "--i": 5 } as React.CSSProperties}
         >
-          <div className="bg-card grid gap-1 rounded-3xl p-2 shadow-[0_30px_60px_-30px_oklch(0.3_0.05_180/0.5)] ring-1 ring-foreground/5 md:grid-cols-[1fr_1fr_1fr_auto] md:items-center">
+          <div className="bg-card grid gap-1 rounded-3xl p-2 shadow-[0_30px_60px_-30px_oklch(0.3_0.05_180/0.5)] ring-1 ring-foreground/5 md:grid-cols-[1fr_1fr_1fr_auto] md:items-center md:rounded-full">
             {[
               { label: "Jam buka", value: hours[0] ? `${hours[0].label} · ${hours[0].value}` : "Menyusul", href: "#lokasi" },
               { label: "Lokasi", value: clinic.address ?? "Alamat menyusul", href: "#lokasi" },
@@ -242,7 +256,7 @@ export default async function Home() {
                 href={item.href}
                 className={cn(
                   "min-w-0 rounded-2xl px-5 py-3 hover:bg-muted/60",
-                  index > 0 && "md:border-l md:rounded-none",
+                  index > 0 && "md:rounded-none md:border-l-2 md:border-dashed",
                 )}
               >
                 <span className="text-muted-foreground block text-[11px] font-bold tracking-wider uppercase">
@@ -251,7 +265,7 @@ export default async function Home() {
                 <span className="block truncate font-semibold">{item.value}</span>
               </a>
             ))}
-            <Button asChild size="lg" className="m-1 h-12 rounded-2xl px-6">
+            <Button asChild size="lg" className="m-1 h-12 rounded-full px-6 font-bold">
               <Link href="/booking">
                 Booking jadwal
                 <ArrowRight className="size-4" />
@@ -263,12 +277,13 @@ export default async function Home() {
         {/* Layanan: bento, Periksa umum paling besar */}
         <section id="layanan" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 md:px-6 md:py-24">
           <p className="text-primary text-xs font-bold tracking-wider uppercase">Layanan</p>
-          <h2 className="font-heading reveal mt-2 text-3xl font-semibold tracking-tight md:text-4xl">
+          <h2 className="font-heading reveal mt-2 text-3xl font-semibold md:text-4xl">
             Satu klinik untuk semuanya
           </h2>
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr] lg:grid-rows-2">
-            <article className="reveal bg-pastel-mint flex flex-col justify-end rounded-3xl p-7 sm:col-span-2 lg:col-span-1 lg:row-span-2 lg:min-h-80">
-              <span className="bg-card text-primary grid size-12 place-items-center rounded-2xl">
+            <article className="reveal bg-pastel-mint relative flex flex-col justify-end overflow-hidden rounded-[32px] p-7 sm:col-span-2 lg:col-span-1 lg:row-span-2 lg:min-h-80">
+              <MainIcon aria-hidden className="text-primary absolute -top-4 -right-4 size-40 opacity-10" />
+              <span className="bg-card text-primary grid size-12 place-items-center rounded-full">
                 <MainIcon className="size-6" />
               </span>
               <h3 className="font-heading mt-5 text-2xl font-semibold">{main.title}</h3>
@@ -278,13 +293,14 @@ export default async function Home() {
               <article
                 key={title}
                 style={{ "--i": index % 2 } as React.CSSProperties}
-                className="reveal bg-card rounded-3xl border p-6 transition-shadow hover:shadow-[0_18px_40px_-24px_oklch(0.4_0.05_180/0.45)]"
+                className={cn("reveal relative overflow-hidden rounded-[32px] p-6", tone)}
               >
-                <span className={cn("grid size-12 place-items-center rounded-2xl", tone, iconTone)}>
+                <Icon aria-hidden className={cn("absolute -top-4 -right-4 size-24 opacity-10", iconTone)} />
+                <span className={cn("bg-card grid size-12 place-items-center rounded-full", iconTone)}>
                   <Icon className="size-6" />
                 </span>
                 <h3 className="font-heading mt-5 text-lg font-semibold">{title}</h3>
-                <p className="text-muted-foreground mt-1 text-sm">{body}</p>
+                <p className="text-foreground/70 mt-1 text-sm">{body}</p>
               </article>
             ))}
           </div>
@@ -296,7 +312,7 @@ export default async function Home() {
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <p className="text-primary text-xs font-bold tracking-wider uppercase">Cara booking</p>
-                <h2 className="font-heading reveal mt-2 text-3xl font-semibold tracking-tight md:text-4xl">
+                <h2 className="font-heading reveal mt-2 text-3xl font-semibold md:text-4xl">
                   Tiga langkah, tanpa antre lama
                 </h2>
               </div>
@@ -329,7 +345,7 @@ export default async function Home() {
           id="lokasi"
           className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-16 md:px-6 md:py-24"
         >
-          <h2 className={"font-heading reveal text-3xl font-semibold tracking-tight md:text-4xl"}>
+          <h2 className={"font-heading reveal text-3xl font-semibold md:text-4xl"}>
             Kunjungi klinik
           </h2>
           <div className="mt-6 grid items-start gap-4 md:grid-cols-2">

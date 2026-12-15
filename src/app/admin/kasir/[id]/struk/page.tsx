@@ -4,6 +4,8 @@ import { connection } from "next/server";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PrintButton } from "@/components/print-button";
+import { FormSheet } from "@/components/form-sheet";
+import { PaymentForm } from "../../forms";
 import { requireStaff } from "@/lib/auth/session";
 import {
   getClinicSettings,
@@ -53,6 +55,7 @@ export default async function ReceiptPage({
   const { format } = await searchParams;
   const receiptFormat = parseReceiptFormat(format);
   const spec = RECEIPT_FORMATS[receiptFormat];
+  const full = receiptFormat === "a4";
 
   const invoice = await getInvoiceSummary(id);
   if (!invoice) notFound();
@@ -64,6 +67,8 @@ export default async function ReceiptPage({
   ]);
 
   const remaining = remainingAmount(invoice);
+  const payable = invoice.status !== "paid" && invoice.status !== "void" && remaining > 0;
+  const canPay = ["admin", "receptionist"].includes(staff.role);
   const confirmedPayments = payments.filter((payment) => payment.status === "confirmed");
 
   return (
@@ -71,7 +76,7 @@ export default async function ReceiptPage({
       <style>{`
         @page {
           size: ${spec.pageSize};
-          margin: ${receiptFormat === "a5" ? "10mm" : "3mm"};
+          margin: ${full ? "10mm" : "3mm"};
         }
         @media print {
           html, body {
@@ -110,6 +115,11 @@ export default async function ReceiptPage({
             </Button>
           ))}
           <PrintButton />
+          {payable && canPay && (
+            <FormSheet label="Bayar" title="Bayar" description={`Sisa tagihan ${formatRupiah(remaining)}`} size="sm">
+              <PaymentForm invoiceId={invoice.id} remaining={remaining} paymentKey={crypto.randomUUID()} />
+            </FormSheet>
+          )}
         </div>
       </div>
 
@@ -117,12 +127,12 @@ export default async function ReceiptPage({
         <div
           className={cn(
             "receipt-sheet bg-white text-black shadow-sm ring-1 ring-black/10",
-            receiptFormat === "a5" ? "p-8 text-sm" : "p-4 text-[11px] leading-snug",
+            full ? "p-8 text-sm" : "p-4 text-[11px] leading-snug",
           )}
           style={{ width: `${spec.widthMm}mm`, maxWidth: "100%" }}
         >
-          <header className={cn("text-center", receiptFormat === "a5" ? "mb-6" : "mb-3")}>
-            <p className={cn("font-heading font-semibold", receiptFormat === "a5" ? "text-xl" : "text-sm")}>
+          <header className={cn("text-center", full ? "mb-6" : "mb-3")}>
+            <p className={cn("font-heading font-semibold", full ? "text-xl" : "text-sm")}>
               {clinic?.name ?? "Klinik Hewan"}
             </p>
             {clinic?.tagline && <p className="text-black/70">{clinic.tagline}</p>}
@@ -132,12 +142,12 @@ export default async function ReceiptPage({
                 {[clinic?.phone, clinic?.email].filter(Boolean).join(" · ")}
               </p>
             )}
-            <p className={cn("mt-2 font-semibold tracking-wide", receiptFormat === "a5" ? "text-base" : "text-xs")}>
-              STRUK PEMBAYARAN
+            <p className={cn("mt-2 font-semibold tracking-wide", full ? "text-base" : "text-xs")}>
+              {invoice.status === "paid" ? "STRUK PEMBAYARAN" : "INVOICE"}
             </p>
           </header>
 
-          <section className={cn("space-y-0.5", receiptFormat === "a5" ? "mb-4" : "mb-2")}>
+          <section className={cn("space-y-0.5", full ? "mb-4" : "mb-2")}>
             <div className="flex justify-between gap-2">
               <span className="text-black/70">No. invoice</span>
               <span className="font-medium tabular-nums">{invoice.number}</span>
@@ -145,10 +155,6 @@ export default async function ReceiptPage({
             <div className="flex justify-between gap-2">
               <span className="text-black/70">Tanggal</span>
               <span className="tabular-nums">{formatWib(invoice.issued_at ?? invoice.created_at)}</span>
-            </div>
-            <div className="flex justify-between gap-2">
-              <span className="text-black/70">Kasir</span>
-              <span>{staff.full_name}</span>
             </div>
             <div className="flex justify-between gap-2">
               <span className="text-black/70">Klien</span>
@@ -162,7 +168,7 @@ export default async function ReceiptPage({
 
           <div className="border-t border-dashed border-black/30" />
 
-          <table className={cn("w-full", receiptFormat === "a5" ? "my-4" : "my-2")}>
+          <table className={cn("w-full", full ? "my-4" : "my-2")}>
             <tbody>
               {items.map((item) => (
                 <tr key={item.id} className="align-top">
@@ -182,7 +188,7 @@ export default async function ReceiptPage({
 
           <div className="border-t border-dashed border-black/30" />
 
-          <section className={cn("space-y-0.5", receiptFormat === "a5" ? "my-4" : "my-2")}>
+          <section className={cn("space-y-0.5", full ? "my-4" : "my-2")}>
             <div className="flex justify-between gap-2">
               <span className="text-black/70">Subtotal</span>
               <span className="tabular-nums">{formatRupiah(invoice.subtotal)}</span>
@@ -213,29 +219,35 @@ export default async function ReceiptPage({
             </div>
           </section>
 
+          {confirmedPayments.length > 0 && (
+            <>
           <div className="border-t border-dashed border-black/30" />
 
-          <section className={cn("space-y-0.5", receiptFormat === "a5" ? "my-4" : "my-2")}>
+          <section className={cn("space-y-0.5", full ? "my-4" : "my-2")}>
             <p className="font-medium">Pembayaran</p>
-            {confirmedPayments.length === 0 ? (
-              <p className="text-black/60">Belum ada pembayaran terkonfirmasi.</p>
-            ) : (
-              confirmedPayments.map((payment) => (
+            {confirmedPayments.map((payment) => (
                 <div key={payment.id} className="flex justify-between gap-2">
                   <span className="text-black/70">
                     {paymentMethodLabel(payment.method)} · {formatWib(payment.paid_at ?? payment.created_at)}
                   </span>
                   <span className="tabular-nums">{formatRupiah(payment.amount)}</span>
                 </div>
-              ))
-            )}
+              ))}
           </section>
+            </>
+          )}
 
-          <footer className={cn("border-t border-dashed border-black/30 pt-2 text-center", receiptFormat === "a5" ? "mt-6" : "mt-3")}>
+          {remaining > 0 && clinic?.payment_instructions && (
+            <section className={cn("border-t border-dashed border-black/30 pt-2", full ? "mt-4" : "mt-2")}>
+              <p className="font-medium">Cara pembayaran</p>
+              <p className="whitespace-pre-line text-black/80">{clinic.payment_instructions}</p>
+            </section>
+          )}
+
+          <footer className={cn("border-t border-dashed border-black/30 pt-2 text-center", full ? "mt-6" : "mt-3")}>
             <p className="text-black/70">
               {clinic?.receipt_footer ?? "Terima kasih telah mempercayakan kesehatan hewan Anda kepada kami."}
             </p>
-            <p className="mt-1 text-black/50">Struk {spec.label}</p>
           </footer>
         </div>
       </div>
