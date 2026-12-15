@@ -1,99 +1,25 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import {
-  AlertTriangle,
-  ArrowRight,
-  Building2,
-  CalendarClock,
-  CircleCheck,
-  Download,
-  PawPrint,
-  Pill,
-  Receipt,
-  ScrollText,
-  Syringe,
-  TrendingUp,
-  Users,
-} from "lucide-react";
-import { VisitStatusBadge } from "@/components/visit-status-badge";
+import { AlertTriangle, ArrowRight, Building2, CalendarClock, Download, Pill, Receipt, ScrollText, Syringe } from "lucide-react";
+import { AgendaWeek } from "@/components/agenda-week";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getSession } from "@/lib/auth/session";
+import { getServiceColors, listAgenda } from "@/lib/db/agenda";
 import { getClinicProfile } from "@/lib/db/clinic";
-import { getRevenueReport, listInvoiceSummaries } from "@/lib/db/billing";
+import { listInvoiceSummaries } from "@/lib/db/billing";
 import { listBookingRequests } from "@/lib/db/bookings";
 import { listDrugStock, listExpiringBatches } from "@/lib/db/inventory";
-import { listQueueRows } from "@/lib/db/queue";
 import { listVaccineDue } from "@/lib/db/vaccinations";
+import { parseDateParam, weekStart } from "@/lib/domain/agenda";
 import { auditPurgeNotice } from "@/lib/domain/audit";
 import { clinicProfileStatus } from "@/lib/domain/clinic-profile";
 import { stockLevel } from "@/lib/domain/inventory";
 import { formatRupiah } from "@/lib/domain/money";
 import { addDays, todayWib } from "@/lib/domain/scheduling";
 import { cn } from "@/lib/utils";
-import { ACTIVE_QUEUE_STATUSES, type VisitStatus } from "@/lib/domain/visit-status";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
-
-const DATE_LABEL = new Intl.DateTimeFormat("id-ID", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "Asia/Jakarta",
-});
-
-const TIME_LABEL = new Intl.DateTimeFormat("id-ID", {
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Asia/Jakarta",
-});
-
-const HOUR = new Intl.DateTimeFormat("id-ID", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Jakarta" });
-
-function greeting(now: Date): string {
-  const hour = Number(HOUR.format(now));
-  if (hour < 11) return "Selamat pagi";
-  if (hour < 15) return "Selamat siang";
-  if (hour < 18) return "Selamat sore";
-  return "Selamat malam";
-}
-
-/** "↑ 2 dari kemarin" — kosong bila kemarin dan hari ini sama-sama nol. */
-function versus(today: number, yesterday: number, percent = false) {
-  if (today === 0 && yesterday === 0) return null;
-  const diff = today - yesterday;
-  const up = diff >= 0;
-  const amount = percent
-    ? yesterday > 0
-      ? `${Math.round(Math.abs(diff / yesterday) * 100)}%`
-      : null
-    : String(Math.abs(diff));
-  if (!amount) return null;
-  return (
-    <>
-      <b className={up ? "text-success" : "text-destructive"}>
-        {up ? "↑" : "↓"} {amount}
-      </b>{" "}
-      dari kemarin
-    </>
-  );
-}
 
 type AttentionItem = {
   tone: string;
@@ -184,7 +110,7 @@ async function AttentionPanel({
   }
 
   return (
-    <Card className="min-h-[360px]">
+    <Card>
       <CardHeader>
         <CardTitle>Perlu perhatian</CardTitle>
         <CardDescription>Tindak lanjut hari ini</CardDescription>
@@ -229,7 +155,7 @@ async function AttentionPanel({
 
 function AttentionSkeleton() {
   return (
-    <Card className="min-h-[360px]" aria-hidden="true">
+    <Card aria-hidden="true">
       <CardHeader>
         <CardTitle>Perlu perhatian</CardTitle>
         <CardDescription>Tindak lanjut hari ini</CardDescription>
@@ -249,92 +175,31 @@ function AttentionSkeleton() {
   );
 }
 
-export default async function AdminDashboardPage() {
+export default async function AdminDashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tgl?: string }>;
+}) {
   await connection();
   const today = todayWib();
+  const selected = parseDateParam((await searchParams).tgl, today);
+  const monday = weekStart(selected);
 
   // Hanya data lipatan atas yang menahan shell; sisanya streaming (AttentionPanel).
-  const yesterday = addDays(today, -1);
-  const [queue, bookings, revenue, session, queueYesterday, revenueYesterday] = await Promise.all([
-    listQueueRows(today),
+  const [agenda, colors, bookings, session, profile] = await Promise.all([
+    listAgenda(monday, addDays(monday, 6)),
+    getServiceColors(),
     listBookingRequests(),
-    getRevenueReport({ from: today, to: today }),
     getSession(),
-    listQueueRows(yesterday),
-    getRevenueReport({ from: yesterday, to: yesterday }),
+    isSupabaseConfigured() ? getClinicProfile() : null,
   ]);
   const purge = session?.staff?.role === "admin" ? auditPurgeNotice(today) : null;
-  const clinicStatus =
-    session?.staff?.role === "admin" && isSupabaseConfigured()
-      ? clinicProfileStatus(await getClinicProfile())
-      : null;
-
-  const activeQueue = queue.filter((row) =>
-    ACTIVE_QUEUE_STATUSES.includes(row.status as VisitStatus),
-  );
-  const done = queue.filter((row) => row.status === "paid" || row.status === "completed");
-  const urgent = activeQueue.filter((row) => row.priority).length;
-
+  const clinicStatus = session?.staff?.role === "admin" && profile ? clinicProfileStatus(profile) : null;
+  const closedWeekdays = (profile?.opening_hours ?? []).filter((h) => "closed" in h && h.closed).map((h) => h.day);
   const pendingBookings = bookings.filter((row) => row.status === "pending");
-  const doneYesterday = queueYesterday.filter((row) => row.status === "paid" || row.status === "completed").length;
-  const firstName = (session?.staff?.full_name ?? "").split(" ")[0];
-  const summary = [
-    activeQueue.length ? `${activeQueue.length} pasien di antrean` : "Antrean kosong",
-    pendingBookings.length ? `${pendingBookings.length} booking menunggu` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  const kpis = [
-    {
-      label: "Antrean aktif",
-      value: String(activeQueue.length),
-      hint: urgent > 0 ? <b className="text-warning">{urgent} pasien darurat</b> : "Pasien di klinik",
-      icon: Users,
-      tone: "bg-accent text-primary",
-    },
-    {
-      label: "Selesai hari ini",
-      value: String(done.length),
-      hint: versus(done.length, doneYesterday) ?? `${queue.length} kunjungan hari ini`,
-      icon: CircleCheck,
-      tone: "bg-success/10 text-success",
-    },
-    {
-      label: "Pendapatan hari ini",
-      value: formatRupiah(revenue.total),
-      hint: versus(revenue.total, revenueYesterday.total, true) ?? "Pembayaran terkonfirmasi",
-      icon: TrendingUp,
-      tone: "bg-pastel-butter text-[oklch(0.5_0.11_80)]",
-    },
-    {
-      label: "Booking menunggu",
-      value: String(pendingBookings.length),
-      hint: "Perlu dikonfirmasi",
-      icon: CalendarClock,
-      tone: "bg-pastel-sky text-[oklch(0.5_0.12_240)]",
-    },
-  ];
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-muted-foreground text-sm md:hidden">{DATE_LABEL.format(new Date())}</p>
-          <h1 className="font-heading mt-1 text-2xl font-semibold">
-            {greeting(new Date())}
-            {firstName ? `, ${firstName}` : ""}
-          </h1>
-          <p className="text-muted-foreground mt-0.5 text-sm">{summary}</p>
-        </div>
-        <Button asChild className="md:hidden">
-          <Link href="/admin/antrean">
-            Buka antrean
-            <ArrowRight className="size-4" />
-          </Link>
-        </Button>
-      </div>
-
       {clinicStatus && !clinicStatus.complete && (
         <Card
           data-tour="admin-clinic-setup"
@@ -382,107 +247,22 @@ export default async function AdminDashboardPage() {
         </Card>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        {kpis.map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <Card key={kpi.label}>
-              <CardContent className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">
-                    {kpi.label}
-                  </p>
-                  <p className="tabular font-heading mt-2 text-2xl font-semibold">
-                    {kpi.value}
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs">{kpi.hint}</p>
-                </div>
-                <span className={cn("grid size-10 place-items-center rounded-xl", kpi.tone)}>
-                  <Icon className="size-5" />
-                </span>
-              </CardContent>
-            </Card>
-          );
-        })}
-      </div>
+      <AgendaWeek
+        rows={agenda}
+        monday={monday}
+        selected={selected}
+        today={today}
+        colors={colors}
+        closedWeekdays={closedWeekdays}
+        canOpenVisit={["admin", "vet", "paramedic"].includes(session?.staff?.role ?? "")}
+      />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Card>
-          <CardHeader>
-            <CardTitle>Antrean sekarang</CardTitle>
-            <CardDescription>Pasien yang sedang di klinik</CardDescription>
-            <CardAction>
-              <Button variant="outline" size="sm" asChild>
-                <Link href="/admin/antrean">Lihat semua</Link>
-              </Button>
-            </CardAction>
-          </CardHeader>
-          <CardContent className="px-0">
-            {activeQueue.length === 0 ? (
-              <p className="text-muted-foreground px-6 py-8 text-center text-sm">
-                Belum ada pasien di antrean hari ini.
-              </p>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-16 pl-6">No</TableHead>
-                    <TableHead>Pasien</TableHead>
-                    <TableHead className="hidden sm:table-cell">Klien</TableHead>
-                    <TableHead className="hidden md:table-cell">Dokter</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="pr-6 text-right">Check-in</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {activeQueue.slice(0, 6).map((row) => (
-                    <TableRow key={row.id} className={cn(row.priority && "bg-destructive/5")}>
-                      <TableCell className="pl-6">
-                        <span
-                          className={cn(
-                            "font-heading grid size-9 place-items-center rounded-xl text-sm font-semibold tabular-nums",
-                            row.priority ? "bg-destructive/10 text-destructive" : "bg-accent text-primary",
-                          )}
-                        >
-                          {String(row.queue_number).padStart(2, "0")}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <span className="bg-secondary grid size-7 place-items-center rounded-full">
-                            <PawPrint className="size-3.5" />
-                          </span>
-                          <div>
-                            <p className="font-medium">{row.pet_name}</p>
-                            <p className="text-muted-foreground text-xs">{row.species}</p>
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell className="hidden sm:table-cell">{row.client_name}</TableCell>
-                      <TableCell className="text-muted-foreground hidden md:table-cell">
-                        {row.doctor_name ?? "—"}
-                      </TableCell>
-                      <TableCell>
-                        <VisitStatusBadge status={row.status as VisitStatus} />
-                      </TableCell>
-                      <TableCell className="tabular text-muted-foreground pr-6 text-right">
-                        {row.checked_in_at ? TIME_LABEL.format(new Date(row.checked_in_at)) : "—"}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
-
-        <Suspense fallback={<AttentionSkeleton />}>
-          <AttentionPanel
-            pendingBookings={pendingBookings.length}
-            showStock={["admin", "vet", "paramedic"].includes(session?.staff?.role ?? "")}
-          />
-        </Suspense>
-      </div>
+      <Suspense fallback={<AttentionSkeleton />}>
+        <AttentionPanel
+          pendingBookings={pendingBookings.length}
+          showStock={["admin", "vet", "paramedic"].includes(session?.staff?.role ?? "")}
+        />
+      </Suspense>
     </div>
   );
 }

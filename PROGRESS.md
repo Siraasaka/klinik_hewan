@@ -2344,3 +2344,25 @@ hilang saat invoice berubah `void`; konfirmasinya adalah badge status
   booking memilih klien aktif, dan pemindahan tautan portal. Tidak ada baris uji
   tersisa.
 - `npm run check` hijau (422 test / 38 file, 74/74 SQL, 2 warning lama).
+
+## M4.47 — Alur Krelos bagian Aren (16 Des 2026)
+
+- `0075`: `clinic_settings.service_colors` + view `v_agenda`. Beranda staf jadi
+  kalender minggu (HP: strip 7 hari). Warna per kategori layanan diatur di
+  Pengaturan > Layanan & tarif. Kotak garis = booking, timbul + "!" = di klinik,
+  ceklis = selesai, bendera = rawat inap.
+- `0076`: `visits.reception_note`. Halaman kunjungan `/admin/pemeriksaan/[id]`
+  ditulis ulang: kartu hewan warna layanan, alur Booking → Diperiksa → Selesai
+  (Mulai/Selesai lewat `visit-flow.ts` + `canTransition`), tab Periksa/Riwayat,
+  berat/suhu cepat, catatan, lampiran, pesan resepsionis. Tab Keranjang menunggu
+  komponen Ikhwan.
+- Booking lanjutan dari halaman kunjungan (status `confirmed`, ikut pengingat
+  WA H-1), audit `visit.follow_up`.
+- `0077`: `clinic_settings.payment_instructions`. Invoice ringkas 58/80 mm dan
+  A4, judul INVOICE/STRUK, tombol Bayar di halaman invoice, metode Debit/Kartu.
+- Ctrl K dihapus. Baris "Kasir" yang salah di struk dihapus.
+- Landing: gaya lebih lembut (Fredoka/Nunito khusus landing, sudut bulat,
+  kartu layanan pastel).
+- Data demo klien (notes `DATA DEMO`) 14 Des – 16 Jan; hapus dengan
+  `docs/hapus-data-demo.sql`.
+- `npm run check` hijau (435 test, 2 warning lama).

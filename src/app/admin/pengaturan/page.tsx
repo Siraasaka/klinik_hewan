@@ -7,6 +7,10 @@ import { cn } from "@/lib/utils";
 import { listNotificationTemplates, listServicesWithPrices } from "@/lib/db/services";
 import { getClinicProfile } from "@/lib/db/clinic";
 import { LayananTab } from "./layanan-tab";
+import { WarnaLayanan } from "./warna-layanan";
+import { InstruksiBayar } from "./instruksi-bayar";
+import { getClinicSettings } from "@/lib/db/billing";
+import { getServiceColors } from "@/lib/db/agenda";
 import { ProfilForm } from "./profil-form";
 import { TemplateTab } from "./template-tab";
 
@@ -56,8 +60,18 @@ export default async function PengaturanPage({
         </div>
       </nav>
 
-      {tab === "profil" && <ProfilForm initial={await getClinicProfile()} />}
-      {tab === "layanan" && <LayananTab initial={await listServicesWithPrices()} />}
+      {tab === "profil" && (
+        <div className="space-y-4">
+          <ProfilForm initial={await getClinicProfile()} />
+          <InstruksiBayar initial={(await getClinicSettings())?.payment_instructions ?? ""} />
+        </div>
+      )}
+      {tab === "layanan" && (
+        <div className="space-y-4">
+          <WarnaLayanan initial={await getServiceColors()} />
+          <LayananTab initial={await listServicesWithPrices()} />
+        </div>
+      )}
       {tab === "template" && <TemplateTab initial={await listNotificationTemplates()} />}
     </div>
   );

@@ -152,6 +152,14 @@ export const triageSchema = z.object({
 
 export type TriageInput = z.output<typeof triageSchema>;
 
+/** Berat & suhu cepat dari halaman kunjungan; boleh salah satu. */
+export const quickVitalsSchema = z
+  .object({
+    weight_kg: vitalNumber(0.01, 200, "Berat 0,01–200 kg"),
+    temperature_c: vitalNumber(20, 50, "Suhu tubuh 20–50 °C"),
+  })
+  .refine((v) => v.weight_kg !== null || v.temperature_c !== null, { message: "Isi berat atau suhu.", path: ["weight_kg"] });
+
 /** Validasi: prioritas wajib true bila keluhan mengandung gejala darurat. */
 export function assertPriorityRequired(complaint: string | null, priority: boolean): void {
   if (requiresPriority(complaint) && !priority) {

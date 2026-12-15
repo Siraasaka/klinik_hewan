@@ -33,13 +33,14 @@ export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = {
   void: "Dibatalkan",
 };
 
-export const PAYMENT_METHODS = ["cash", "transfer", "qris"] as const;
+export const PAYMENT_METHODS = ["cash", "qris", "card", "transfer"] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
 
 export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
   cash: "Tunai",
-  transfer: "Transfer",
   qris: "QRIS",
+  card: "Debit/Kartu",
+  transfer: "Transfer",
 };
 
 export const paymentSchema = z.object({
@@ -213,7 +214,8 @@ export function assertInvoiceEditable(invoice: InvoiceLike): void {
   }
 }
 
-export type ReceiptFormat = "58" | "80" | "a5";
+/** Ringkas = struk printer thermal/HP; A4 = invoice penuh (alur Krelos). */
+export type ReceiptFormat = "58" | "80" | "a4";
 
 export type ReceiptFormatSpec = {
   key: ReceiptFormat;
@@ -223,12 +225,13 @@ export type ReceiptFormatSpec = {
 };
 
 export const RECEIPT_FORMATS: Record<ReceiptFormat, ReceiptFormatSpec> = {
-  "58": { key: "58", label: "58 mm", widthMm: 58, pageSize: "58mm auto" },
-  "80": { key: "80", label: "80 mm", widthMm: 80, pageSize: "80mm auto" },
-  a5: { key: "a5", label: "A5", widthMm: 148, pageSize: "A5" },
+  "58": { key: "58", label: "Ringkas 58 mm", widthMm: 58, pageSize: "58mm auto" },
+  "80": { key: "80", label: "Ringkas 80 mm", widthMm: 80, pageSize: "80mm auto" },
+  a4: { key: "a4", label: "A4", widthMm: 210, pageSize: "A4" },
 };
 
-/** Format struk tidak dikenal → 58 mm (printer kasir default). */
+/** Format tidak dikenal → 58 mm (printer kasir default). Tautan lama `a5` dibuka sebagai A4. */
 export function parseReceiptFormat(value: string | undefined | null): ReceiptFormat {
-  return value === "80" || value === "a5" ? value : "58";
+  if (value === "a5") return "a4";
+  return value === "80" || value === "a4" ? value : "58";
 }

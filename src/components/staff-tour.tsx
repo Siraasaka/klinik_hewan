@@ -14,7 +14,7 @@ const KEY_PREFIX = "klinik-tour-v3:";
 const TEXT: Record<string, { title: string; body: string }> = {
   "/admin": {
     title: "Beranda",
-    body: "Ringkasan antrean, pendapatan, dan tindak lanjut hari ini.",
+    body: "Kalender kunjungan seminggu. Warna = layanan, kotak garis = booking, tanda ! = di klinik, ceklis = selesai.",
   },
   Pasien: {
     title: "Pasien",
@@ -22,7 +22,7 @@ const TEXT: Record<string, { title: string; body: string }> = {
   },
   "/admin/jadwal": {
     title: "Jadwal",
-    body: "Jadwal kunjungan dan permintaan booking yang perlu dikonfirmasi.",
+    body: "Jam praktik dan libur dokter.",
   },
   "/admin/antrean": {
     title: "Antrean",
@@ -30,7 +30,7 @@ const TEXT: Record<string, { title: string; body: string }> = {
   },
   "/admin/pemeriksaan": {
     title: "Pemeriksaan",
-    body: "Mulai kunjungan dan tulis SOAP. Dosis tetap harus disetujui dokter.",
+    body: "Pasien yang sedang ditangani. Klik Mulai, isi catatan, lalu Selesai.",
   },
   "/admin/medis": {
     title: "Rekam medis",
@@ -50,7 +50,7 @@ const TEXT: Record<string, { title: string; body: string }> = {
   },
   "/admin/kasir": {
     title: "Kasir",
-    body: "Catat pembayaran tagihan dan cetak struk kunjungan.",
+    body: "Invoice, pembayaran, dan cetak struk.",
   },
   "/admin/pengingat": {
     title: "Pengingat",
