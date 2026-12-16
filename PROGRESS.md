@@ -21,8 +21,9 @@ Memori antar sesi. Update di akhir setiap fase, sebelum sesi ditutup.
 ### Database live
 
 - Project ref: `qbohhnodbckqmftepkqw` (`https://qbohhnodbckqmftepkqw.supabase.co`)
-- 79 migrasi file terpasang (0001 â€¦ 0081); entri MCP terakhir
-  `0081_cart_to_invoice`, sebelumnya `0080_visit_cart`.
+- 82 migrasi file terpasang (0001 â€¦ 0085); entri MCP terakhir
+  `0085_cart_status_window`, sebelumnya `0084_drug_sell_price`,
+  `0083_client_email_nullable`, `0082_fix_cart_invoice`.
 - Data live setelah audit keamanan 28 Nov 2026: `staff=4`, `owners=2`
   (Budi Santoso + satu baris uji `test`), `owner_users=1`, `pets=2`,
   `booking_requests=0`, `notification_outbox=0`, `visits=1` (kunjungan uji Luna
@@ -2406,3 +2407,51 @@ disalin utuh dan 4 digabung manual.
   hewan, default kucing, detail menyusul lewat Ubah). Nomor WA dinormalkan ke
   `62â€¦` saat kolom ditinggalkan. Audit `client.create` menyertakan nama hewan.
 - `npm run check` hijau (442 test / 41 file, 79/79 SQL).
+
+## M4.50 — Perbaikan keranjang & klien cepat Ikhwan (17 Des 2026, branch feat/ikhwan-krelos-perbaikan)
+
+Branch dari master 9db34a0. Migrasi 0080/0081 tidak diubah (append-only).
+Koreksi atas M4.49: klaim "kunjungan hanya-keranjang tetap bisa ditagih"
+ternyata salah — loop keranjang 0081 tidak menaikkan v_items/v_sort.
+
+- `0082`: perbaiki loop keranjang (item_count & sort_order benar); item obat
+  keranjang (ref_type drug) memotong stok FEFO via stock_movements saat
+  invoice dibuat — stok kurang = seluruh transaksi gagal, keranjang utuh.
+  GRANT eksplisit visit_cart_items + revoke TRUNCATE anon/authenticated.
+  Uji live rollback: hanya-keranjang -> invoice 2 item + stok -2; qty 999
+  melebihi stok -> ditolak, 0 invoice bocor, keranjang utuh.
+- `0083`: clients.email & booking_requests.email boleh NULL (placeholder
+  lama -> NULL); create_booking menerima email kosong (wajib valid bila
+  diisi); link_client_portal mengisi email NULL dari akun portal.
+  confirm_booking tidak berubah. Uji live rollback: booking anonim tanpa
+  email -> klien NULL; string kosong tetap ditolak check constraint.
+- `0084`: drugs.sell_price (bigint >= 0, nullable). Form "Harga jual" di
+  Farmasi (guard farmasi + audit drug.sell_price). Katalog keranjang obat
+  memakai sell_price sebagai isian awal (bukan lagi unit_cost); dokter/staf
+  tetap bisa mengubah harga di keranjang (edit inline baru, audit
+  cart.update) dan kasir bisa mengubah harga item obat di tagihan.
+- `0085`: jendela keranjang = checked_in/triaged/in_exam/treatment/
+  awaiting_payment selama belum ada invoice aktif (helper security definer
+  app.visit_has_active_invoice untuk RLS; guard sama di server action).
+  Uji live rollback: vet insert di checked_in OK; setelah invoice ditolak
+  42501; resepsionis tetap ditolak.
+- Aplikasi: email kosong -> NULL di ownerSchema & bookingRequestSchema
+  (hapus placeholder.local); pembuatan klien+hewan: gagal di tengah ->
+  pemilik diarsipkan (bisa coba lagi), audit pet.create per hewan;
+  hint kebiri di catatan hewan; label keranjang tampil + badge Gratis;
+  form keranjang reset setelah tambah berhasil; server memvalidasi
+  referensi katalog & memakai nama katalog kanonis.
+- Keputusan sesi ini: email klien/booking publik opsional; obat keranjang
+  harga jual default + stok FEFO + harga tetap bisa diubah; kebiri di
+  catatan; nama satu kolom cukup (test nama 1 kata); keranjang sejak
+  check-in s/d sebelum tagihan oleh admin/dokter/paramedis.
+- Verifikasi: npm run check hijau (450 test / 41 file, 83/83 SQL);
+  E2E baru keranjang.spec.ts lolos di build produksi (klien cepat tanpa
+  email -> 2 hewan, keranjang manual+label+edit harga+gratis -> invoice,
+  keranjang terkunci setelah invoice). Suite E2E penuh di build produksi:
+  15 lolos, 3 gagal di luar cakupan branch ini (a11y kontras /admin,
+  heading Selamat di uat-auth-mobile, Turnstile booking publik di mode
+  produksi) — tidak ada file terkait yang disentuh branch ini.
+  Catatan: visit-to-receipt.spec.ts masih memakai label lama
+  "Mulai periksa"/"Selesai periksa" padahal UI sekarang "Mulai"/"Selesai"
+  (visit-flow.ts) — perlu disesuaikan pemilik alur kunjungan.
