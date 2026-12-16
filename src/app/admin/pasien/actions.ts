@@ -90,9 +90,13 @@ export async function createOwnerAction(
     });
   }
 
+  const email = parsed.data.email?.trim()
+    ? parsed.data.email
+    : `noemail+${crypto.randomUUID()}@placeholder.local`;
+
   let ownerId: string;
   try {
-    ownerId = await insertOwner(parsed.data);
+    ownerId = await insertOwner({ ...parsed.data, email });
   } catch (error) {
     if (isDuplicate(error)) {
       return fail(listPath, {

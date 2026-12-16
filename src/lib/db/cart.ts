@@ -49,12 +49,22 @@ export async function insertCartItem(input: {
   quantity: number;
   ref_type: CartRefType;
   ref_id: string | null;
+  label: string | null;
   created_by: string;
 }): Promise<string> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
     .from("visit_cart_items")
-    .insert(input)
+    .insert({
+      visit_id: input.visit_id,
+      description: input.description,
+      unit_price: input.unit_price,
+      quantity: input.quantity,
+      ref_type: input.ref_type,
+      ref_id: input.ref_id,
+      label: input.label,
+      created_by: input.created_by,
+    })
     .select("id")
     .single();
 

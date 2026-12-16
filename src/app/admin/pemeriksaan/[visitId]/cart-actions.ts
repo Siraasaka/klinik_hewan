@@ -30,6 +30,7 @@ export async function addCartItemAction(
     quantity: text(formData, "quantity") || "1",
     ref_type: text(formData, "ref_type") || "manual",
     ref_id: text(formData, "ref_id"),
+    label: text(formData, "label"),
   });
   if (!parsed.success) {
     return fail(path(visitId), {
@@ -56,6 +57,7 @@ export async function addCartItemAction(
       quantity: parsed.data.quantity,
       ref_type: parsed.data.ref_type,
       ref_id: parsed.data.ref_id,
+      label: parsed.data.label ?? null,
       created_by: g.staff.id,
     });
     await writeAudit({

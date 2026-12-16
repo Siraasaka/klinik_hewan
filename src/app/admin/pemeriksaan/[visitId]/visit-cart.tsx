@@ -34,6 +34,7 @@ export function VisitCart({
   const [state, formAction, pending] = useActionState(addCartItemAction.bind(null, visitId), INITIAL);
   const [selection, setSelection] = useState("");
   const [description, setDescription] = useState("");
+  const [label, setLabel] = useState("");
   const [price, setPrice] = useState("");
   const [gratis, setGratis] = useState(false);
 
@@ -132,6 +133,17 @@ export function VisitCart({
                 placeholder="Cek darah, obat cacing, …"
                 value={description}
                 onChange={(event) => setDescription(event.currentTarget.value)}
+              />
+            </div>
+            <div className="space-y-1 sm:col-span-2">
+              <Label htmlFor="cart_label">Nama tampilan invoice (opsional)</Label>
+              <Input
+                id="cart_label"
+                name="label"
+                maxLength={160}
+                placeholder="Nama di struk, mis. 'Cek darah lengkap'"
+                value={label}
+                onChange={(event) => setLabel(event.currentTarget.value)}
               />
             </div>
             <div className="space-y-1">

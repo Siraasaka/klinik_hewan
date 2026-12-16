@@ -19,6 +19,16 @@ export const cartItemSchema = invoiceItemSchema.extend({
     .trim()
     .transform((value) => (value === "" ? null : value))
     .refine((value) => value === null || z.uuid().safeParse(value).success, "Item katalog tidak valid"),
+  label: z
+    .string()
+    .trim()
+    .max(160, "Nama tampilan maksimal 160 karakter")
+    .transform((value) => (value === "" ? null : value))
+    .refine((value) => value === null || value.length >= 2, {
+      message: "Nama tampilan minimal 2 karakter",
+    })
+    .nullable()
+    .optional(),
 });
 
 export type CartItemInput = z.output<typeof cartItemSchema>;

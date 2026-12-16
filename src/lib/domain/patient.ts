@@ -110,7 +110,7 @@ export const emailSchema = z
 export const ownerSchema = z.object({
   full_name: personName,
   phone: phoneSchema,
-  email: emailSchema,
+  email: emailSchema.nullable().optional(),
   address: optionalText(300),
   notes: optionalText(500),
 });
