@@ -47,6 +47,7 @@ export function FormSheet({
         <Button
           variant={variant}
           size={size}
+          className={iconOnlyOnMobile ? "max-sm:min-h-11 max-sm:min-w-11" : undefined}
           aria-label={iconOnlyOnMobile ? label : undefined}
           title={iconOnlyOnMobile ? label : undefined}
         >

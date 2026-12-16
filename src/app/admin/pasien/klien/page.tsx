@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowRight, Pencil, RotateCcw, Trash2, Users } from "lucide-react";
-import { ConfirmSubmit } from "@/components/confirm-submit";
+import { ArrowRight, Pencil, RotateCcw, Users } from "lucide-react";
 import { FormSheet } from "@/components/form-sheet";
 import { PageHeader } from "@/components/page-header";
 import { SearchField } from "@/components/search-field";
@@ -10,7 +9,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { requireStaff } from "@/lib/auth/session";
 import { listOwners } from "@/lib/db/patients";
 import { cn } from "@/lib/utils";
-import { archiveOwnerAction, restoreOwnerAction } from "../actions";
+import { restoreOwnerAction } from "../actions";
 import { OwnerForm } from "../forms";
 
 export const instant = false;
@@ -178,15 +177,6 @@ export default async function KlienPage({
                               redirectTo="/admin/pasien/klien"
                             />
                           </FormSheet>
-                          <form action={archiveOwnerAction.bind(null, owner.id)}>
-                            <ConfirmSubmit
-                              label="Arsipkan"
-                              message={`Arsipkan ${owner.full_name}? Semua hewannya ikut diarsipkan.`}
-                            >
-                              <Trash2 className="size-4" />
-                              <span className="hidden sm:inline">Arsipkan</span>
-                            </ConfirmSubmit>
-                          </form>
                         </div>
                       )}
                 </li>

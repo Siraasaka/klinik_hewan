@@ -306,7 +306,6 @@ export function ProductTour({
     card: cardSize,
     viewport,
   });
-  const maxCardHeight = Math.min(viewport.height - 24, 360);
   const last = safeIndex === steps.length - 1;
 
   return (
@@ -337,7 +336,7 @@ export function ProductTour({
           top: position.top,
           left: position.left,
           width: position.width,
-          maxHeight: maxCardHeight,
+          maxHeight: position.maxHeight,
         }}
         className={cn(
           "bg-background pointer-events-auto fixed z-[70] space-y-3 overflow-y-auto rounded-xl border p-4 shadow-xl",

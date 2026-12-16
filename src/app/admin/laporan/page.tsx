@@ -297,13 +297,41 @@ export default async function RevenueReportPage({
                 : "Belum ada pembayaran confirmed pada rentang ini."}
             </p>
           ) : (
-            <div
-              className="overflow-x-auto"
-              tabIndex={0}
-              role="region"
-              aria-label="Rincian pembayaran"
-            >
-              <table className="w-full text-sm">
+            <>
+              {/* Mobile: kartu ringkas; tabel 6 kolom tidak muat di HP. */}
+              <ul className="divide-y lg:hidden">
+                {view.payments.map((payment) => (
+                  <li key={payment.payment_id} className="space-y-1 py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-medium tabular-nums">
+                          {payment.invoice_number}
+                        </p>
+                        <p className="text-muted-foreground text-xs tabular-nums">
+                          {WAKTU.format(new Date(payment.paid_at))}
+                        </p>
+                      </div>
+                      <p className="font-medium tabular-nums">
+                        {formatRupiah(payment.amount)}
+                      </p>
+                    </div>
+                    <p className="text-sm">{payment.service_name ?? "—"}</p>
+                    <p className="text-muted-foreground text-xs">
+                      {payment.doctor_name ?? "—"} ·{" "}
+                      {PAYMENT_METHOD_LABEL[payment.method as PaymentMethod] ??
+                        payment.method}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+
+              <div
+                className="hidden overflow-x-auto lg:block"
+                tabIndex={0}
+                role="region"
+                aria-label="Rincian pembayaran"
+              >
+                <table className="w-full text-sm">
                 <caption className="sr-only">Rincian pembayaran confirmed</caption>
                 <thead>
                   <tr className="text-muted-foreground border-b text-left">
@@ -337,7 +365,8 @@ export default async function RevenueReportPage({
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

@@ -98,7 +98,41 @@ export default async function AuditLogPage({
               </p>
             </div>
           ) : (
-            <Table>
+            <>
+              {/* Mobile: kartu ringkas; tabel 4 kolom tetap untuk layar lebar. */}
+              <ul className="divide-y lg:hidden">
+                {rows.map((row) => {
+                  const actor = auditActorLabel(row.actor_name, row.actor_role);
+                  return (
+                    <li key={row.id} className="space-y-1 px-5 py-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium">
+                            {auditActionLabel(row.action)}
+                          </p>
+                          <p className="text-muted-foreground font-mono text-[11px] break-all">
+                            {row.action}
+                          </p>
+                        </div>
+                        <AuditDetail row={row} actor={actor} />
+                      </div>
+                      <p className="text-muted-foreground text-xs">
+                        {DATE.format(new Date(row.created_at))},{" "}
+                        {TIME.format(new Date(row.created_at))} WIB · {actor} ·{" "}
+                        {roleLabel(row.actor_role)}
+                      </p>
+                      {row.entity_id && (
+                        <p className="text-muted-foreground font-mono text-[11px] break-all">
+                          {auditEntityLabel(row.entity_type)} · {row.entity_id}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div className="hidden lg:block">
+                <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-6">Waktu</TableHead>
@@ -148,7 +182,9 @@ export default async function AuditLogPage({
                   );
                 })}
               </TableBody>
-            </Table>
+                </Table>
+              </div>
+            </>
           )}
 
           <div className="px-6">

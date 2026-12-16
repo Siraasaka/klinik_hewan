@@ -302,9 +302,9 @@ export default async function FarmasiPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-muted-foreground border-b text-left">
-                    <th className="pb-2 pr-4">Obat</th>
-                    <th className="pb-2 pr-4 text-right">Stok</th>
-                    <th className="pb-2 pr-4 text-right">Minimum</th>
+                    <th className="pb-2 pr-2 sm:pr-4">Obat</th>
+                    <th className="pb-2 pr-2 text-right sm:pr-4">Stok</th>
+                    <th className="pb-2 pr-2 text-right sm:pr-4">Minimum</th>
                     <th className="pb-2 text-right">Status</th>
                   </tr>
                 </thead>
@@ -313,7 +313,7 @@ export default async function FarmasiPage() {
                     const level = stockLevel(drug.stock, drug.min_stock);
                     return (
                       <tr key={drug.id} className="border-t">
-                        <td className="py-3 pr-4">
+                        <td className="py-3 pr-2 sm:pr-4">
                           <p className="font-medium">{drug.name}</p>
                           <p className="text-muted-foreground text-xs">
                             {[drug.form, drug.strength]
@@ -321,10 +321,10 @@ export default async function FarmasiPage() {
                               .join(" · ")}
                           </p>
                         </td>
-                        <td className="py-3 pr-4 text-right tabular-nums">
+                        <td className="py-3 pr-2 text-right tabular-nums sm:pr-4">
                           {drug.stock} {drug.unit}
                         </td>
-                        <td className="text-muted-foreground py-3 pr-4 text-right tabular-nums">
+                        <td className="text-muted-foreground py-3 pr-2 text-right tabular-nums sm:pr-4">
                           {drug.min_stock}
                         </td>
                         <td className="py-3 text-right">
@@ -354,7 +354,38 @@ export default async function FarmasiPage() {
               Belum ada batch dengan sisa stok.
             </p>
           ) : (
-            <div tabIndex={0} className="overflow-x-auto">
+            <>
+              {/* Mobile: kartu batch; tabel 5 kolom tidak muat di HP. */}
+              <ul className="divide-y md:hidden">
+                {batches.map((batch) => {
+                  const level = expiryLevel(batch.expiry_date, today);
+                  return (
+                    <li key={batch.batch_id} className="space-y-1 py-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="font-medium">{batch.drug_name}</p>
+                          <p className="text-muted-foreground text-xs tabular-nums">
+                            {batch.batch_number ?? "-"}
+                          </p>
+                        </div>
+                        <ExpiryBadge level={level} />
+                      </div>
+                      <p className="text-xs">
+                        Kedaluwarsa{" "}
+                        <span className="tabular-nums">
+                          {formatDate(batch.expiry_date)}
+                        </span>{" "}
+                        · Sisa{" "}
+                        <span className="tabular-nums">
+                          {batch.remaining} {batch.unit}
+                        </span>
+                      </p>
+                    </li>
+                  );
+                })}
+              </ul>
+
+              <div tabIndex={0} className="hidden overflow-x-auto md:block">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-muted-foreground border-b text-left">
@@ -390,11 +421,11 @@ export default async function FarmasiPage() {
                   })}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
-
 
       <Card id="riwayat" className="scroll-mt-28">
         <CardHeader>
@@ -410,97 +441,13 @@ export default async function FarmasiPage() {
             </p>
           ) : (
             <>
-              <div tabIndex={0} className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-muted-foreground border-b text-left">
-                      <th className="pb-2 pr-3">Waktu</th>
-                      <th className="pb-2 pr-3">Obat</th>
-                      <th className="pb-2 pr-3">Jenis</th>
-                      <th className="pb-2 pr-3 text-right">Qty</th>
-                      <th className="pb-2">Oleh</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {movements.slice(0, 10).map((movement) => (
-                      <tr key={movement.id} className="border-t align-top">
-                        <td className="text-muted-foreground py-2 pr-3 text-xs whitespace-nowrap">
-                          {formatDateTime(movement.created_at)}
-                        </td>
-                        <td className="py-2 pr-3">
-                          <p className="font-medium">{movement.drug_name}</p>
-                          <p className="text-muted-foreground text-xs">
-                            {movement.batch_number ?? "tanpa batch"}
-                          </p>
-                        </td>
-                        <td className="py-2 pr-3">
-                          <p>{MOVEMENT_TYPE_LABEL[movement.type]}</p>
-                          {movement.reason && (
-                            <p className="text-muted-foreground max-w-52 truncate text-xs">
-                              {movement.reason}
-                            </p>
-                          )}
-                        </td>
-                        <td className="py-2 pr-3 text-right tabular-nums">
-                          {movementQuantity(movement)}
-                        </td>
-                        <td className="text-muted-foreground py-2 text-xs">
-                          {movement.actor_name ?? "-"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <MovementList movements={movements.slice(0, 10)} />
               {movements.length > 10 && (
                 <details className="group mt-2">
                   <summary className="text-primary flex h-10 cursor-pointer list-none items-center text-sm font-medium group-open:hidden">
                     Tampilkan semua ({movements.length})
                   </summary>
-                  <div tabIndex={0} className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="text-muted-foreground border-b text-left">
-                          <th className="pb-2 pr-3">Waktu</th>
-                          <th className="pb-2 pr-3">Obat</th>
-                          <th className="pb-2 pr-3">Jenis</th>
-                          <th className="pb-2 pr-3 text-right">Qty</th>
-                          <th className="pb-2">Oleh</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {movements.slice(10).map((movement) => (
-                          <tr key={movement.id} className="border-t align-top">
-                            <td className="text-muted-foreground py-2 pr-3 text-xs whitespace-nowrap">
-                              {formatDateTime(movement.created_at)}
-                            </td>
-                            <td className="py-2 pr-3">
-                              <p className="font-medium">
-                                {movement.drug_name}
-                              </p>
-                              <p className="text-muted-foreground text-xs">
-                                {movement.batch_number ?? "tanpa batch"}
-                              </p>
-                            </td>
-                            <td className="py-2 pr-3">
-                              <p>{MOVEMENT_TYPE_LABEL[movement.type]}</p>
-                              {movement.reason && (
-                                <p className="text-muted-foreground max-w-52 truncate text-xs">
-                                  {movement.reason}
-                                </p>
-                              )}
-                            </td>
-                            <td className="py-2 pr-3 text-right tabular-nums">
-                              {movementQuantity(movement)}
-                            </td>
-                            <td className="text-muted-foreground py-2 text-xs">
-                              {movement.actor_name ?? "-"}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                  <MovementList movements={movements.slice(10)} />
                 </details>
               )}
             </>
@@ -508,5 +455,81 @@ export default async function FarmasiPage() {
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+/** Pergerakan stok: kartu di HP, tabel di layar lebar. */
+function MovementList({ movements }: { movements: MovementRow[] }) {
+  return (
+    <>
+      <ul className="divide-y lg:hidden">
+        {movements.map((movement) => (
+          <li key={movement.id} className="space-y-1 py-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-medium">{movement.drug_name}</p>
+                <p className="text-muted-foreground text-xs">
+                  {movement.batch_number ?? "tanpa batch"}
+                </p>
+              </div>
+              <p className="font-medium tabular-nums">
+                {movementQuantity(movement)}
+              </p>
+            </div>
+            <p className="text-xs">
+              {MOVEMENT_TYPE_LABEL[movement.type]}
+              {movement.reason ? ` · ${movement.reason}` : ""}
+            </p>
+            <p className="text-muted-foreground text-xs">
+              {formatDateTime(movement.created_at)} ·{" "}
+              {movement.actor_name ?? "-"}
+            </p>
+          </li>
+        ))}
+      </ul>
+
+      <div tabIndex={0} className="hidden overflow-x-auto lg:block">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-muted-foreground border-b text-left">
+              <th className="pb-2 pr-3">Waktu</th>
+              <th className="pb-2 pr-3">Obat</th>
+              <th className="pb-2 pr-3">Jenis</th>
+              <th className="pb-2 pr-3 text-right">Qty</th>
+              <th className="pb-2">Oleh</th>
+            </tr>
+          </thead>
+          <tbody>
+            {movements.map((movement) => (
+              <tr key={movement.id} className="border-t align-top">
+                <td className="text-muted-foreground py-2 pr-3 text-xs whitespace-nowrap">
+                  {formatDateTime(movement.created_at)}
+                </td>
+                <td className="py-2 pr-3">
+                  <p className="font-medium">{movement.drug_name}</p>
+                  <p className="text-muted-foreground text-xs">
+                    {movement.batch_number ?? "tanpa batch"}
+                  </p>
+                </td>
+                <td className="py-2 pr-3">
+                  <p>{MOVEMENT_TYPE_LABEL[movement.type]}</p>
+                  {movement.reason && (
+                    <p className="text-muted-foreground max-w-52 truncate text-xs">
+                      {movement.reason}
+                    </p>
+                  )}
+                </td>
+                <td className="py-2 pr-3 text-right tabular-nums">
+                  {movementQuantity(movement)}
+                </td>
+                <td className="text-muted-foreground py-2 text-xs">
+                  {movement.actor_name ?? "-"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
