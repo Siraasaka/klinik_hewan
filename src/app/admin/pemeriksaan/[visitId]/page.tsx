@@ -159,7 +159,7 @@ export default async function KunjunganPage({
               )}
             </h1>
             <p className="text-[13px] opacity-85">{[sub, serviceLine].filter(Boolean).join(" · ")}</p>
-            {visit.medical_record_number && <p className="text-xs tabular-nums opacity-70">{visit.medical_record_number}</p>}
+            {visit.medical_record_number && <p className="text-xs tabular-nums opacity-70">{visit.medical_record_number.replace(/^RM-/, "")}</p>}
           </div>
         </div>
         {pet?.client && (

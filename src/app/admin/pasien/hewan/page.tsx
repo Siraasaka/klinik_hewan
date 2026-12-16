@@ -1,14 +1,12 @@
 import Link from "next/link";
 import { connection } from "next/server";
-import { ChevronRight, PawPrint, Trash2 } from "lucide-react";
-import { ConfirmSubmit } from "@/components/confirm-submit";
+import { ChevronRight, PawPrint } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { requireStaff } from "@/lib/auth/session";
 import { listOwners, listPetsForAdmin } from "@/lib/db/patients";
 import { PET_SPECIES_LABEL, type PetSpecies } from "@/lib/domain/patient";
 import { cn } from "@/lib/utils";
-import { archivePetAction } from "../actions";
 import { EditPetSheet, NewPetSheet } from "./pet-sheets";
 
 export const instant = false;
@@ -62,7 +60,50 @@ export default async function HewanPage({
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <>
+              {/* Mobile: kartu; tabel dengan min-w 640 tidak muat di HP. */}
+              <ul className="divide-y lg:hidden">
+                {rows.map((pet, index) => (
+                  <li key={pet.id} className="flex items-center gap-3 px-5 py-3">
+                    <Link
+                      href={`/admin/pasien/hewan/${pet.id}`}
+                      className="flex min-w-0 flex-1 items-center gap-3"
+                    >
+                      <span
+                        className={cn(
+                          "grid size-10 shrink-0 place-items-center rounded-full text-sm font-bold uppercase",
+                          AVATAR_TONES[index % AVATAR_TONES.length],
+                        )}
+                      >
+                        {pet.name.trim().charAt(0)}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-semibold capitalize">{pet.name}</span>
+                        <span className="text-muted-foreground block truncate text-xs capitalize">
+                          {speciesLabel(pet.species)}
+                          {pet.breed ? ` · ${pet.breed}` : ""}
+                        </span>
+                        <span className="text-muted-foreground mt-0.5 block truncate text-xs">
+                          {pet.client_name} ·{" "}
+                          <span className="tabular-nums">{pet.client_phone}</span>
+                        </span>
+                      </span>
+                    </Link>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {canWrite && <EditPetSheet pet={pet} />}
+                      <Link
+                        href={`/admin/pasien/hewan/${pet.id}`}
+                        aria-label={`Buka ${pet.name}`}
+                        className="text-muted-foreground hover:text-foreground grid size-8 place-items-center rounded-lg"
+                      >
+                        <ChevronRight className="size-4" />
+                      </Link>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden overflow-x-auto lg:block">
               <table className="w-full min-w-[640px] text-sm">
                 <thead>
                   <tr className="bg-muted/60 text-muted-foreground border-b text-left text-xs tracking-wide uppercase">
@@ -99,20 +140,7 @@ export default async function HewanPage({
                       </td>
                       <td className="px-5 py-3">
                         <div className="flex items-center justify-end gap-1">
-                          {canWrite && (
-                            <>
-                              <EditPetSheet pet={pet} />
-                              <form action={archivePetAction.bind(null, pet.id)}>
-                                <ConfirmSubmit
-                                  label="Arsipkan"
-                                  message={`Arsipkan ${pet.name}? Riwayat medisnya tetap tersimpan.`}
-                                >
-                                  <Trash2 className="size-4" />
-                                  <span className="hidden sm:inline">Arsipkan</span>
-                                </ConfirmSubmit>
-                              </form>
-                            </>
-                          )}
+                          {canWrite && <EditPetSheet pet={pet} />}
                           <Link
                             href={`/admin/pasien/hewan/${pet.id}`}
                             aria-label={`Buka ${pet.name}`}
@@ -126,7 +154,8 @@ export default async function HewanPage({
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

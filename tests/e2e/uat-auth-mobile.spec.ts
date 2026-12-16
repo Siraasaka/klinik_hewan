@@ -16,7 +16,7 @@ async function login(page: Page, email: string, expected: RegExp) {
 
 test("A1/A7: paramedis masuk /admin dan /masuk tidak memantul", async ({ page }) => {
   await login(page, "paramedis@klinik.test", /\/admin(\/|$)/);
-  await expect(page.getByRole("heading", { name: "Ringkasan hari ini" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Selamat / })).toBeVisible();
 
   await page.goto("/masuk");
   await page.waitForURL(/\/admin(\/|$)/);

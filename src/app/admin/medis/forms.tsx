@@ -560,7 +560,7 @@ export function MedicalRecordCard({
   return (
     <Card className={cn(isSuperseded && "border-muted/50 bg-muted/30")}>
       <CardHeader className={cn(isSuperseded && "bg-muted/50")}>
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CardTitle className="text-base">
               {isRevision ? (

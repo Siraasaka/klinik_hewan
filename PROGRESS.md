@@ -2363,11 +2363,34 @@ hilang saat invoice berubah `void`; konfirmasinya adalah badge status
 - Ctrl K dihapus. Baris "Kasir" yang salah di struk dihapus.
 - Landing: gaya lebih lembut (Fredoka/Nunito khusus landing, sudut bulat,
   kartu layanan pastel).
-- Data demo klien (notes `DATA DEMO`) 14 Des – 16 Jan; hapus dengan
+- Data demo klien (notes `DATA DEMO`) 14 Des — 16 Jan; hapus dengan
   `docs/hapus-data-demo.sql`.
 - `npm run check` hijau (435 test, 2 warning lama).
 
-## M4.48 — Keranjang pasien & klien cepat bagian Ikhwan (16 Des 2026)
+## M4.48 — Mobile admin di atas alur Krelos (16 Des 2026)
+
+Perbaikan mobile 10 Des disalin ke atas `ui/alur-krelos` setelah history repo
+ditulis ulang 13 Des (lokal lama disimpan di branch `backup/lokal-10des`; master
+lokal tidak dipakai lagi). Aren hanya mengubah 4 dari 22 file itu, jadi 18 file
+disalin utuh dan 4 digabung manual.
+
+- Kartu HP (tabel tetap di `lg`/`md`): audit log, batch farmasi, laporan, kasir
+  (invoice + kunjungan siap ditagih, termasuk tunggakan di luar periode), daftar
+  hewan, daftar klien.
+- Tabel sempit: item invoice `text-[13px] sm:text-sm` + `pr-2 sm:pr-4`, kolom
+  Subtotal disembunyikan < `sm`; riwayat berat menyembunyikan Waktu dan "Diubah
+  oleh" < `sm` (isinya pindah ke sel berat); tab periode `medis/forms` jadi
+  `flex-wrap`.
+- Target sentuh: tombol ikon `ConfirmSubmit`/`FormSheet` minimal 44×44 di < `sm`.
+- Tur HP: `tour-placement.ts` menempelkan kartu ke tepi layar < 640 px (target
+  kolom kiri → tepi bawah, target di bawah 55% → tepi atas) + test baru.
+- Arsip hewan pindah ke header detail (ikon di < `sm`); nomor RM tanpa prefix
+  `RM-` di detail hewan dan ruang periksa.
+- E2E: 4 spec disesuaikan (sapaan portal, "Hewan saya", arsip di detail,
+  check-in lewat pencarian hewan).
+- `npm run check` hijau (437 test / 40 file). E2E belum dijalankan ulang.
+
+## M4.49 — Keranjang pasien & klien cepat bagian Ikhwan (16 Des 2026)
 
 - `0080`: tabel `visit_cart_items` (RLS: baca semua staf, tulis admin/dokter/
   paramedis selama kunjungan `triaged`/`in_exam`/`treatment`). Keranjang bukan
