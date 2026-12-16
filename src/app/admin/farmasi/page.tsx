@@ -37,7 +37,7 @@ import {
 import { todayWib } from "@/lib/domain/scheduling";
 import type { StaffRole } from "@/lib/nav";
 import { cn } from "@/lib/utils";
-import { AdjustStockForm, MinStockForm, ReceiveStockForm } from "./forms";
+import { AdjustStockForm, MinStockForm, ReceiveStockForm, SellPriceForm } from "./forms";
 
 export const instant = false;
 
@@ -201,6 +201,9 @@ export default async function FarmasiPage() {
       >
         <FormSheet label="Batas minimum" variant="outline" icon={<SlidersHorizontal className="size-4" />}>
           <MinStockForm drugs={drugOptions} />
+        </FormSheet>
+        <FormSheet label="Harga jual" variant="outline" icon={<SlidersHorizontal className="size-4" />}>
+          <SellPriceForm drugs={drugOptions} />
         </FormSheet>
         <FormSheet label="Penyesuaian" title="Penyesuaian stok" variant="outline" icon={<CalendarClock className="size-4" />}>
           <AdjustStockForm batches={batches} />

@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { FormState } from "@/lib/action";
 import type { BatchStockRow, DrugOption } from "@/lib/db/inventory";
 import { cn } from "@/lib/utils";
-import { adjustStockAction, receiveStockAction, updateMinStockAction } from "./actions";
+import { adjustStockAction, receiveStockAction, updateMinStockAction, updateSellPriceAction } from "./actions";
 
 const INITIAL: FormState = { ok: false };
 
@@ -229,6 +229,52 @@ export function AdjustStockForm({ batches }: { batches: BatchStockRow[] }) {
       <Button type="submit" disabled={pending || batches.length === 0}>
         <SlidersHorizontal className="size-4" />
         {pending ? "Menyimpan…" : "Catat penyesuaian"}
+      </Button>
+    </form>
+  );
+}
+
+export function SellPriceForm({ drugs }: { drugs: DrugOption[] }) {
+  const [state, action, pending] = useActionState(updateSellPriceAction, INITIAL);
+
+  return (
+    <form action={action} className="space-y-4">
+      <FormAlert state={state} />
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Obat" htmlFor="sell-price-drug" error={state.errors?.drug_id}>
+          <NativeSelect id="sell-price-drug" name="drug_id" required defaultValue="">
+            <option value="" disabled>
+              Pilih obat
+            </option>
+            {drugs.map((drug) => (
+              <option key={drug.id} value={drug.id}>
+                {drugLabel(drug)}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+
+        <Field label="Harga jual (Rp)" htmlFor="sell-price-value" error={state.errors?.sell_price}>
+          <Input
+            id="sell-price-value"
+            name="sell_price"
+            type="number"
+            min={0}
+            step={1}
+            inputMode="numeric"
+            className="tabular-nums"
+            required
+          />
+        </Field>
+      </div>
+      <p className="text-muted-foreground text-xs">
+        Harga ini menjadi isian awal obat tersebut di keranjang kunjungan dan hanya bisa diubah staf farmasi. Harga item tetap bisa diubah di keranjang/tagihan.
+      </p>
+
+      <Button type="submit" variant="outline" disabled={pending || drugs.length === 0}>
+        <Save className="size-4" />
+        {pending ? "Menyimpan…" : "Simpan harga jual"}
       </Button>
     </form>
   );

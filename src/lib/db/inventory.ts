@@ -1,5 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
-import type { AdjustStockInput, MinStockInput, ReceiveStockInput } from "@/lib/domain/inventory";
+import type { AdjustStockInput, MinStockInput, ReceiveStockInput, SellPriceInput } from "@/lib/domain/inventory";
 
 
 export type DrugStockRow = {
@@ -214,6 +214,30 @@ export async function updateDrugMinStock(input: MinStockInput): Promise<void> {
     .eq("id", input.drug_id);
 
   if (error) throw new Error(`Gagal menyimpan batas minimum: ${error.message}`);
+}
+
+export async function updateDrugSellPrice(input: SellPriceInput): Promise<void> {
+  const supabase = await getSupabaseServerClient();
+  const { error } = await supabase
+    .from("drugs")
+    .update({ sell_price: input.sell_price })
+    .eq("id", input.drug_id);
+
+  if (error) throw new Error(`Gagal menyimpan harga jual: ${error.message}`);
+}
+
+export async function getDrugSellPrice(
+  drugId: string,
+): Promise<{ sell_price: number | null } | null> {
+  const supabase = await getSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("drugs")
+    .select("sell_price")
+    .eq("id", drugId)
+    .maybeSingle();
+
+  if (error) throw new Error(`Gagal memuat harga jual: ${error.message}`);
+  return data as { sell_price: number | null } | null;
 }
 
 export async function getDrugMinStock(drugId: string): Promise<number | null> {

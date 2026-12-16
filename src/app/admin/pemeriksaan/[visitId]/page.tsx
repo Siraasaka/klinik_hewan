@@ -257,7 +257,11 @@ export default async function KunjunganPage({
           items={cart}
           catalog={catalog}
           invoiceExists={invoice !== null}
-          canEdit={TREATMENT_WRITERS.includes(staff.role) && ["triaged", "in_exam", "treatment"].includes(status)}
+          canEdit={
+            TREATMENT_WRITERS.includes(staff.role) &&
+            ["checked_in", "triaged", "in_exam", "treatment", "awaiting_payment"].includes(status) &&
+            invoice === null
+          }
         />
       )}
 

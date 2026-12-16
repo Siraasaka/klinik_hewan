@@ -8,6 +8,7 @@ import {
   minStockSchema,
   receiveStockSchema,
   remainingAfterAdjustment,
+  sellPriceSchema,
   stockLevel,
 } from "./inventory";
 
@@ -166,6 +167,18 @@ describe("inventory domain", () => {
 
     it("menolak batas negatif", () => {
       expect(minStockSchema.safeParse({ drug_id: DRUG_ID, min_stock: -1 }).success).toBe(false);
+    });
+  });
+
+  describe("sellPriceSchema", () => {
+    it("menerima harga jual nol dan positif", () => {
+      expect(sellPriceSchema.safeParse({ drug_id: DRUG_ID, sell_price: "0" }).success).toBe(true);
+      expect(sellPriceSchema.safeParse({ drug_id: DRUG_ID, sell_price: "35000" }).success).toBe(true);
+    });
+
+    it("menolak harga negatif dan pecahan", () => {
+      expect(sellPriceSchema.safeParse({ drug_id: DRUG_ID, sell_price: -1 }).success).toBe(false);
+      expect(sellPriceSchema.safeParse({ drug_id: DRUG_ID, sell_price: "1.5" }).success).toBe(false);
     });
   });
 });

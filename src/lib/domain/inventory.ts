@@ -158,3 +158,13 @@ export const minStockSchema = z.object({
 });
 
 export type MinStockInput = z.output<typeof minStockSchema>;
+
+export const sellPriceSchema = z.object({
+  drug_id: z.uuid("Obat tidak valid"),
+  sell_price: z.coerce
+    .number()
+    .int("Harga jual harus bilangan bulat rupiah")
+    .min(0, "Harga jual tidak boleh negatif"),
+});
+
+export type SellPriceInput = z.output<typeof sellPriceSchema>;

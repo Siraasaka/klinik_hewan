@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { invoiceItemSchema } from "./billing";
+import { invoiceItemSchema, invoiceItemUpdateSchema } from "./billing";
 
 
 export const CART_REF_TYPES = [
@@ -32,3 +32,7 @@ export const cartItemSchema = invoiceItemSchema.extend({
 });
 
 export type CartItemInput = z.output<typeof cartItemSchema>;
+
+export const cartItemEditSchema = invoiceItemUpdateSchema;
+
+export type CartItemEditInput = z.output<typeof cartItemEditSchema>;

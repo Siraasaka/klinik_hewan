@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import type { FormState } from "@/lib/action";
 import type { CartCatalog, CartCatalogItem, CartItemRow } from "@/lib/db/cart";
 import { formatRupiah } from "@/lib/domain/money";
-import { addCartItemAction, removeCartItemAction } from "./cart-actions";
+import { addCartItemAction, removeCartItemAction, updateCartItemAction } from "./cart-actions";
 
 const INITIAL: FormState = { ok: false };
 
@@ -41,6 +41,18 @@ export function VisitCart({
   const chosen = GROUPS.flatMap((group) => group.items(catalog)).find((item) => item.key === selection);
   const total = items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0);
 
+  const [prevState, setPrevState] = useState(state);
+  if (state !== prevState) {
+    setPrevState(state);
+    if (state.ok) {
+      setSelection("");
+      setDescription("");
+      setLabel("");
+      setPrice("");
+      setGratis(false);
+    }
+  }
+
   function pick(key: string) {
     setSelection(key);
     const item = GROUPS.flatMap((group) => group.items(catalog)).find((entry) => entry.key === key);
@@ -63,20 +75,62 @@ export function VisitCart({
         ) : (
           <ul className="divide-y">
             {items.map((item) => (
-              <li key={item.id} className="flex items-center gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium">{item.description}</p>
-                  <p className="text-muted-foreground text-xs">
-                    {item.quantity} × {formatRupiah(item.unit_price)}
+              <li key={item.id} className="px-4 py-3">
+                <div className="flex items-center gap-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium">
+                      {item.label ?? item.description}
+                      {item.unit_price === 0 && (
+                        <span className="bg-muted ml-2 rounded-full px-2 py-0.5 text-xs font-semibold">Gratis</span>
+                      )}
+                    </p>
+                    {item.label && <p className="text-muted-foreground truncate text-xs">{item.description}</p>}
+                    <p className="text-muted-foreground text-xs">
+                      {item.quantity} × {formatRupiah(item.unit_price)}
+                    </p>
+                  </div>
+                  <p className="text-sm font-medium tabular-nums">
+                    {formatRupiah(item.unit_price * item.quantity)}
                   </p>
+                  {canEdit && (
+                    <form action={removeCartItemAction.bind(null, visitId, item.id)}>
+                      <Button type="submit" size="icon" variant="ghost" aria-label={`Hapus ${item.description}`}>
+                        <Trash2 className="size-4" />
+                      </Button>
+                    </form>
+                  )}
                 </div>
-                <p className="text-sm font-medium tabular-nums">
-                  {formatRupiah(item.unit_price * item.quantity)}
-                </p>
                 {canEdit && (
-                  <form action={removeCartItemAction.bind(null, visitId, item.id)}>
-                    <Button type="submit" size="icon" variant="ghost" aria-label={`Hapus ${item.description}`}>
-                      <Trash2 className="size-4" />
+                  <form
+                    action={updateCartItemAction.bind(null, visitId, item.id)}
+                    className="mt-2 flex flex-wrap items-end gap-2"
+                  >
+                    <div className="space-y-1">
+                      <Label htmlFor={`cart-qty-${item.id}`}>Jumlah</Label>
+                      <Input
+                        id={`cart-qty-${item.id}`}
+                        name="quantity"
+                        type="number"
+                        min={1}
+                        max={999}
+                        defaultValue={item.quantity}
+                        className="w-20 tabular-nums"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor={`cart-price-${item.id}`}>Harga (Rp)</Label>
+                      <Input
+                        id={`cart-price-${item.id}`}
+                        name="unit_price"
+                        type="number"
+                        min={0}
+                        step={1}
+                        defaultValue={item.unit_price}
+                        className="w-32 tabular-nums"
+                      />
+                    </div>
+                    <Button type="submit" size="sm" variant="outline">
+                      Ubah
                     </Button>
                   </form>
                 )}
@@ -197,7 +251,7 @@ export function VisitCart({
         </form>
       ) : (
         <p className="text-muted-foreground text-sm">
-          Hanya dokter atau paramedis yang bisa mengubah keranjang.
+          Hanya admin, dokter, atau paramedis yang bisa mengubah keranjang.
         </p>
       )}
     </div>

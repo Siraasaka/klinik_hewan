@@ -7,8 +7,10 @@ import {
   adjustBatchStock,
   getBatchSummary,
   getDrugMinStock,
+  getDrugSellPrice,
   receiveDrugBatch,
   updateDrugMinStock,
+  updateDrugSellPrice,
 } from "@/lib/db/inventory";
 import {
   adjustStockSchema,
@@ -16,6 +18,7 @@ import {
   InventoryError,
   minStockSchema,
   receiveStockSchema,
+  sellPriceSchema,
   remainingAfterAdjustment,
 } from "@/lib/domain/inventory";
 import { todayWib } from "@/lib/domain/scheduling";
@@ -232,6 +235,62 @@ export async function updateMinStockAction(
     return fail(PATH, {
       ok: false,
       message: inventoryMessage(error, "Gagal menyimpan batas minimum. Coba lagi."),
+    });
+  }
+}
+
+export async function updateSellPriceAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff([...PHARMACY_ROLES], PATH);
+  if ("error" in g) return g.error;
+
+  const parsed = sellPriceSchema.safeParse({
+    drug_id: text(formData, "drug_id"),
+    sell_price: text(formData, "sell_price"),
+  });
+
+  if (!parsed.success) {
+    return fail(PATH, {
+      ok: false,
+      message: "Periksa kembali harga jual obat.",
+      errors: fieldErrors(parsed.error),
+    });
+  }
+
+  let before: { sell_price: number | null } | null;
+  try {
+    before = await getDrugSellPrice(parsed.data.drug_id);
+  } catch (error) {
+    console.error("[drug.sell_price.before]", error);
+    return fail(PATH, { ok: false, message: "Gagal memuat data obat. Coba lagi." });
+  }
+
+  if (!before) {
+    return fail(PATH, { ok: false, message: "Obat tidak ditemukan." });
+  }
+
+  try {
+    await updateDrugSellPrice(parsed.data);
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "drug.sell_price",
+      entityType: "drugs",
+      entityId: parsed.data.drug_id,
+      before: { sell_price: before.sell_price },
+      after: { sell_price: parsed.data.sell_price },
+    });
+
+    revalidatePath(PATH);
+    return { ok: true, message: "Harga jual disimpan." };
+  } catch (error) {
+    console.error("[drug.sell_price]", error);
+    return fail(PATH, {
+      ok: false,
+      message: inventoryMessage(error, "Gagal menyimpan harga jual. Coba lagi."),
     });
   }
 }

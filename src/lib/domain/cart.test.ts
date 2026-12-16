@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cartItemSchema } from "./cart";
+import { cartItemEditSchema, cartItemSchema } from "./cart";
 
 const base = {
   description: "Tindakan: cek darah",
@@ -37,5 +37,25 @@ describe("cartItemSchema", () => {
   it("menolak harga pecahan dan jenis item asing", () => {
     expect(cartItemSchema.safeParse({ ...base, unit_price: "1500.5" }).success).toBe(false);
     expect(cartItemSchema.safeParse({ ...base, unit_price: "1000", ref_type: "lainnya" }).success).toBe(false);
+  });
+
+  it("label kosong menjadi null dan label satu huruf ditolak", () => {
+    expect(cartItemSchema.parse({ ...base, unit_price: "1000", label: "" }).label).toBeNull();
+    expect(cartItemSchema.parse({ ...base, unit_price: "1000", label: "Cek darah" }).label).toBe("Cek darah");
+    expect(cartItemSchema.safeParse({ ...base, unit_price: "1000", label: "A" }).success).toBe(false);
+  });
+});
+
+describe("cartItemEditSchema", () => {
+  it("menerima harga dan jumlah baru termasuk harga 0", () => {
+    expect(cartItemEditSchema.parse({ unit_price: "0", quantity: "2" })).toEqual({
+      unit_price: 0,
+      quantity: 2,
+    });
+  });
+
+  it("menolak harga negatif dan jumlah nol", () => {
+    expect(cartItemEditSchema.safeParse({ unit_price: "-1", quantity: "1" }).success).toBe(false);
+    expect(cartItemEditSchema.safeParse({ unit_price: "1000", quantity: "0" }).success).toBe(false);
   });
 });
