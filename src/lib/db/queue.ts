@@ -398,11 +398,11 @@ export async function completeTransferredVisit(
 export async function insertVitals(input: {
   visit_id: string;
   pet_id: string;
-  temperature_c: number;
-  heart_rate: number;
-  respiratory_rate: number;
-  weight_kg: number;
-  body_condition_score: number;
+  temperature_c: number | null;
+  heart_rate: number | null;
+  respiratory_rate: number | null;
+  weight_kg: number | null;
+  body_condition_score: number | null;
   mucous_membrane: string | null;
   capillary_refill_time: number | null;
   pain_score: number | null;

@@ -1,0 +1,273 @@
+import Link from "next/link";
+import type { CSSProperties } from "react";
+import { Check, ChevronLeft, ChevronRight, Flag, Plus, Stethoscope } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import type { AgendaRow } from "@/lib/db/agenda";
+import { agendaState, textOn } from "@/lib/domain/agenda";
+import { addDays, weekdayOfDate } from "@/lib/domain/scheduling";
+import type { ServiceCategory } from "@/lib/domain/service";
+import { cn } from "@/lib/utils";
+
+const TIME = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Jakarta" });
+const DAY = new Intl.DateTimeFormat("id-ID", { day: "numeric", timeZone: "UTC" });
+const MONTH = new Intl.DateTimeFormat("id-ID", { month: "long", timeZone: "UTC" });
+const WEEKDAY = new Intl.DateTimeFormat("id-ID", { weekday: "short", timeZone: "UTC" });
+
+const utc = (date: string) => new Date(`${date}T00:00:00Z`);
+
+function rangeLabel(from: string, to: string): string {
+  const [a, b] = [utc(from), utc(to)];
+  const sameMonth = MONTH.format(a) === MONTH.format(b);
+  return sameMonth
+    ? `${DAY.format(a)} - ${DAY.format(b)} ${MONTH.format(b)}`
+    : `${DAY.format(a)} ${MONTH.format(a).slice(0, 3)} - ${DAY.format(b)} ${MONTH.format(b).slice(0, 3)}`;
+}
+
+/** Staf klinis buka halaman kunjungan; resepsionis ke antrean (halaman kunjungan khusus klinis). */
+function hrefFor(row: AgendaRow, canOpenVisit: boolean): string {
+  return canOpenVisit ? `/admin/pemeriksaan/${row.id}` : "/admin/antrean";
+}
+
+function VisitBox({
+  row,
+  color,
+  full,
+  canOpenVisit,
+}: {
+  row: AgendaRow;
+  color: string;
+  full?: boolean;
+  canOpenVisit: boolean;
+}) {
+  const state = agendaState(row.status);
+  const solid = state !== "booking";
+  const here = state === "datang";
+  const style = { "--c": color, "--t": textOn(color) } as CSSProperties;
+  const icon = row.inpatient ? (
+    <Flag className="size-full" aria-label="Rawat inap" />
+  ) : state === "selesai" ? (
+    <Check className="size-full" aria-label="Selesai" />
+  ) : here ? (
+    <span
+      aria-label="Di klinik"
+      className="grid size-full place-items-center rounded-full bg-white font-black text-[var(--c)] leading-none"
+    >
+      !
+    </span>
+  ) : null;
+  const time = TIME.format(new Date(row.agenda_at));
+  const meta = [row.species, row.client_name, row.doctor_name].filter(Boolean).join(" · ");
+
+  return (
+    <Link
+      href={hrefFor(row, canOpenVisit)}
+      style={style}
+      title={`${row.pet_name} · ${row.service_name ?? "Tanpa layanan"} · ${meta}`}
+      className={cn(
+        "relative block rounded-[10px] border-2 border-[var(--c)] transition-transform active:scale-[0.98]",
+        solid ? "bg-[var(--c)] text-[var(--t)]" : "bg-card hover:bg-muted/50",
+        here && "-translate-y-px shadow-[0_8px_18px_-6px_color-mix(in_oklab,var(--c)_70%,transparent)]",
+        full ? "grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2.5 px-3 py-2.5 pr-10" : "px-2 py-1.5 pr-5 text-xs leading-snug",
+      )}
+    >
+      {full ? (
+        <>
+          <span className="row-span-2 pt-px text-sm font-semibold tabular-nums opacity-80">{time}</span>
+          <span className="truncate font-semibold">{row.pet_name}</span>
+          <span className="truncate text-xs opacity-75">{meta}</span>
+        </>
+      ) : (
+        <>
+          <b className="block truncate font-semibold">{row.pet_name}</b>
+          <span className="block tabular-nums opacity-75">{time}</span>
+        </>
+      )}
+      {here && (
+        <span
+          className={cn(
+            "mt-1 flex w-fit max-w-full items-center gap-1 truncate rounded-full bg-white px-2 py-px text-[11px] font-semibold text-[var(--c)]",
+            full && "col-start-2",
+          )}
+        >
+          <Stethoscope className="size-3" />
+          Di klinik
+        </span>
+      )}
+      {icon && (
+        <span
+          className={cn(
+            "absolute [&_svg]:stroke-[2.5]",
+            full ? "top-1/2 right-3 size-5 -translate-y-1/2" : "top-1.5 right-1.5 size-4",
+            here && (full ? "text-sm" : "text-[11px]"),
+          )}
+        >
+          {icon}
+        </span>
+      )}
+    </Link>
+  );
+}
+
+function Legend() {
+  return (
+    <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs">
+      <span className="inline-flex items-center gap-1.5">
+        <i className="border-foreground bg-card size-3.5 rounded border-2" />
+        Booking
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <i className="bg-foreground grid size-3.5 place-items-center rounded text-[9px] font-black text-white">!</i>
+        Di klinik
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <Check className="size-4" />
+        Selesai
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <Flag className="size-4" />
+        Rawat inap
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Kalender minggu ala Trello di laptop; di HP strip 7 hari + daftar hari terpilih.
+ * Satu query string `tgl` menentukan hari terpilih dan minggunya.
+ */
+export function AgendaWeek({
+  rows,
+  monday,
+  selected,
+  today,
+  colors,
+  closedWeekdays,
+  canOpenVisit,
+}: {
+  rows: AgendaRow[];
+  monday: string;
+  selected: string;
+  today: string;
+  colors: Record<ServiceCategory, string>;
+  closedWeekdays: number[];
+  canOpenVisit: boolean;
+}) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  const byDay = new Map(days.map((d) => [d, rows.filter((r) => r.agenda_date === d)]));
+  const colorOf = (row: AgendaRow) => colors[row.service_category ?? "lainnya"];
+  const closed = (d: string) => closedWeekdays.includes(weekdayOfDate(d));
+  const todayCount = byDay.get(today)?.length;
+  const link = (d: string) => (d === today ? "/admin" : `/admin?tgl=${d}`);
+  const selectedRows = byDay.get(selected) ?? [];
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-start gap-3">
+        <div className="min-w-0">
+          <h1 className="font-heading text-xl font-semibold md:text-2xl">{rangeLabel(days[0], days[6])}</h1>
+          <p className="text-muted-foreground text-sm">
+            {todayCount !== undefined ? `Hari ini ${todayCount} pasien, minggu ini ${rows.length}` : `${rows.length} pasien minggu ini`}
+          </p>
+        </div>
+        <div className="ml-auto flex gap-1.5">
+          <Button variant="outline" size="icon" asChild>
+            <Link href={link(addDays(selected, -7))} aria-label="Minggu lalu">
+              <ChevronLeft className="size-4" />
+            </Link>
+          </Button>
+          <Button variant="outline" className="hidden sm:inline-flex" asChild>
+            <Link href="/admin">Hari ini</Link>
+          </Button>
+          <Button variant="outline" size="icon" asChild>
+            <Link href={link(addDays(selected, 7))} aria-label="Minggu depan">
+              <ChevronRight className="size-4" />
+            </Link>
+          </Button>
+          <Button asChild>
+            <Link href="/admin/antrean" aria-label="Tambah kunjungan">
+              <Plus className="size-4" />
+              <span className="hidden sm:inline">Kunjungan</span>
+            </Link>
+          </Button>
+        </div>
+      </div>
+
+      <Legend />
+
+      {/* HP: strip hari + daftar hari terpilih */}
+      <div className="space-y-3 md:hidden">
+        <nav className="grid grid-cols-7 gap-1" aria-label="Pilih hari">
+          {days.map((d) => (
+            <Link
+              key={d}
+              href={link(d)}
+              aria-current={d === selected ? "date" : undefined}
+              className={cn(
+                "bg-card rounded-[10px] border px-0.5 py-1.5 text-center",
+                d === selected && "bg-foreground text-background border-foreground",
+              )}
+            >
+              <span className="block text-[11px] opacity-70">{WEEKDAY.format(utc(d))}</span>
+              <span className={cn("font-heading block text-base font-semibold", d === today && d !== selected && "text-primary")}>
+                {DAY.format(utc(d))}
+              </span>
+              <span className="block text-[11px] tabular-nums opacity-70">
+                {byDay.get(d)!.length || (closed(d) ? "Tutup" : "0")}
+              </span>
+            </Link>
+          ))}
+        </nav>
+        {selectedRows.length === 0 ? (
+          <p className="text-muted-foreground bg-card rounded-xl border py-8 text-center text-sm">
+            {closed(selected) ? "Klinik tutup." : "Belum ada pasien."}
+          </p>
+        ) : (
+          <div className="space-y-2">
+            {selectedRows.map((row) => (
+              <VisitBox key={row.id} row={row} color={colorOf(row)} full canOpenVisit={canOpenVisit} />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Laptop: 7 kolom */}
+      <div className="hidden grid-cols-7 gap-2 md:grid">
+        {days.map((d) => {
+          const list = byDay.get(d)!;
+          const isClosed = closed(d) && list.length === 0;
+          return (
+            <div
+              key={d}
+              className={cn(
+                "bg-card min-h-[420px] min-w-0 rounded-xl border p-2",
+                d === today && "border-primary ring-primary ring-1",
+                isClosed && "bg-muted",
+              )}
+            >
+              <Link href={link(d)} className="flex items-baseline gap-1.5 px-1 pb-2">
+                <span className={cn("font-heading text-xl font-semibold", d === today && "text-primary")}>
+                  {DAY.format(utc(d))}
+                </span>
+                <span className="text-muted-foreground text-xs">{WEEKDAY.format(utc(d))}</span>
+                {list.length > 0 && (
+                  <span className="bg-muted ml-auto rounded-full px-1.5 text-[11px] font-semibold tabular-nums">
+                    {list.length}
+                  </span>
+                )}
+              </Link>
+              {isClosed ? (
+                <p className="text-muted-foreground px-1 text-xs">Tutup</p>
+              ) : (
+                <div className="space-y-1.5">
+                  {list.map((row) => (
+                    <VisitBox key={row.id} row={row} color={colorOf(row)} canOpenVisit={canOpenVisit} />
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

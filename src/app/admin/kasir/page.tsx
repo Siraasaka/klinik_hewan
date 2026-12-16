@@ -233,8 +233,7 @@ export default async function KasirPage({
         <div>
           <h1 className="font-heading text-2xl font-semibold">Kasir</h1>
           <p className="text-muted-foreground mt-1">
-            Invoice dari kunjungan atau penjualan langsung, pembayaran tunai/transfer/QRIS,
-            dan struk 58/80/A5.
+            Invoice kunjungan dan penjualan langsung.
           </p>
         </div>
 

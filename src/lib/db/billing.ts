@@ -476,6 +476,7 @@ export type ClinicSettingsRow = {
   phone: string | null;
   email: string | null;
   receipt_footer: string | null;
+  payment_instructions: string | null;
   tax_percent: number;
 };
 
@@ -483,10 +484,17 @@ export async function getClinicSettings(): Promise<ClinicSettingsRow | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
     .from("clinic_settings")
-    .select("name, tagline, address, phone, email, receipt_footer, tax_percent")
+    .select("name, tagline, address, phone, email, receipt_footer, payment_instructions, tax_percent")
     .eq("id", 1)
     .maybeSingle();
 
   if (error) throw new Error(`Gagal memuat pengaturan klinik: ${error.message}`);
   return (data as ClinicSettingsRow | null) ?? null;
+}
+
+/** Instruksi pembayaran di invoice; kosong = tidak ditampilkan. */
+export async function savePaymentInstructions(value: string | null): Promise<void> {
+  const supabase = await getSupabaseServerClient();
+  const { error } = await supabase.from("clinic_settings").update({ payment_instructions: value }).eq("id", 1);
+  if (error) throw error;
 }

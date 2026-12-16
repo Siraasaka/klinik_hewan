@@ -11,6 +11,9 @@ import {
   updatePriceRow,
   updateService,
 } from "@/lib/db/services";
+import { getServiceColors, saveServiceColors } from "@/lib/db/agenda";
+import { savePaymentInstructions } from "@/lib/db/billing";
+import { serviceColors } from "@/lib/domain/agenda";
 import { CLINIC_PROFILE_TAG, getClinicProfile, saveClinicProfile } from "@/lib/db/clinic";
 import { clinicProfileSchema, sniffImage, type ClinicProfile } from "@/lib/domain/clinic-profile";
 import { templateSchema } from "@/lib/domain/notification-template";
@@ -205,4 +208,53 @@ export async function uploadClinicImageAction(formData: FormData): Promise<FormS
     return { ok: false, message: "Gagal mengunggah gambar." };
   }
   return { ok: true, url: supabase.storage.from("clinic-assets").getPublicUrl(path).data.publicUrl };
+}
+
+/** Warna kotak beranda per kategori layanan. */
+export async function saveServiceColorsAction(input: unknown): Promise<FormState> {
+  const g = await guardStaff([...ROLES], PATH);
+  if ("error" in g) return g.error;
+  revalidatePath(PATH);
+  revalidatePath("/admin");
+  const colors = serviceColors(input);
+  try {
+    const before = await getServiceColors();
+    await saveServiceColors(colors);
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "settings.service_colors",
+      entityType: "clinic_settings",
+      entityId: "1",
+      before,
+      after: colors,
+    });
+  } catch (error) {
+    console.error("[service.colors]", errorText(error));
+    return { ok: false, message: "Gagal menyimpan warna." };
+  }
+  return { ok: true };
+}
+
+/** Instruksi pembayaran (mis. rekening/QRIS) untuk invoice belum lunas. */
+export async function savePaymentInstructionsAction(value: string): Promise<FormState> {
+  const g = await guardStaff([...ROLES], PATH);
+  if ("error" in g) return g.error;
+  revalidatePath(PATH);
+  const text = value.trim().slice(0, 600) || null;
+  try {
+    await savePaymentInstructions(text);
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "settings.payment_instructions",
+      entityType: "clinic_settings",
+      entityId: "1",
+      after: { payment_instructions: text },
+    });
+  } catch (error) {
+    console.error("[settings.payment_instructions]", errorText(error));
+    return { ok: false, message: "Gagal menyimpan." };
+  }
+  return { ok: true };
 }

@@ -397,8 +397,14 @@ export type VisitSummary = {
   queue_number: number | null;
   chief_complaint: string | null;
   checked_in_at: string | null;
+  reception_note: string | null;
+  notes: string | null;
+  scheduled_at: string | null;
+  service_id: string | null;
   pet: {
     name: string;
+    photo_path: string | null;
+    client_id: string;
     species: string;
     breed: string | null;
     sex: string | null;
@@ -406,7 +412,7 @@ export type VisitSummary = {
     client: { full_name: string; phone: string } | null;
   } | null;
   doctor: { full_name: string } | null;
-  service: { name: string } | null;
+  service: { name: string; category: string } | null;
 };
 
 /** Kunjungan + identitas hewan/klien/dokter/layanan untuk kepala ruang periksa. */
@@ -415,9 +421,9 @@ export async function getVisitForMedicalRecord(visitId: string): Promise<VisitSu
   const { data, error } = await supabase
     .from("visits")
     .select(
-      "id, status, priority, medical_record_number, pet_id, doctor_id, queue_number, chief_complaint, checked_in_at, " +
-        "pet:pets!visits_pet_client_fk(name, species, breed, sex, birth_date, client:clients(full_name, phone)), " +
-        "doctor:staff!visits_doctor_id_fkey(full_name), service:services(name)",
+      "id, status, priority, medical_record_number, pet_id, doctor_id, queue_number, chief_complaint, checked_in_at, reception_note, notes, scheduled_at, service_id, " +
+        "pet:pets!visits_pet_client_fk(name, photo_path, client_id, species, breed, sex, birth_date, client:clients(full_name, phone)), " +
+        "doctor:staff!visits_doctor_id_fkey(full_name), service:services(name, category)",
     )
     .eq("id", visitId)
     .maybeSingle();
