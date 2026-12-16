@@ -1,11 +1,5 @@
 import { expect, test, type Browser, type Page } from "playwright/test";
 
-/**
- * Smoke test halaman Farmasi (M2.1).
- *
- * Jalur tulis memakai batch uji satu unit lalu kompensasi satu unit; net stok
- * tetap sama, sedangkan jejak append-only dan audit tetap bisa diverifikasi.
- */
 
 const PASSWORD = "Klinik123!";
 
@@ -32,15 +26,11 @@ test("farmasi tampil untuk dokter dan tertutup untuk resepsionis", async ({ brow
   await expect(vet.getByText("Batch bersisa", { exact: true })).toBeVisible();
   await expect(vet.getByText("Pergerakan terbaru")).toBeVisible();
 
-  // Stok hasil hitung ledger tampil, bukan angka yang bisa diedit.
   await expect(vet.getByRole("cell", { name: "Amoxicillin" }).first()).toBeVisible();
 
-  // Menu Farmasi sudah aktif (bukan "segera").
   const farmasiLink = vet.getByRole("link", { name: "Farmasi" });
   await expect(farmasiLink).toHaveAttribute("href", "/admin/farmasi");
 
-  // ── Jalur tulis: terima 1 unit lalu keluarkan 1 unit (net nol) ───────────
-  // Ledger append-only, jadi jejak dua pergerakan ini memang tersimpan.
   const stockTableBefore = vet.locator("table").first();
   const cetirizineRowBefore = stockTableBefore.getByRole("row", { name: /Cetirizine/ });
   const stockBefore = await cetirizineRowBefore.getByRole("cell").nth(1).textContent();
@@ -88,7 +78,6 @@ test("farmasi tampil untuk dokter dan tertutup untuk resepsionis", async ({ brow
   });
   await vet.keyboard.press("Escape");
 
-  // Net stok Cetirizine tidak berubah (masuk 1, keluar 1).
   const stockTable = vet.locator("table").first();
   const cetirizineRow = stockTable.getByRole("row", { name: /Cetirizine/ });
   const cetirizineStockCell = cetirizineRow.getByRole("cell").nth(1);

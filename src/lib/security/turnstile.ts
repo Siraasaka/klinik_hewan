@@ -1,6 +1,5 @@
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
-/** Action widget booking; hasil siteverify harus membawa nilai yang sama. */
 export const TURNSTILE_ACTION = "booking";
 
 type SiteverifyResponse = {
@@ -9,13 +8,6 @@ type SiteverifyResponse = {
   hostname?: string;
 };
 
-/**
- * Verifikasi token Turnstile di server (siteverify).
- *
- * Gagal-tertutup bila widget sudah dipasang (`NEXT_PUBLIC_TURNSTILE_SITE_KEY`)
- * tetapi secret belum diisi. Bila Turnstile belum dikonfigurasi sama sekali,
- * booking lama tetap berjalan tanpa CAPTCHA.
- */
 export async function verifyTurnstile(input: {
   token: string | null;
   hostname?: string | null;

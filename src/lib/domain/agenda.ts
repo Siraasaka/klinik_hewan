@@ -2,11 +2,6 @@ import { addDays, weekdayOfDate } from "@/lib/domain/scheduling";
 import { SERVICE_CATEGORIES, type ServiceCategory } from "@/lib/domain/service";
 import type { VisitStatus } from "@/lib/domain/visit-status";
 
-/**
- * Beranda agenda gaya Krelos.
- * Kotak garis warna isi putih = booking, warna penuh = sudah datang,
- * ceklis = selesai, bendera = rawat inap.
- */
 export type AgendaState = "booking" | "datang" | "selesai";
 
 export function agendaState(status: VisitStatus): AgendaState {
@@ -15,7 +10,6 @@ export function agendaState(status: VisitStatus): AgendaState {
   return "datang";
 }
 
-/** Warna bawaan; admin bisa menimpa per kategori di Pengaturan. */
 export const DEFAULT_SERVICE_COLORS: Record<ServiceCategory, string> = {
   konsultasi: "#3f9e5a",
   vaksin: "#e3b53f",
@@ -29,7 +23,6 @@ export const DEFAULT_SERVICE_COLORS: Record<ServiceCategory, string> = {
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
-/** Gabung warna tersimpan (jsonb, bisa kotor) dengan bawaan. */
 export function serviceColors(saved: unknown): Record<ServiceCategory, string> {
   const out = { ...DEFAULT_SERVICE_COLORS };
   if (saved && typeof saved === "object") {
@@ -41,10 +34,6 @@ export function serviceColors(saved: unknown): Record<ServiceCategory, string> {
   return out;
 }
 
-/**
- * Teks putih atau gelap di atas warna penuh. Putih dipakai sampai luminans
- * ~0.4 (hijau/oranye/biru tetap putih, kuning/pastel jadi gelap).
- */
 export function textOn(hex: string): "#ffffff" | "#1f1a16" {
   const channel = (i: number) => {
     const c = parseInt(hex.slice(i, i + 2), 16) / 255;
@@ -54,12 +43,10 @@ export function textOn(hex: string): "#ffffff" | "#1f1a16" {
   return l < 0.4 ? "#ffffff" : "#1f1a16";
 }
 
-/** Senin dari minggu yang memuat `date` (YYYY-MM-DD). */
 export function weekStart(date: string): string {
   return addDays(date, -((weekdayOfDate(date) + 6) % 7));
 }
 
-/** Tanggal valid YYYY-MM-DD dari query string, kalau tidak pakai `fallback`. */
 export function parseDateParam(value: string | undefined, fallback: string): string {
   return value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? value : fallback;
 }

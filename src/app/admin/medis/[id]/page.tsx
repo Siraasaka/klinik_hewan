@@ -67,7 +67,6 @@ export default async function MedicalRecordDetailPage({
     listPrescriptionsByVisit(record.visit_id),
   ]);
 
-  // Diagnosis & tindakan ditulis ke versi yang aktif saat itu → tampilkan dari seluruh rantai.
   const versionIds = versions.map((v) => v.id);
   const [diagnoses, treatments, rxItems, attachments] = await Promise.all([
     Promise.all(versionIds.map(listDiagnosesByRecord)).then((r) => r.flat()),
@@ -84,7 +83,6 @@ export default async function MedicalRecordDetailPage({
   const archived = latest.archived_at !== null;
   const pet = visit?.pet;
   const isAdmin = staff.role === "admin";
-  // Admin ikut menulis (ADR 0009); ubah tetap = versi baru, bukan UPDATE isi klinis.
   const canAmend = ["vet", "admin"].includes(staff.role) && isLatest && !archived;
 
   return (

@@ -15,7 +15,6 @@ export default async function NewPasswordPage({
   searchParams: Promise<{ undangan?: string }>;
 }) {
   await connection();
-  // Sesi di sini datang dari tautan reset/undangan (/auth/callback).
   const session = await getSession();
   const invite = (await searchParams).undangan === "1" && Boolean(session);
 

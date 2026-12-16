@@ -27,7 +27,6 @@ export async function listOutbox(status: string | null, limit = 100): Promise<Ou
   return (data ?? []) as OutboxRow[];
 }
 
-/** Jumlah per status (head request, tanpa baris). */
 export async function countOutbox(): Promise<Record<OutboxRow["status"], number>> {
   const supabase = await getSupabaseServerClient();
   const statuses = ["pending", "processing", "sent", "failed", "dead"] as const;
@@ -39,14 +38,12 @@ export async function countOutbox(): Promise<Record<OutboxRow["status"], number>
   return Object.fromEntries(statuses.map((s, i) => [s, counts[i].count ?? 0])) as Record<OutboxRow["status"], number>;
 }
 
-/** RPC 0049: kembalikan pesan gagal/berhenti ke antrean. */
 export async function requeueNotification(id: string): Promise<void> {
   const supabase = await getSupabaseServerClient();
   const { error } = await supabase.rpc("requeue_notification", { p_id: id });
   if (error) throw error;
 }
 
-/** RPC 0049: isi antrean pengingat hari ini sekarang (owner/admin). */
 export async function runDailyNotificationsNow(): Promise<number> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase.rpc("run_daily_notifications_now");

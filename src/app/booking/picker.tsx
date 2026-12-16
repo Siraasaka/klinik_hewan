@@ -23,7 +23,6 @@ function dateLabel(date: string): string {
 const dayFormat = new Intl.DateTimeFormat("id-ID", { weekday: "short", timeZone: "Asia/Jakarta" });
 const dateNumFormat = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", timeZone: "Asia/Jakarta" });
 
-/** Nama dokter tanpa gelar dobel ("drh. Sari" + title "drh."). */
 export function doctorLabel(fullName: string, title: string | null): string {
   if (!title || fullName.toLowerCase().startsWith(title.toLowerCase())) return fullName;
   return `${title} ${fullName}`;
@@ -31,12 +30,6 @@ export function doctorLabel(fullName: string, title: string | null): string {
 
 type Selection = { doctorId: string; time: string } | null;
 
-/**
- * Pilih tanggal & jam sepenuhnya di browser: slot 14 hari sudah dihitung server
- * sekali, jadi klik tidak lagi menunggu render ulang. Tautan tetap berisi
- * `?tanggal=&jam=` agar bisa dibagikan dan jalan tanpa JavaScript; server action
- * memvalidasi ulang slot saat dikirim.
- */
 export function BookingPicker({
   today,
   maxDate,
@@ -87,7 +80,6 @@ export function BookingPicker({
     setSelection({ doctorId, time });
     setNotice(null);
     syncUrl(href);
-    // Di HP form ada di bawah daftar jam: gulir ke sana.
     if (window.matchMedia("(max-width: 1023px)").matches) {
       document.getElementById("form-booking")?.scrollIntoView({ behavior: "smooth" });
     }

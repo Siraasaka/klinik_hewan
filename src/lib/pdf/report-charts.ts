@@ -1,12 +1,7 @@
-/**
- * Matematika murni untuk grafik PDF. Dipisah dari route supaya bisa diuji
- * tanpa membuat PDF.
- */
 
 export type Point = { x: number; y: number };
 export type Arc = { start: number; end: number };
 
-/** Sudut tiap potongan donut (radian), searah jarum jam dari pukul 12. */
 export function donutArcs(values: readonly number[]): Arc[] {
   const total = values.reduce((sum, value) => sum + Math.max(value, 0), 0);
   if (total <= 0) return [];
@@ -18,7 +13,6 @@ export function donutArcs(values: readonly number[]): Arc[] {
   });
 }
 
-/** Titik poligon potongan donut: pusat lalu busur. (0 = atas, searah jarum jam). */
 export function arcPolygon(
   cx: number,
   cy: number,
@@ -34,7 +28,6 @@ export function arcPolygon(
   return points;
 }
 
-/** Skala sumbu Y bulat: 0, 500 rb, 1 jt, … dengan puncak ≥ nilai maksimum. */
 export function niceScale(
   values: readonly number[],
   lineCount: number = 3,
@@ -51,7 +44,6 @@ export function niceScale(
   return { top, ticks };
 }
 
-/** Poligon area: garis tren lalu turun ke garis dasar dan kembali ke awal. */
 export function areaPolygon(points: readonly Point[], baselineY: number): Point[] {
   if (points.length === 0) return [];
   const first = points[0];

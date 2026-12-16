@@ -18,10 +18,6 @@ const GROUPS: Array<{ label: string; items: (catalog: CartCatalog) => CartCatalo
   { label: "Vaksin", items: (catalog) => catalog.vaccines },
 ];
 
-/**
- * Keranjang pasien selama kunjungan. Item di sini belum ditagih: saat kasir
- * membuat invoice, semuanya disalin menjadi item invoice lalu dikosongkan.
- */
 export function VisitCart({
   visitId,
   items,

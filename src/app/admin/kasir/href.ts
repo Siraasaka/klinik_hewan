@@ -1,9 +1,5 @@
 import type { PeriodGranularity } from "@/lib/domain/scheduling";
 
-/**
- * URL kasir dari state filter. `period` + `value` selalu ditulis supaya filter
- * bulanan/tahunan tidak hilang saat pindah halaman, Back, atau tautan dibagikan.
- */
 export function kasirHref({
   q = "",
   period = "day",

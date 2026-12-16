@@ -24,7 +24,6 @@ import {
 
 const path = "/admin/grooming";
 
-/** Sama dengan policy `grooming_write` di 0008 (dokter hanya membaca). */
 const writeRoles = ["admin", "receptionist", "paramedic"] as const;
 
 export async function createGroomingBookingAction(

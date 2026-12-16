@@ -2,10 +2,6 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-/**
- * Judul halaman admin yang seragam: tanggal/eyebrow kecil, judul, dan satu
- * tombol aksi utama yang melompat ke form di bawah (form tetap terlihat).
- */
 export function PageHeader({
   title,
   eyebrow,
@@ -45,7 +41,6 @@ export function PageHeader({
   );
 }
 
-/** Daftar yang menampilkan beberapa item pertama; sisanya lewat "Tampilkan semua". */
 export function MoreItems({
   items,
   limit = 5,

@@ -44,7 +44,6 @@ import type { StaffRole } from "@/lib/nav";
 
 const PATH = "/admin/antrean";
 
-/** Resepsionis menerima & memanggil; dokter/paramedis menangani klinis. */
 const INTAKE_ROLES: StaffRole[] = ["admin", "receptionist"];
 const CLINICAL_ROLES: StaffRole[] = ["admin", "vet", "paramedic"];
 const BOOKING_WRITERS: StaffRole[] = ["admin", "receptionist"];
@@ -53,11 +52,6 @@ function optionalUuid(value: string): string | null {
   return value && idSchema.safeParse(value).success ? value : null;
 }
 
-/**
- * Check-in: membuat kunjungan walk-in baru ATAU mengubah kunjungan booking
- * yang sudah `confirmed` menjadi `checked_in`. Nomor antrean diberikan di
- * sini. Validasi transisi memakai state machine, bukan logika UI.
- */
 export async function checkInAction(
   _prev: FormState,
   formData: FormData,
@@ -138,7 +132,6 @@ export async function checkInAction(
     }
   }
 
-  // Walk-in: hewan terdaftar, atau klien + hewan baru dalam satu langkah.
   const petChoice = text(formData, "pet_id");
   const doctorId = optionalUuid(text(formData, "doctor_id"));
 
@@ -233,8 +226,6 @@ export async function checkInAction(
       petCreated = true;
     } catch (error) {
       if (isDuplicate(error)) {
-        // Percobaan sebelumnya bisa sudah membuat hewan lalu gagal di langkah
-        // berikutnya; pakai hewan yang ada alih-alih menggandakan.
         const existing = await findPetByOwnerAndName(clientId, parsedPet.data.name);
         if (existing) {
           petId = existing.id;
@@ -324,10 +315,6 @@ export async function checkInAction(
   }
 }
 
-/**
- * Triase: simpan tanda vital lalu pindahkan status checked_in → triaged.
- * Hanya dokter/paramedis.
- */
 export async function triageAction(
   _prev: FormState,
   formData: FormData,
@@ -439,7 +426,6 @@ export async function triageAction(
   }
 }
 
-/** Transisi status lain (panggil, periksa, tindakan, bayar, selesai, batal). */
 export async function transitionVisitAction(
   _prev: FormState,
   formData: FormData,
@@ -468,7 +454,6 @@ export async function transitionVisitAction(
     });
   }
 
-  // "Lunas" bukan aksi manual: invoice harus sudah lunas lewat pembayaran di Kasir.
   if (to === "paid") {
     const invoice = await getActiveInvoiceByVisit(visitId);
     if (!invoice || invoice.status !== "paid") {
@@ -514,7 +499,6 @@ const DECISIONS: Record<string, Extract<BookingStatus, "confirmed" | "rejected" 
   cancel: "cancelled",
 };
 
-/** Keputusan permintaan booking publik: konfirmasi membuat kunjungan. */
 export async function decideBookingAction(
   _prev: FormState,
   formData: FormData,
@@ -532,8 +516,6 @@ export async function decideBookingAction(
 
   const note = text(formData, "note").trim().slice(0, 300) || null;
 
-  // Konfirmasi booking wajib membuat kunjungan (source 'public') sekaligus
-  // menautkannya. Semua langkahnya ada di satu transaksi database.
   if (status === "confirmed") {
     try {
       const result = await confirmBooking(id, note);

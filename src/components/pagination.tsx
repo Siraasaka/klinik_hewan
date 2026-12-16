@@ -3,10 +3,6 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { pageWindow } from "@/lib/domain/pagination";
 import { cn } from "@/lib/utils";
 
-/**
- * Pagination angka dengan elipsis. `hrefForPage` disediakan server component
- * supaya parameter filter lain ikut dipertahankan.
- */
 export function Pagination({
   page,
   totalPages,

@@ -6,11 +6,9 @@ export type ServiceWithPrices = ServiceInput & {
   id: string;
   category: ServiceCategory;
   active: boolean;
-  /** Terbaru di atas. */
   prices: PriceRow[];
 };
 
-/** Semua layanan + riwayat tarif dalam satu request (embed FK service_prices). */
 export async function listServicesWithPrices(): Promise<ServiceWithPrices[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -27,7 +25,6 @@ export async function listServicesWithPrices(): Promise<ServiceWithPrices[]> {
   })) as ServiceWithPrices[];
 }
 
-/** Pilihan layanan untuk check-in antrean; tarif yang berlaku hari ini. */
 export type VisitServiceOption = {
   id: string;
   name: string;

@@ -13,7 +13,6 @@ import { TEMPLATE_SAMPLES, templateVariables } from "@/lib/domain/notification-t
 import { saveTemplateAction } from "./actions";
 import { Field, Toggle } from "./ui";
 
-/** Nama yang dibaca admin untuk tiap variabel. Di database tetap {{key}}. */
 const VAR_LABEL: Record<string, string> = {
   client_name: "Nama klien",
   pet_name: "Nama hewan",
@@ -28,17 +27,14 @@ const VAR_LABEL: Record<string, string> = {
 };
 const label = (key: string) => VAR_LABEL[key] ?? key;
 
-/** {{client_name}} → [Nama klien] untuk ditampilkan di editor. */
 function toFriendly(body: string): string {
   return body.replace(/\{\{(\w+)\}\}/g, (_, key: string) => `[${label(key)}]`);
 }
 
-/** [Nama klien] → {{client_name}} sebelum disimpan. */
 function toStored(text: string, keys: string[]): string {
   return keys.reduce((acc, key) => acc.replaceAll(`[${label(key)}]`, `{{${key}}}`), text);
 }
 
-/** Isi [Nama klien] dengan contoh nilai untuk pratinjau. */
 function preview(text: string, vars: Record<string, string>): string {
   return Object.entries(vars).reduce((acc, [key, value]) => acc.replaceAll(`[${label(key)}]`, value), text);
 }

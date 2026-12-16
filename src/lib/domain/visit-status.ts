@@ -1,9 +1,3 @@
-/**
- * State machine kunjungan (visits).
- *
- * Satu-satunya sumber kebenaran status. Transisi divalidasi di server;
- * UI hanya boleh menampilkan tombol untuk transisi yang legal.
- */
 
 export const VISIT_STATUSES = [
   "booked",
@@ -22,7 +16,6 @@ export const VISIT_STATUSES = [
 
 export type VisitStatus = (typeof VISIT_STATUSES)[number];
 
-/** Label bahasa Indonesia untuk UI. */
 export const VISIT_STATUS_LABEL: Record<VisitStatus, string> = {
   booked: "Dipesan",
   confirmed: "Terkonfirmasi",
@@ -67,10 +60,6 @@ export function nextStatuses(from: VisitStatus): readonly VisitStatus[] {
   return TRANSITIONS[from];
 }
 
-/**
- * Pasien darurat boleh melompat dari check-in langsung ke pemeriksaan,
- * tanpa melewati antrean triase biasa.
- */
 export function canTransition(
   from: VisitStatus,
   to: VisitStatus,
@@ -78,7 +67,6 @@ export function canTransition(
 ): boolean {
   if (from === to) return false;
   if (opts.priority && from === "checked_in" && to === "in_exam") return true;
-  // Layanan non-klinis selesai dari modulnya: kunjungan mentah langsung ke Kasir.
   if (opts.transferred && from === "checked_in" && to === "awaiting_payment") return true;
   return TRANSITIONS[from].includes(to);
 }
@@ -91,12 +79,10 @@ export function assertTransition(
   if (!canTransition(from, to, opts)) throw new InvalidTransitionError(from, to);
 }
 
-/** Status akhir — tidak bisa berubah lagi. */
 export function isTerminal(status: VisitStatus): boolean {
   return TRANSITIONS[status].length === 0;
 }
 
-/** Status yang dihitung sebagai antrean aktif di beranda. */
 export const ACTIVE_QUEUE_STATUSES: readonly VisitStatus[] = [
   "checked_in",
   "triaged",

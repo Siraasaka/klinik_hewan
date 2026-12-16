@@ -99,7 +99,7 @@ export default async function AuditLogPage({
             </div>
           ) : (
             <>
-              {/* Mobile: kartu ringkas; tabel 4 kolom tetap untuk layar lebar. */}
+              { }
               <ul className="divide-y lg:hidden">
                 {rows.map((row) => {
                   const actor = auditActorLabel(row.actor_name, row.actor_role);

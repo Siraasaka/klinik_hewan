@@ -14,10 +14,6 @@ export type MockMessage = {
   at: string;
 };
 
-/**
- * Provider tiruan untuk development & test.
- * Menyimpan pesan di memori supaya bisa diperiksa di test atau halaman debug.
- */
 export class MockNotificationProvider implements NotificationProvider {
   readonly id = "mock" as const;
   private readonly messages: MockMessage[] = [];
@@ -50,7 +46,6 @@ export class MockNotificationProvider implements NotificationProvider {
     return "sent" as const;
   }
 
-  /** Hanya untuk test / halaman debug. */
   sentMessages(): readonly MockMessage[] {
     return this.messages;
   }
@@ -65,5 +60,4 @@ export class MockNotificationProvider implements NotificationProvider {
   }
 }
 
-/** Instance tunggal supaya test bisa memeriksa riwayatnya. */
 export const mockNotificationProvider = new MockNotificationProvider();

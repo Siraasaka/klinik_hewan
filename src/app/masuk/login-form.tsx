@@ -13,7 +13,6 @@ import { auditFailedLogin, requestPasswordReset, resolveLanding, signUpAction } 
 
 const INITIAL: FormState = { ok: false };
 
-/** Pesan login yang aman ditampilkan; pesan mentah GoTrue tidak bocor ke UI. */
 function signInMessage(message: string): string {
   const raw = message.toLowerCase();
   if (raw.includes("invalid login credentials")) return "Email atau kata sandi salah.";
@@ -28,7 +27,6 @@ function signInMessage(message: string): string {
 
 type Mode = "login" | "signup" | "reset";
 
-/** Pesan dari /auth/callback dan halaman sandi baru (`/masuk?pesan=`). */
 const NOTICES: Record<string, FormState> = {
   terverifikasi: { ok: true, message: "Email terverifikasi. Silakan masuk." },
   "verifikasi-gagal": { ok: false, message: "Tautan verifikasi kedaluwarsa. Masuk dengan email dan sandi, lalu klik Kirim ulang tautan verifikasi." },
@@ -62,7 +60,6 @@ export function FormAlert({ state }: { state: FormState }) {
   );
 }
 
-/** Input kata sandi dengan tombol mata untuk menampilkan/menyembunyikan. */
 export function PasswordInput({
   id,
   name,

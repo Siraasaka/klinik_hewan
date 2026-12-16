@@ -38,13 +38,8 @@ export const instant = false;
 const CASHIER_ROLES: readonly StaffRole[] = ["admin", "receptionist"];
 const BILLABLE_STATUSES: readonly string[] = ["in_exam", "treatment", "awaiting_payment"];
 
-/**
- * shortcut: 500 invoice per query. Pencarian lintas arsip dan tunggakan global
- * berbagi cap ini; bila klinik melewatinya, pindahkan daftar ke paginasi SQL.
- */
 const INVOICE_FETCH_LIMIT = 500;
 
-/** Label status untuk kasir: "Terbit"/"Draft" ditulis "Belum bayar" agar jelas. */
 const KASIR_STATUS_LABEL: Partial<Record<InvoiceStatus, string>> = {
   draft: "Belum bayar",
   issued: "Belum bayar",
@@ -99,7 +94,6 @@ function SummaryCard({
   );
 }
 
-/** Parameter URL → filter yang selalu valid; nilai rusak jatuh ke hari ini. */
 function resolveFilter(params: {
   period?: string;
   value?: string;
@@ -131,7 +125,6 @@ function periodLabel(period: PeriodGranularity, value: string): string {
   }).format(new Date(`${value}T00:00:00Z`));
 }
 
-/** Satu baris per id — satu invoice bisa muncul di beberapa query. */
 function uniqueInvoices(rows: readonly InvoiceSummaryRow[]): InvoiceSummaryRow[] {
   const map = new Map<string, InvoiceSummaryRow>();
   for (const row of rows) map.set(row.id, row);
@@ -178,8 +171,6 @@ export default async function KasirPage({
     !searching ||
     fields.some((field) => String(field ?? "").toLowerCase().includes(needle));
 
-  // Kunjungan siap ditagih tidak ikut filter periode: pekerjaan menunggu
-  // dari hari sebelumnya jangan sampai tersembunyi.
   const visits = queueRows.filter(
     (row) =>
       BILLABLE_STATUSES.includes(row.status) &&
@@ -212,7 +203,6 @@ export default async function KasirPage({
     { key: "belum", label: "Belum lunas", count: unpaidRows.length, alert: unpaidRows.length > 0 },
   ] as const;
   type TabKey = (typeof tabs)[number]["key"];
-  // Tab default: yang pertama berisi pekerjaan, supaya kasir tidak membuka tab kosong.
   const tab: TabKey = tabs.some((entry) => entry.key === params.tab)
     ? (params.tab as TabKey)
     : (tabs.find((entry) => entry.count > 0)?.key ?? "periode");
@@ -323,7 +313,7 @@ export default async function KasirPage({
           </div>
         ) : (
           <>
-            {/* Mobile: kartu per tagihan; tabel 5 kolom tidak muat di HP. */}
+            { }
             <ul className="divide-y border-t lg:hidden">
               {showVisits &&
                 visits.map((visit) => (
@@ -425,7 +415,6 @@ function PatientCell({ pet, client, phone }: { pet: string | null; client: strin
   );
 }
 
-/** Baris invoice di daftar kasir. */
 function InvoiceRow({ invoice }: { invoice: InvoiceSummaryRow }) {
   const sisa = remainingAmount(invoice);
   const paidPct = invoice.total > 0 ? Math.min(100, (invoice.paid_amount / invoice.total) * 100) : 100;
@@ -473,7 +462,6 @@ function InvoiceRow({ invoice }: { invoice: InvoiceSummaryRow }) {
   );
 }
 
-/** Baris kunjungan siap ditagih: tanpa nominal, aksinya membuat invoice. */
 function VisitRow({ visit, canCreate }: { visit: QueueRow; canCreate: boolean }) {
   return (
     <tr className={cn("hover:bg-muted/30 border-b last:border-b-0", visit.priority && "bg-danger/5")}>
@@ -507,7 +495,6 @@ function VisitRow({ visit, canCreate }: { visit: QueueRow; canCreate: boolean })
   );
 }
 
-/** Kartu invoice untuk HP — ringkasan dari InvoiceRow. */
 function InvoiceCard({ invoice }: { invoice: InvoiceSummaryRow }) {
   const sisa = remainingAmount(invoice);
   const paidPct = invoice.total > 0 ? Math.min(100, (invoice.paid_amount / invoice.total) * 100) : 100;
@@ -553,7 +540,6 @@ function InvoiceCard({ invoice }: { invoice: InvoiceSummaryRow }) {
   );
 }
 
-/** Kartu kunjungan siap ditagih untuk HP — ringkasan dari VisitRow. */
 function VisitCard({ visit, canCreate }: { visit: QueueRow; canCreate: boolean }) {
   return (
     <li className={cn("space-y-3 px-5 py-4", visit.priority && "bg-danger/5")}>

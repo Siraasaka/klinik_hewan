@@ -6,7 +6,6 @@ import { PortalNav, PortalTopNav } from "@/components/portal-nav";
 import { Button } from "@/components/ui/button";
 import { getSession } from "@/lib/auth/session";
 
-// Portal klien selalu bergantung pada sesi.
 export const instant = false;
 
 export default async function PortalLayout({
@@ -28,8 +27,7 @@ export default async function PortalLayout({
               Klinik Hewan
             </span>
           </Link>
-          {/* usePathname() membaca param rute dinamis; batas Suspense menjaga
-              prerender PPR tidak gagal saat param belum tersedia. */}
+          { }
           <Suspense fallback={null}>
             <PortalTopNav />
           </Suspense>

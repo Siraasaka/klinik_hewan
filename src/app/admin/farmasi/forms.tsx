@@ -85,7 +85,6 @@ function batchLabel(batch: BatchStockRow): string {
   return `${batch.drug_name} · ${number} · exp ${batch.expiry_date} · sisa ${batch.remaining} ${batch.unit}`;
 }
 
-/** Form penerimaan stok baru (membuat batch + pergerakan masuk). */
 export function ReceiveStockForm({
   drugs,
   today,
@@ -175,7 +174,6 @@ export function ReceiveStockForm({
   );
 }
 
-/** Form penyesuaian stok (stock opname). */
 export function AdjustStockForm({ batches }: { batches: BatchStockRow[] }) {
   const [state, action, pending] = useActionState(adjustStockAction, INITIAL);
 
@@ -236,7 +234,6 @@ export function AdjustStockForm({ batches }: { batches: BatchStockRow[] }) {
   );
 }
 
-/** Form ubah batas minimum stok per obat. */
 export function MinStockForm({ drugs }: { drugs: DrugOption[] }) {
   const [state, action, pending] = useActionState(updateMinStockAction, INITIAL);
 

@@ -27,7 +27,6 @@ import { getPublicClinic } from "@/lib/db/clinic";
 import { PET_SPECIES_LABEL } from "@/lib/domain/patient";
 import { cn } from "@/lib/utils";
 
-// Landing saja: huruf bulat. Variabel Poppins/Inter ditimpa di wrapper halaman.
 const fredoka = Fredoka({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-fredoka" });
 const nunito = Nunito({ subsets: ["latin"], weight: ["500", "600", "700", "800"], variable: "--font-nunito" });
 
@@ -126,7 +125,6 @@ export default async function Home() {
   const profile = await getPublicClinic();
   const clinic = clinicInfoFromProfile(profile);
   const hours = openingHourLines(clinic.openingHours);
-  // Foto dari Pengaturan (Storage); tanpa itu pakai foto bawaan.
   const customHero = profile?.landing_photo_url?.startsWith("https://") ? profile.landing_photo_url : null;
   const [main, ...rest] = SERVICES;
   const MainIcon = main.icon;
@@ -136,7 +134,7 @@ export default async function Home() {
       style={{ "--font-poppins": "var(--font-fredoka)", "--font-inter": "var(--font-nunito)" } as React.CSSProperties}
     >
       <RevealOnScroll />
-      {/* Animasi pembuka setiap kali halaman dibuka atau di-refresh. */}
+      { }
       <script
         dangerouslySetInnerHTML={{
           __html:
@@ -145,9 +143,9 @@ export default async function Home() {
       />
 
       <main className="flex-1">
-        {/* Hero: foto penuh, teks di atas gradien gelap */}
+        { }
         <section className="relative isolate flex min-h-[640px] flex-col overflow-hidden rounded-b-[36px] text-white md:h-[86vh] md:max-h-[820px] md:rounded-b-[56px]">
-          {/* Foto sementara dari Unsplash (Alexander Mass). Ganti lewat Pengaturan. */}
+          { }
           <Image
             src={customHero ?? heroPhoto}
             alt={customHero ? "Foto klinik" : "Dokter hewan memeriksa anjing dachshund"}
@@ -240,7 +238,7 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* Info cepat: menempel di bawah hero */}
+        { }
         <div
           className="intro-up relative z-10 mx-auto -mt-14 w-full max-w-6xl px-4 md:px-6"
           style={{ "--i": 5 } as React.CSSProperties}
@@ -274,7 +272,7 @@ export default async function Home() {
           </div>
         </div>
 
-        {/* Layanan: bento, Periksa umum paling besar */}
+        { }
         <section id="layanan" className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 md:px-6 md:py-24">
           <p className="text-primary text-xs font-bold tracking-wider uppercase">Layanan</p>
           <h2 className="font-heading reveal mt-2 text-3xl font-semibold md:text-4xl">
@@ -306,7 +304,7 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* Cara booking */}
+        { }
         <section id="cara-booking" className="bg-card scroll-mt-20 border-y py-20 md:py-24">
           <div className="mx-auto w-full max-w-6xl px-4 md:px-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
@@ -340,7 +338,7 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* Kunjungi klinik: bento 3 sel + strip darurat */}
+        { }
         <section
           id="lokasi"
           className="mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-16 md:px-6 md:py-24"
@@ -505,7 +503,7 @@ export default async function Home() {
           </div>
         </section>
 
-        {/* Tanya jawab: kartu chat interaktif */}
+        { }
         <section id="faq" className="bg-card scroll-mt-20 py-16 md:py-24">
           <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:px-6">
             <div>

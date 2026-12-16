@@ -18,7 +18,6 @@ const REASONS = ["Vaksin tahunan", "Vaksin kedua", "Kontrol", "Home visit", "Neb
 
 const input = "mt-1 h-11 w-full rounded-xl border bg-transparent px-3";
 
-/** Sheet booking lanjutan: hewan, layanan, dokter, tanggal-jam, alasan, catatan. */
 export function FollowUpSheet({
   visitId,
   options,

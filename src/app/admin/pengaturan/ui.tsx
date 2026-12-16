@@ -41,7 +41,6 @@ export function NativeSelect({ className, ...props }: React.ComponentProps<"sele
   );
 }
 
-/** Saklar aktif/nonaktif (checkbox bergaya toggle). */
 export function Toggle({
   checked,
   onChange,

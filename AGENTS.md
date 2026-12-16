@@ -79,7 +79,10 @@ docs/SPEC/           spesifikasi per fitur
 
 ## Gaya
 
-- TypeScript strict. Tidak ada `any` tanpa alasan yang ditulis di komentar.
+- TypeScript strict. Jangan memakai `any`; gunakan `unknown` atau tipe eksplisit.
+- **Tanpa komentar di kode.** Jangan menulis komentar; satu-satunya pengecualian
+  adalah direktif tool (`eslint-disable`, `@ts-ignore`, `/// <reference>`).
+  Ditegakkan oleh rule ESLint `lokal/no-comments`.
 - Komponen server secara default; `"use client"` hanya untuk interaktivitas.
 - Nama tabel & kolom `snake_case`, tipe & fungsi `camelCase`.
 - Uang: `bigint` + `tabular-nums`. Tanggal: `timestamptz` (UTC) di DB, tampil di

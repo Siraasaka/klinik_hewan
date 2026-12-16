@@ -34,10 +34,6 @@ const clock = (value: string) => timeFmt.format(new Date(value)).replace(":", ".
 const roleLabel = (role: string | null) =>
   role ? (STAFF_ROLE_LABEL[role as StaffRole] ?? role) : null;
 
-/**
- * Kartu riwayat berat badan: grafik + tabel (tanggal, waktu, berat, pencatat).
- * `compact` dipakai portal klien (layar sempit): jam menempel di bawah tanggal.
- */
 export function PetWeightCard({
   entries,
   compact = false,
@@ -177,7 +173,7 @@ export function PetWeightCard({
                         {clock(entry.measured_at)} WIB
                       </span>
                     )}
-                    {/* Di HP kolom Waktu & Diubah oleh disembunyikan; isinya pindah ke sini. */}
+                    { }
                     {!compact && (
                       <span className="text-muted-foreground tabular block text-[10.5px] sm:hidden">
                         {clock(entry.measured_at)} WIB ·{" "}

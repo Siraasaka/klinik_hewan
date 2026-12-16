@@ -114,7 +114,6 @@ export async function createOwnerAction(
     after: { ...parsed.data, pets: petNames },
   });
 
-  // Hewan langsung dibuat dari nama; spesies default kucing, detail menyusul.
   try {
     for (const name of petNames) {
       await insertPet(
@@ -332,7 +331,6 @@ export async function updatePetAction(
 ): Promise<PatientFormState> {
   const ownerPath = `/admin/pasien/klien/${ownerId}`;
   const petPath = `/admin/pasien/hewan/${petId}`;
-  // Hanya tujuan yang dikenal; jangan biarkan form menentukan URL bebas.
   const backTo = text(formData, "redirectTo");
   const path = [petPath, ownerPath, "/admin/pasien/hewan", "/admin/pasien/klien"].includes(
     backTo,
@@ -504,10 +502,6 @@ export async function addConditionAction(
   redirect(path);
 }
 
-/**
- * Unggah/ganti foto profil klien atau hewan. Bucket privat; path tetap per
- * entitas sehingga foto baru menimpa yang lama.
- */
 export async function uploadProfilePhotoAction(
   _prev: PatientFormState,
   formData: FormData,

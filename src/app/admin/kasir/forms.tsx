@@ -122,10 +122,6 @@ const PERIOD_FIELD_LABEL: Record<PeriodGranularity, string> = {
   year: "Tahun",
 };
 
-/**
- * Toolbar kasir gaya Notion: satu input cari (live, debounce 300 ms) dan satu
- * tombol Filter yang membuka popover periode. Tanpa JS, form GET tetap bekerja.
- */
 export function KasirToolbar({
   period,
   value,
@@ -238,7 +234,6 @@ export function KasirToolbar({
   );
 }
 
-/** Tombol buat invoice dari satu kunjungan. */
 export function CreateInvoiceButton({ visitId }: { visitId: string }) {
   const [state, action, pending] = useActionState(createInvoiceAction, INITIAL);
 
@@ -258,7 +253,6 @@ export function CreateInvoiceButton({ visitId }: { visitId: string }) {
   );
 }
 
-/** Tombol invoice manual tanpa kunjungan/antrean. */
 export function CreateManualInvoiceButton({ pets }: { pets: OwnerPetOption[] }) {
   return (
     <FormSheet
@@ -313,7 +307,6 @@ function ManualInvoiceForm({ pets }: { pets: OwnerPetOption[] }) {
   );
 }
 
-/** Tutup kunjungan setelah invoice lunas (paid → completed). */
 export function CompleteVisitButton({ invoiceId }: { invoiceId: string }) {
   const [state, action, pending] = useActionState(completeVisitAction, INITIAL);
 
@@ -338,7 +331,6 @@ export function CompleteVisitButton({ invoiceId }: { invoiceId: string }) {
   );
 }
 
-/** Form pembayaran tunai/transfer/QRIS. */
 export function PaymentForm({
   invoiceId,
   remaining,
@@ -400,7 +392,6 @@ export function PaymentForm({
   );
 }
 
-/** Tambah item manual sebelum pembayaran. */
 export function AddInvoiceItemForm({ invoiceId }: { invoiceId: string }) {
   const [state, action, pending] = useActionState(addInvoiceItemAction, INITIAL);
 
@@ -462,7 +453,6 @@ export function AddInvoiceItemForm({ invoiceId }: { invoiceId: string }) {
   );
 }
 
-/** Jual obat dari invoice; stok dipotong FEFO oleh RPC. */
 export function SellDrugForm({
   invoiceId,
   drugs,
@@ -472,7 +462,6 @@ export function SellDrugForm({
 }) {
   const [state, action, pending] = useActionState(sellDrugAction, INITIAL);
   const [drugId, setDrugId] = useState(drugs[0]?.id ?? "");
-  // Setelah stok obat habis, pilihan lama hilang dari daftar; pakai obat pertama.
   const selectedId = drugs.some((drug) => drug.id === drugId) ? drugId : (drugs[0]?.id ?? "");
   const selected = drugs.find((drug) => drug.id === selectedId);
 
@@ -554,10 +543,6 @@ export function SellDrugForm({
   );
 }
 
-/**
- * Edit langsung di teks yang sudah tampil: klik teks -> input kecil + simpan/batal.
- * Semua nilai lain ikut dikirim lewat hidden field, jadi server action tetap utuh.
- */
 function InlineEditor({
   saveAction,
   name,
@@ -671,7 +656,6 @@ function InlineEditor({
   );
 }
 
-/** Nama tampilan item (semua staf); kosongkan untuk kembali ke nama asli. */
 export function InvoiceItemLabelEditor({
   itemId,
   label,
@@ -696,7 +680,6 @@ export function InvoiceItemLabelEditor({
   );
 }
 
-/** Harga satuan item (kasir). Jumlah saat ini ikut dikirim. */
 export function InvoiceItemPriceEditor({
   itemId,
   unitPrice,
@@ -723,7 +706,6 @@ export function InvoiceItemPriceEditor({
   );
 }
 
-/** Jumlah item (kasir). Item obat terkunci karena stok sudah dipotong. */
 export function InvoiceItemQuantityEditor({
   itemId,
   unitPrice,
@@ -761,7 +743,6 @@ export function InvoiceItemQuantityEditor({
   );
 }
 
-/** Hapus item; item obat sekaligus mengembalikan stok. */
 export function InvoiceItemRemoveButton({
   itemId,
   stockLocked = false,
@@ -794,7 +775,6 @@ export function InvoiceItemRemoveButton({
   );
 }
 
-/** Batalkan invoice yang belum dibayar. */
 export function VoidInvoiceButton({ invoiceId }: { invoiceId: string }) {
   const [state, action, pending] = useActionState(voidInvoiceAction, INITIAL);
 

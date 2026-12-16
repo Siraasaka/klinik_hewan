@@ -26,13 +26,6 @@ declare global {
 
 const SCRIPT = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
 
-/**
- * Widget Turnstile eksplisit. Token dikirim otomatis sebagai
- * `cf-turnstile-response` (input yang dibuat widget di dalam form).
- *
- * `resetSignal` berubah setiap kali server memberi hasil baru; token sekali
- * pakai harus di-reset agar pengunjung bisa mencoba lagi.
- */
 export function Turnstile({
   action,
   onToken,

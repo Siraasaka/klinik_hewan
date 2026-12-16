@@ -218,7 +218,7 @@ export default async function InvoiceDetailPage({
                             {item.ref_type === "drug" ? "Obat · stok dipotong" : item.ref_type}
                           </p>
                         )}
-                        {/* Di HP kolom Aksi disembunyikan; tombol pindah ke sini. */}
+                        { }
                         {canEditFinancials && (
                           <div className="mt-1 sm:hidden">
                             <InvoiceItemRemoveButton
@@ -343,7 +343,7 @@ export default async function InvoiceDetailPage({
             <p className="text-muted-foreground py-2 text-center text-sm">Belum ada pembayaran.</p>
           ) : (
             <>
-              {/* Mobile: baris ringkas; tabel 5 kolom tidak muat di HP. */}
+              { }
               <ul className="divide-y lg:hidden">
                 {payments.map((payment) => (
                   <li key={payment.id} className="space-y-1 py-3">

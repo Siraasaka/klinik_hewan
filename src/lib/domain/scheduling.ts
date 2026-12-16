@@ -1,23 +1,11 @@
 import { z } from "zod";
 import { PET_SPECIES, emailSchema, isValidPhone, normalizePhone } from "./patient";
 
-/**
- * Domain jadwal dokter dan slot booking. Tanpa I/O.
- *
- * Slot tidak disimpan sebagai baris. Slot dihitung dari `doctor_schedules`
- * (template mingguan) lalu dikurangi jam libur (`staff_time_off`) dan slot yang
- * sudah terisi (kunjungan aktif + permintaan booking tertunda).
- *
- * Semua waktu memakai zona WIB (UTC+7): klinik melayani satu zona dan Indonesia
- * tidak punya daylight saving, sehingga offset tetap bisa dipakai sebagai
- * konstanta — tanpa `Intl`, hasilnya sama di server maupun di test.
- */
 
 const WIB = "+07:00";
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 86_400_000;
 
-/** Jendela booking: hari ini sampai hari ke-n, inklusif. */
 export const BOOKING_WINDOW_DAYS = 60;
 
 export const WEEKDAY_LABEL = [
@@ -37,7 +25,6 @@ export class SchedulingError extends Error {
   }
 }
 
-/** Jadwal mingguan dokter (satu baris `doctor_schedules`). */
 export type ScheduleRule = {
   id: string;
   staff_id: string;
@@ -48,14 +35,12 @@ export type ScheduleRule = {
   active: boolean;
 };
 
-/** Jam libur/izin (satu baris `staff_time_off`). */
 export type TimeOff = {
   staff_id: string;
   starts_at: string;
   ends_at: string;
 };
 
-/** Slot yang sudah terisi — rentang, bukan titik, agar tumpang tindih ketahuan. */
 export type OccupiedSlot = {
   doctor_id: string;
   start: string;
@@ -69,12 +54,10 @@ export type Slot = {
   available: boolean;
 };
 
-/** Tanggal hari ini menurut jam klinik (WIB), format YYYY-MM-DD. */
 export function todayWib(now: Date = new Date()): string {
   return new Date(now.getTime() + WIB_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/** Validasi tanggal kalender. `2026-02-30` ditolak, bukan dinormalisasi diam-diam. */
 function parseDate(value: string): number {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new SchedulingError("Tanggal tidak valid.");
@@ -87,7 +70,6 @@ function parseDate(value: string): number {
   return ms;
 }
 
-/** Jam dalam format HH:MM (dua digit, 00:00–23:59) → menit sejak tengah malam. */
 function parseClock(value: string): number {
   const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(value);
   if (!match) throw new SchedulingError("Jam harus berformat HH:MM.");
@@ -100,7 +82,6 @@ function clockLabel(minutes: number): string {
   return `${hour}:${minute}`;
 }
 
-/** ISO instan ber-waktu-wib untuk (tanggal, menit sejak tengah malam). */
 function isoAt(date: string, minutes: number): string {
   return `${date}T${clockLabel(minutes)}:00${WIB}`;
 }
@@ -111,19 +92,16 @@ function instant(value: string, label: string): number {
   return ms;
 }
 
-/** Hari dalam seminggu (0 = Minggu) dari tanggal kalender. */
 export function weekdayOfDate(date: string): number {
   return new Date(parseDate(date)).getUTCDay();
 }
 
-/** Rentang satu hari WIB sebagai ISO, untuk filter slot terisi. */
 export function dayRange(date: string): { from: string; to: string } {
   const start = parseDate(date);
   const next = new Date(start + DAY_MS).toISOString().slice(0, 10);
   return { from: `${date}T00:00:00${WIB}`, to: `${next}T00:00:00${WIB}` };
 }
 
-/** Granularitas filter periode di halaman kasir. */
 export const PERIOD_GRANULARITIES = ["day", "month", "year"] as const;
 export type PeriodGranularity = (typeof PERIOD_GRANULARITIES)[number];
 
@@ -133,11 +111,6 @@ export const PERIOD_LABEL: Record<PeriodGranularity, string> = {
   year: "Tahunan",
 };
 
-/**
- * Rentang satu periode sebagai ISO WIB, `to` eksklusif — bentuk yang sama dengan
- * `dayRange` sehingga bisa langsung dibandingkan dengan `created_at` invoice.
- * Melempar `SchedulingError` bila nilai (dari URL) tidak cocok dengan granularitasnya.
- */
 export function periodRange(
   period: PeriodGranularity,
   value: string,
@@ -161,16 +134,11 @@ export function periodRange(
     from = `${value}-01-01`;
     to = `${Number(value) + 1}-01-01`;
   }
-  // Arithmetika tahun aneh (mis. 0026 → "27-01-01") harus tolak, bukan 500.
   parseDate(from);
   parseDate(to);
   return { from: `${from}T00:00:00${WIB}`, to: `${to}T00:00:00${WIB}` };
 }
 
-/**
- * Sesuaikan nilai input periode dengan granularitas baru saat pengguna berpindah
- * harian ↔ bulanan ↔ tahunan (2026-12-02 → 2026-12 → 2026). Nilai rusak → hari ini.
- */
 export function fitPeriodValue(period: PeriodGranularity, value: string): string {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(value)
     ? value
@@ -183,13 +151,11 @@ export function fitPeriodValue(period: PeriodGranularity, value: string): string
   return period === "month" ? date.slice(0, 7) : date.slice(0, 4);
 }
 
-/** ISO instan awal slot dari tanggal (YYYY-MM-DD) dan jam (HH:MM). */
 export function slotIso(date: string, time: string): string {
   parseDate(date);
   return isoAt(date, parseClock(time));
 }
 
-/** Lempar `SchedulingError` bila tanggal di luar jendela booking. */
 export function assertBookableDate(date: string, now: Date = new Date()): void {
   const day = parseDate(date);
   const today = parseDate(todayWib(now));
@@ -206,10 +172,6 @@ export type SlotInput = {
   occupied?: readonly OccupiedSlot[];
 };
 
-/**
- * Susun seluruh slot untuk satu tanggal: potong jam kerja dengan durasi slot,
- * tandai yang jatuh pada jam libur atau sudah terisi.
- */
 export function generateSlots(input: SlotInput): Slot[] {
   const { date, rules, timeOff = [], occupied = [] } = input;
   const weekday = weekdayOfDate(date);
@@ -263,10 +225,6 @@ export function findSlot(
   return slots.find((slot) => slot.doctor_id === doctorId && slot.start === start);
 }
 
-/**
- * Pertahanan lapis kedua saat booking dibuat: daftar slot dihitung ulang dari
- * database, lalu slot yang dipilih pengunjung wajib ada dan masih kosong.
- */
 export function assertSlotAvailable(
   slots: readonly Slot[],
   doctorId: string,
@@ -278,13 +236,8 @@ export function assertSlotAvailable(
   return slot;
 }
 
-/**
- * Tenggang minimal sebelum jam praktik. Booking untuk hari ini tidak boleh
- * memilih jam yang sudah lewat atau tinggal beberapa menit lagi.
- */
 export const BOOKING_LEAD_MINUTES = 30;
 
-/** true bila slot sudah lewat atau lebih dekat dari tenggang. */
 export function isSlotPast(
   start: string,
   now: Date = new Date(),
@@ -293,7 +246,6 @@ export function isSlotPast(
   return instant(start, "Waktu slot") < now.getTime() + leadMinutes * 60_000;
 }
 
-/** Tandai slot yang sudah lewat sebagai tidak tersedia (dipakai halaman publik). */
 export function blockPastSlots(
   slots: readonly Slot[],
   now: Date = new Date(),
@@ -305,13 +257,7 @@ export function blockPastSlots(
   );
 }
 
-/**
- * Nomor rujukan booking dibuat di RPC `create_booking` (0033) supaya unik
- * terhadap baris yang benar-benar tersimpan. Tidak ada generator di aplikasi.
- */
 
-// ── Skema input ──────────────────────────────────────────────────────────────
-// Semua dipakai di server; UI hanya menampilkan pesan galatnya.
 
 const personName = z
   .string()
@@ -342,7 +288,6 @@ function optionalUuid(message: string) {
     .refine((value) => value === null || z.uuid().safeParse(value).success, message);
 }
 
-/** Input `<select>` berupa string kosong/angka → bilangan bulat terbatas. */
 function intInRange(min: number, max: number, message: string) {
   return z
     .string()
@@ -351,7 +296,6 @@ function intInRange(min: number, max: number, message: string) {
     .refine((value) => Number.isInteger(value) && value >= min && value <= max, message);
 }
 
-/** Baris jadwal mingguan dari form admin. */
 export const scheduleRuleSchema = z
   .object({
     staff_id: z.uuid("Dokter tidak valid"),
@@ -367,7 +311,6 @@ export const scheduleRuleSchema = z
 
 export type ScheduleRuleInput = z.output<typeof scheduleRuleSchema>;
 
-/** Permintaan booking dari halaman publik. */
 export const bookingRequestSchema = z.object({
   doctor_id: z.uuid("Dokter tidak valid"),
   service_id: optionalUuid("Layanan tidak valid"),
@@ -387,9 +330,7 @@ export const bookingRequestSchema = z.object({
 
 export type BookingRequestInput = z.output<typeof bookingRequestSchema>;
 
-// ── Bantuan tampilan & form admin ────────────────────────────────────────────
 
-/** `datetime-local` WIB (`2026-11-24T09:00`) → ISO instant ber-offset +07:00. */
 export function wibInputToIso(value: string): string {
   if (!/^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
     throw new SchedulingError("Waktu tidak valid.");
@@ -398,34 +339,28 @@ export function wibInputToIso(value: string): string {
   return `${value}:00${WIB}`;
 }
 
-/** ISO instant → `datetime-local` WIB, untuk mengisi ulang form. */
 export function isoToWibInput(value: string): string {
   const ms = Date.parse(value);
   if (Number.isNaN(ms)) throw new SchedulingError("Waktu tidak valid.");
   return new Date(ms + WIB_OFFSET_MS).toISOString().slice(0, 16);
 }
 
-/** Label jam WIB singkat, mis. `09:00`. */
 export function wibClock(value: string): string {
   return isoToWibInput(value).slice(11, 16);
 }
 
-/** Label rentang jam WIB, mis. `09:00–09:30`. */
 export function wibRange(start: string, end: string): string {
   return `${wibClock(start)}–${wibClock(end)}`;
 }
 
-/** Tanggal WIB dari sebuah instant, format YYYY-MM-DD. */
 export function wibDate(value: string): string {
   return isoToWibInput(value).slice(0, 10);
 }
 
-/** Geser tanggal kalender sejumlah hari (boleh negatif). */
 export function addDays(date: string, days: number): string {
   return new Date(parseDate(date) + days * DAY_MS).toISOString().slice(0, 10);
 }
 
-/** Jam libur/izin dari form admin. */
 export const timeOffSchema = z
   .object({
     staff_id: z.uuid("Dokter tidak valid"),

@@ -1,11 +1,5 @@
 import { z } from "zod";
 
-/**
- * Domain klien & hewan. Tanpa I/O.
- *
- * Pasien adalah hewan; satu klien bisa punya banyak hewan.
- * Semua validasi di sini dipakai server action, bukan hanya UI.
- */
 
 export class PatientError extends Error {
   constructor(message: string) {
@@ -43,10 +37,6 @@ export const ALLERGY_SEVERITY_LABEL: Record<AllergySeverity, string> = {
   berat: "Berat",
 };
 
-/**
- * Normalisasi nomor telepon Indonesia ke bentuk 62…
- * Menerima 0812…, +62 812…, 812…, dan spasi/tanda hubung.
- */
 export function normalizePhone(input: string): string {
   const digits = input.replace(/\D/g, "");
   if (digits.startsWith("0")) return `62${digits.slice(1)}`;
@@ -54,7 +44,6 @@ export function normalizePhone(input: string): string {
   return digits;
 }
 
-/** Nomor WA Indonesia yang masuk akal: 62 8 + 7–11 digit. */
 export function isValidPhone(input: string): boolean {
   return /^628\d{7,11}$/.test(normalizePhone(input));
 }
@@ -67,10 +56,6 @@ const personName = z
 
 export const petNameSchema = personName;
 
-/**
- * "Moza, Mocha, Mochi" → tiga nama hewan.
- * Pemisah koma/titik koma/baris baru; duplikat (tanpa beda huruf besar) dibuang.
- */
 export function parsePetNames(input: string): string[] {
   const seen = new Set<string>();
   return input
@@ -181,17 +166,12 @@ export type ConditionInput = z.output<typeof conditionSchema>;
 
 export const idSchema = z.uuid("ID tidak valid");
 
-/**
- * Pertahanan lapis kedua: hewan harus benar-benar milik klien pada URL.
- * RLS tidak bisa memeriksa pasangan (pet_id, client_id) dari form.
- */
 export function assertPetBelongsToOwner(petOwnerId: string, ownerId: string): void {
   if (petOwnerId !== ownerId) {
     throw new PatientError("Hewan ini bukan milik klien yang dituju.");
   }
 }
 
-/** Label umur ringkas dari tanggal lahir (YYYY-MM-DD). */
 export function petAgeLabel(birthDate: string | null, now = new Date()): string | null {
   if (!birthDate) return null;
   const born = new Date(`${birthDate}T00:00:00Z`);

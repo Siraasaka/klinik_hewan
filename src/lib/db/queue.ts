@@ -13,12 +13,7 @@ import {
 } from "@/lib/domain/visit-transfer";
 import type { VisitStatus } from "@/lib/domain/visit-status";
 
-/**
- * Satu-satunya lapisan akses database untuk antrean.
- * Semua query memakai cookie sesi sehingga RLS staf ikut berlaku.
- */
 
-/** Baris antrean aktif; tanpa `date`, semua tanggal ikut tampil (dipakai kasir). */
 export async function listQueueRows(date?: string): Promise<QueueRow[]> {
   const supabase = await getSupabaseServerClient();
   let query = supabase
@@ -38,7 +33,6 @@ export async function listQueueRows(date?: string): Promise<QueueRow[]> {
   return (data ?? []) as unknown as QueueRow[];
 }
 
-/** Kunjungan yang sudah keluar dari antrean aktif, untuk tabel riwayat. */
 export type QueueHistoryRow = {
   id: string;
   queue_number: number | null;
@@ -64,7 +58,6 @@ type HistoryQueryRow = {
   staff: { full_name: string } | null;
 };
 
-/** Riwayat antrean hari ini: kunjungan selesai, dibayar, batal, atau tidak datang. */
 export async function listQueueHistory(date: string): Promise<QueueHistoryRow[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -93,14 +86,6 @@ export async function listQueueHistory(date: string): Promise<QueueHistoryRow[]>
   }));
 }
 
-/**
- * Jumlah booking hari ini yang belum datang: kunjungan `booked`/`confirmed`
- * dengan jadwal pada tanggal WIB `date`.
- *
- * `scheduled_at` adalah timestamptz (disimpan UTC), sedangkan "hari ini"
- * dihitung dalam WIB — jadi rentangnya dibangun dari tengah malam WIB.
- * Walk-in tidak dihitung karena `scheduled_at`-nya null.
- */
 export async function countPendingBookings(date: string): Promise<number> {
   const supabase = await getSupabaseServerClient();
 
@@ -133,7 +118,6 @@ export type NewVisit = {
   created_by: string;
 };
 
-/** Insert satu kunjungan. Digunakan oleh walk-in dan konfirmasi booking. */
 export async function insertVisit(input: NewVisit): Promise<string> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -146,19 +130,6 @@ export async function insertVisit(input: NewVisit): Promise<string> {
   return (data as { id: string }).id;
 }
 
-/**
- * Buat kunjungan walk-in dengan nomor antrean berikutnya untuk hari ini.
- *
- * Keputusan: alokasi nomor dilakukan di aplikasi dengan INSERT + retry pada
- * SQLSTATE 23505. Alasan:
- *   1. Konsisten dengan pola booking (createBookingAction sudah pakai retry
- *      pada isDuplicate) — satu pola balapan di seluruh aplikasi.
- *   2. Tabel visits sudah punya indeks unik (queue_date, queue_number), jadi
- *      Postgres yang menjamin keunikan. Aplikasi hanya perlu mengulangi.
- *   3. Tidak perlu fungsi SQL security definer + GRANT execute tambahan.
- *   4. Logika "nomor berikutnya" mudah diuji: max(queue_number) + 1, dan
- *      retry menangani dua staf yang menekan tombol bersamaan.
- */
 export async function createWalkInVisit(input: Omit<NewVisit, "queue_number" | "queue_date" | "checked_in_at">): Promise<string> {
   const supabase = await getSupabaseServerClient();
   const queueDate = todayWib();
@@ -199,18 +170,12 @@ export async function createWalkInVisit(input: Omit<NewVisit, "queue_number" | "
   throw new Error("Gagal mengalokasikan nomor antrean. Coba lagi.");
 }
 
-/** Update satu kolom visits. */
 export async function updateVisit(id: string, patch: Record<string, unknown>): Promise<void> {
   const supabase = await getSupabaseServerClient();
   const { error } = await supabase.from("visits").update(patch).eq("id", id);
   if (error) throw error;
 }
 
-/**
- * Beri nomor antrean pada kunjungan yang sudah ada (mis. booking yang
- * dikonfirmasi lalu datang). Sama seperti createWalkInVisit: max + 1, retry
- * pada 23505, karena indeks unik (queue_date, queue_number) yang menjamin.
- */
 export async function assignQueueNumber(visitId: string, queueDate: string): Promise<number> {
   const supabase = await getSupabaseServerClient();
 
@@ -255,7 +220,6 @@ export type ConfirmedVisitRow = {
   service_name: string | null;
 };
 
-/** Kunjungan berstatus confirmed yang siap di-check-in pada tanggal WIB tertentu. */
 export async function listConfirmedVisits(date: string): Promise<ConfirmedVisitRow[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -272,7 +236,6 @@ export async function listConfirmedVisits(date: string): Promise<ConfirmedVisitR
   return (data ?? []) as unknown as ConfirmedVisitRow[];
 }
 
-/** Baca satu kunjungan (termasuk status, priority, keluhan). */
 export type VisitSummary = {
   id: string;
   status: string;
@@ -308,14 +271,6 @@ export async function getVisit(id: string): Promise<VisitSummary | null> {
   };
 }
 
-/**
- * Isi klinis kunjungan untuk guard pindah modul.
- * Satu count per tabel, dijalankan paralel.
- *
- * Catatan: RLS menyembunyikan rekam medis dari resepsionis; guard juga
- * mensyaratkan status `checked_in`, jadi kunjungan yang sudah ditangani klinis
- * (SOAP/resep) tetap tertolak lewat status.
- */
 export async function getVisitContent(visitId: string): Promise<VisitContent> {
   const supabase = await getSupabaseServerClient();
   const count = async (table: "vitals" | "medical_records" | "invoices" | "prescriptions") => {
@@ -336,7 +291,6 @@ export async function getVisitContent(visitId: string): Promise<VisitContent> {
   return { vitals, medicalRecords, invoices, prescriptions };
 }
 
-/** Guard server: bila kunjungan menuju modul ini, ia harus masih mentah. */
 export async function assertVisitTransferable(
   visitId: string,
   module: ServiceModule,
@@ -350,10 +304,6 @@ export async function assertVisitTransferable(
   assertTransferAllowed(visit.status as VisitStatus, await getVisitContent(visitId));
 }
 
-/**
- * Tandai kunjungan sedang dikerjakan modul non-klinis (D6=B). Status tetap
- * `checked_in`; view antrean menyaringnya lewat `transferred_to`.
- */
 export async function markTransferredVisit(
   visitId: string,
   module: ServiceModule,
@@ -370,10 +320,6 @@ export async function markTransferredVisit(
   return { from, reason };
 }
 
-/**
- * Modul selesai: kunjungan masuk jalur Kasir biasa. Hanya kunjungan mentah yang
- * belum punya isi klinis; selain itu null supaya modul tidak menutup paksa.
- */
 export async function completeTransferredVisit(
   visitId: string,
   module: ServiceModule,
@@ -394,7 +340,6 @@ export async function completeTransferredVisit(
   return { from, reason };
 }
 
-/** Tambah tanda vital. */
 export async function insertVitals(input: {
   visit_id: string;
   pet_id: string;
@@ -414,7 +359,6 @@ export async function insertVitals(input: {
   if (error) throw error;
   return (data as { id: string }).id;
 }
-/** Id kunjungan (dari daftar) yang sudah punya tanda vital. */
 export async function listVisitIdsWithVitals(visitIds: readonly string[]): Promise<Set<string>> {
   if (visitIds.length === 0) return new Set();
   const supabase = await getSupabaseServerClient();

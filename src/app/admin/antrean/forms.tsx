@@ -118,15 +118,10 @@ function DoctorSelect({ doctors }: { doctors: DoctorOption[] }) {
   );
 }
 
-/** Label satu baris: nama hewan (spesies) · nama pemilik. */
 function petLabel(row: OwnerPetOption) {
   return `${row.pet_name} (${PET_SPECIES_LABEL[row.species as PetSpecies] ?? row.species}) · ${row.client_name}`;
 }
 
-/**
- * Pilih hewan dengan pencarian nama hewan, nama pemilik, atau no HP pemilik.
- * Daftar difilter di memori; cukup untuk satu klinik.
- */
 function PetPicker({
   id,
   owners,
@@ -229,7 +224,6 @@ function PetPicker({
   );
 }
 
-/** Pilih layanan kunjungan; wajib agar invoice tidak pernah kosong. */
 function ServiceSelect({
   id,
   services,
@@ -264,7 +258,6 @@ function SummaryBox({ children }: { children: ReactNode }) {
 
 type CheckInMode = "walk_in" | "booking";
 
-/** Pilihan jalur check-in di atas form, seperti preview: Walk in atau Booked. */
 function ModeChoice({
   mode,
   onChange,
@@ -336,7 +329,6 @@ type CheckInFormProps = {
   onSuccess?: () => void;
 };
 
-/** Satu pintu masuk antrean: pilih Walk in atau Booked, lalu isi form terkait. */
 export function CheckInForm({
   owners,
   doctors,
@@ -363,7 +355,6 @@ export function CheckInForm({
   );
 }
 
-/** Check-in dalam sheet; tutup otomatis setelah berhasil. */
 export function CheckInSheet(props: CheckInFormProps) {
   const [open, setOpen] = useState(false);
 
@@ -379,7 +370,6 @@ export function CheckInSheet(props: CheckInFormProps) {
   );
 }
 
-/** Check-in pasien walk-in (datang langsung tanpa booking). */
 export function WalkInForm({
   owners,
   doctors,
@@ -547,7 +537,6 @@ export function WalkInForm({
   );
 }
 
-/** Check-in pasien yang datang dari booking terkonfirmasi. */
 export function BookingCheckInForm({
   bookings,
   services,
@@ -634,7 +623,6 @@ export function BookingCheckInForm({
   );
 }
 
-/** Check-in cepat satu booking, dipakai di banner antrean. */
 export function QuickCheckIn({ visitId, petName }: { visitId: string; petName: string }) {
   const [state, action, pending] = useActionState(checkInAction, INITIAL);
 
@@ -660,7 +648,6 @@ export function QuickCheckIn({ visitId, petName }: { visitId: string; petName: s
   );
 }
 
-/** Form triase: tanda vital + prioritas. Dipakai di panel pasien yang sudah dipanggil. */
 export function TriageForm({
   visitId,
   suggestedPriority,
@@ -713,7 +700,6 @@ export function TriageForm({
   );
 }
 
-/** Keputusan permintaan booking: catatan + status dalam satu form. */
 export function DecisionForm({ id }: { id: string }) {
   const [state, action, pending] = useActionState(decideBookingAction, INITIAL);
 

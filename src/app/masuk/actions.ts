@@ -13,11 +13,6 @@ const PATH = "/masuk";
 
 import { writeAudit } from "@/lib/auth/audit";
 
-/**
- * Menentukan tujuan setelah login berhasil sekaligus mencatat audit login.
- * Dipanggil dari form login (client) setelah sesi Supabase tersimpan di cookie;
- * server membaca cookie itu dan memilih dashboard staf atau portal klien.
- */
 export async function resolveLanding(next: string | null): Promise<string> {
   const session = await getSession();
   if (session) {
@@ -32,8 +27,6 @@ export async function resolveLanding(next: string | null): Promise<string> {
   return landingPath(session, next);
 }
 
-// Sama dengan aturan Supabase Auth proyek ini (huruf kecil + besar + angka);
-// kalau beda, Supabase menolak dengan pesan yang tidak dikenali form.
 const passwordSchema = z
   .string()
   .min(8, "Kata sandi minimal 8 karakter")
@@ -49,10 +42,6 @@ const emailSchema = z
   .transform((value) => value.toLowerCase())
   .refine((value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), "Format email tidak valid");
 
-/**
- * Catat login gagal. Login berjalan di browser lewat Supabase, jadi saat gagal
- * belum ada sesi; RPC `log_failed_login` (security definer) yang menulis audit.
- */
 export async function auditFailedLogin(email: string): Promise<void> {
   const parsed = emailSchema.safeParse(email);
   if (!parsed.success) return;
@@ -62,7 +51,6 @@ export async function auditFailedLogin(email: string): Promise<void> {
   if (error) console.error("[login.audit]", error.message);
 }
 
-/** Origin runtime untuk tautan email; Supabase memvalidasinya ke Redirect URLs. */
 async function origin(): Promise<string> {
   const h = await headers();
   return h.get("origin") ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
@@ -84,7 +72,6 @@ const signUpSchema = z.object({
   password: passwordSchema,
 });
 
-/** Pesan aman untuk pengguna; null berarti pesan mentah tidak dikenali. */
 function signUpMessage(rawMessage: string): string | null {
   const raw = rawMessage.toLowerCase();
   if (raw.includes("already registered")) return "Email sudah terdaftar. Silakan masuk.";
@@ -101,11 +88,6 @@ function signUpMessage(rawMessage: string): string | null {
   return null;
 }
 
-/**
- * Pendaftaran klien mandiri. Akun auth dibuat lewat Supabase; trigger
- * `app.handle_new_client()` (migrasi 0014/0041) membuat/menautkan baris `owners`
- * berdasarkan metadata `account_type = 'client'`.
- */
 export async function signUpAction(
   _prev: FormState,
   formData: FormData,
@@ -150,14 +132,11 @@ export async function signUpAction(
     });
   }
 
-  // Bila konfirmasi email dimatikan, Supabase langsung memberi sesi.
   if (data.session) {
     revalidatePath("/portal");
     redirect("/portal");
   }
 
-  // Konfirmasi email aktif + email sudah terdaftar: Supabase mengembalikan user
-  // palsu tanpa identities (anti-enumerasi) dan tidak mengirim email.
   if (data.user && data.user.identities?.length === 0) {
     return fail(PATH, { ok: false, message: "Email sudah terdaftar. Silakan masuk." });
   }
@@ -169,7 +148,6 @@ export async function signUpAction(
   };
 }
 
-/** Kirim tautan ubah sandi. Pesan selalu sama supaya email terdaftar tidak bocor. */
 export async function requestPasswordReset(
   _prev: FormState,
   formData: FormData,
@@ -192,7 +170,6 @@ export async function requestPasswordReset(
   });
 }
 
-/** Simpan sandi baru. Sesi berasal dari tautan reset (/auth/callback). */
 export async function updatePassword(
   _prev: FormState,
   formData: FormData,
@@ -219,7 +196,6 @@ export async function updatePassword(
           : "Gagal menyimpan sandi. Coba lagi.",
     });
   }
-  // Pegawai baru dari undangan: langsung masuk ke dashboard sesuai peran.
   if (text(formData, "undangan") === "1") redirect(landingPath(await getSession()));
   await supabase.auth.signOut();
   redirect("/masuk?pesan=sandi-diubah");

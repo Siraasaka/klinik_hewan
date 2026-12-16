@@ -1,12 +1,6 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import type { AdjustStockInput, MinStockInput, ReceiveStockInput } from "@/lib/domain/inventory";
 
-/**
- * Satu-satunya lapisan akses database untuk inventori.
- *
- * Stok tidak pernah di-UPDATE. Penerimaan dan penyesuaian memakai RPC yang
- * menulis `stock_movements`; pembacaan memakai view hasil hitung ledger.
- */
 
 export type DrugStockRow = {
   id: string;
@@ -55,7 +49,6 @@ export type MovementRow = {
 
 type DrugNameRow = { id: string; name: string; unit: string };
 
-/** Stok total per obat aktif (hanya batch belum kedaluwarsa). */
 export async function listDrugStock(): Promise<DrugStockRow[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -67,7 +60,6 @@ export async function listDrugStock(): Promise<DrugStockRow[]> {
   return (data ?? []) as unknown as DrugStockRow[];
 }
 
-/** Pilihan obat aktif untuk form penerimaan stok. */
 export async function listDrugOptions(): Promise<DrugOption[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -80,7 +72,6 @@ export async function listDrugOptions(): Promise<DrugOption[]> {
   return (data ?? []) as unknown as DrugOption[];
 }
 
-/** Semua batch yang masih punya sisa, termasuk yang sudah kedaluwarsa. */
 export async function listBatches(): Promise<BatchStockRow[]> {
   const supabase = await getSupabaseServerClient();
   const [batches, drugs] = await Promise.all([
@@ -111,7 +102,6 @@ export async function listBatches(): Promise<BatchStockRow[]> {
   );
 }
 
-/** Batch yang kedaluwarsa dalam 60 hari ke depan (view sudah memfilter). */
 export async function listExpiringBatches(): Promise<BatchStockRow[]> {
   const supabase = await getSupabaseServerClient();
   const [expiring, drugs] = await Promise.all([
@@ -156,7 +146,6 @@ function firstRelation<T>(value: T | T[] | null): T | null {
   return value ?? null;
 }
 
-/** Pergerakan stok terbaru untuk jejak audit di halaman farmasi. */
 export async function listRecentMovements(limit = 40): Promise<MovementRow[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -185,7 +174,6 @@ export async function listRecentMovements(limit = 40): Promise<MovementRow[]> {
   }));
 }
 
-/** Terima stok: RPC membuat batch + pergerakan `in` secara atomik. */
 export async function receiveDrugBatch(
   input: ReceiveStockInput,
 ): Promise<{ batch_id: string; drug_id: string; quantity: number }> {
@@ -203,7 +191,6 @@ export async function receiveDrugBatch(
   return data as { batch_id: string; drug_id: string; quantity: number };
 }
 
-/** Penyesuaian stok: RPC menulis pergerakan `adjustment` dengan tanda arah. */
 export async function adjustBatchStock(
   input: AdjustStockInput,
 ): Promise<{ movement_id: string; batch_id: string; remaining: number }> {
@@ -219,7 +206,6 @@ export async function adjustBatchStock(
   return data as { movement_id: string; batch_id: string; remaining: number };
 }
 
-/** Ubah batas minimum stok. Hanya mengubah master obat, bukan ledger. */
 export async function updateDrugMinStock(input: MinStockInput): Promise<void> {
   const supabase = await getSupabaseServerClient();
   const { error } = await supabase
@@ -230,7 +216,6 @@ export async function updateDrugMinStock(input: MinStockInput): Promise<void> {
   if (error) throw new Error(`Gagal menyimpan batas minimum: ${error.message}`);
 }
 
-/** Batas minimum saat ini, untuk audit sebelum perubahan. */
 export async function getDrugMinStock(drugId: string): Promise<number | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -243,7 +228,6 @@ export async function getDrugMinStock(drugId: string): Promise<number | null> {
   return (data as { min_stock: number } | null)?.min_stock ?? null;
 }
 
-/** Nama obat + sisa batch, untuk pesan audit dan konfirmasi. */
 export async function getBatchSummary(batchId: string): Promise<{
   batch_id: string;
   drug_id: string;

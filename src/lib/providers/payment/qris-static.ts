@@ -6,13 +6,6 @@ import {
   type PaymentProvider,
 } from "../types";
 
-/**
- * QRIS statis milik klinik: satu gambar QR, nominal diketik manual oleh klien.
- *
- * Tidak ada webhook. Kasir mencocokkan mutasi rekening dengan invoice.
- * Ini sengaja dipilih sebagai langkah pertama sebelum memakai gateway
- * (Midtrans/Xendit) yang punya biaya transaksi.
- */
 export class StaticQrisPaymentProvider implements PaymentProvider {
   readonly id = "qris-static" as const;
 

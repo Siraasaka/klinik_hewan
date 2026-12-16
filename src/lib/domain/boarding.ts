@@ -1,12 +1,5 @@
 import { z } from "zod";
 
-/**
- * Rawat inap & penitipan.
- *
- * Tanggal form adalah tanggal kalender WIB (`YYYY-MM-DD`). Konversi ke instant
- * dilakukan di sini supaya Server Action tidak pernah memanggil `new Date()`
- * pada input mentah (tanggal kosong dulu melempar RangeError sebelum validasi).
- */
 
 export class BoardingError extends Error {
   constructor(message: string) {
@@ -18,12 +11,10 @@ export class BoardingError extends Error {
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** `YYYY-MM-DD` (WIB) → instant ISO `...+07:00`. Melempar bila tanggal tidak nyata. */
 export function wibDateToIso(date: string): string {
   if (!DATE_ONLY.test(date)) throw new BoardingError("Tanggal tidak valid.");
   const ms = Date.parse(`${date}T00:00:00+07:00`);
   if (Number.isNaN(ms)) throw new BoardingError("Tanggal tidak valid.");
-  // Tolak tanggal yang "digulung" JavaScript, mis. 2026-02-31 → 3 Maret.
   if (new Date(ms + WIB_OFFSET_MS).toISOString().slice(0, 10) !== date) {
     throw new BoardingError("Tanggal tidak valid.");
   }

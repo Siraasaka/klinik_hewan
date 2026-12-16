@@ -1,9 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
 
-/**
- * Registry adalah satu-satunya pintu masuk fitur ke provider.
- * Test ini memastikan env salah tidak diam-diam memakai provider yang salah.
- */
 
 describe("getNotificationProvider", () => {
   it("default ke mock tanpa konfigurasi", async () => {

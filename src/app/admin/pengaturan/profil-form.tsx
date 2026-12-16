@@ -12,7 +12,6 @@ import { saveClinicProfileAction, uploadClinicImageAction } from "./actions";
 import { Card, CardContent } from "@/components/ui/card";
 import { Field, Toggle } from "./ui";
 
-// Urutan tampil Senin → Minggu (0 = Minggu, sesuai Date.getDay()).
 const DAYS: Array<{ day: number; label: string }> = [
   { day: 1, label: "Senin" },
   { day: 2, label: "Selasa" },
@@ -142,7 +141,6 @@ export function ProfilForm({ initial }: { initial: ClinicProfile }) {
   );
 }
 
-/** Satu baris pengaturan: judul di kiri, isian di kanan (bertumpuk di HP). */
 function Row({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="grid gap-4 px-6 py-6 first:pt-0 md:grid-cols-[10rem_minmax(0,1fr)] md:gap-8">
@@ -311,7 +309,6 @@ function ImageSlot({
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (!file) return;
-            // Cek cepat di browser; server tetap memeriksa magic bytes. SVG ditolak.
             if (!["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
               setError("Gunakan PNG, JPEG, atau WebP.");
               return;

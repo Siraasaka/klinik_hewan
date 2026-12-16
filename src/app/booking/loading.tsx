@@ -2,8 +2,6 @@ import Link from "next/link";
 import { BackLink } from "@/components/back-link";
 import { ArrowLeft, PawPrint } from "lucide-react";
 
-// Kerangka booking: header tetap terlihat supaya tidak ada lompatan layout
-// saat jadwal dokter masih dimuat.
 export default function BookingLoading() {
   return (
     <div className="flex min-h-dvh flex-col" role="status" aria-label="Memuat jadwal">

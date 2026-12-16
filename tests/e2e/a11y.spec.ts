@@ -1,8 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "playwright/test";
 
-/** Aksesibilitas WCAG 2 A/AA (axe) untuk halaman publik, admin, dan portal. */
-// Animasi masuk (opacity) membuat axe membaca warna setengah transparan.
 test.use({ reducedMotion: "reduce" });
 
 const PUBLIC = ["/", "/booking", "/masuk"];

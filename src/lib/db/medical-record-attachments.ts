@@ -1,9 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
-/**
- * Satu-satunya lapisan akses database untuk lampiran rekam medis.
- * RLS pada medical_record_attachments mengikuti keterbacaan medical_records.
- */
 
 export type MedicalRecordAttachmentRow = {
   id: string;
@@ -23,7 +19,6 @@ const COLUMNS =
   "id, medical_record_id, file_name, mime_type, size_bytes, storage_path, " +
   "uploaded_by, archived_at, archived_by, archive_reason, created_at";
 
-/** Lampiran aktif (belum diarsipkan) untuk sekumpulan rekam medis. */
 export async function listAttachmentsByRecordIds(
   recordIds: string[],
 ): Promise<MedicalRecordAttachmentRow[]> {
@@ -72,7 +67,6 @@ export async function insertAttachment(input: {
   return (data as { id: string }).id;
 }
 
-/** Arsipkan baris lampiran (soft delete). File tetap tersimpan di bucket. */
 export async function archiveAttachment(
   id: string,
   actorId: string,

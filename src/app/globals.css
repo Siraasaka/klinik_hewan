@@ -4,11 +4,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/*
- * Token desain Klinik Hewan.
- * Poppins = heading & KPI. Inter = body, tabel, dan SEMUA angka.
- * Aksen utama: teal tenang (medis, tidak dingin). Aksen hangat: amber.
- */
 
 :root {
   --background: oklch(0.982 0.004 80);
@@ -39,7 +34,6 @@
   --input: oklch(0.68 0.012 70);
   --ring: oklch(0.515 0.088 181);
 
-  /* Status operasional */
   --info: oklch(0.52 0.18 260);
   --success: oklch(0.5 0.14 150);
   --warning: oklch(0.52 0.13 60);
@@ -62,7 +56,6 @@
 
   --radius: 0.75rem;
 
-  /* Pastel untuk landing (kartu layanan) */
   --pastel-mint: oklch(0.95 0.04 170);
   --pastel-peach: oklch(0.94 0.045 55);
   --pastel-butter: oklch(0.96 0.06 95);
@@ -194,7 +187,6 @@
     letter-spacing: -0.015em;
   }
 
-  /* Semua nominal uang & angka tabel lebarnya seragam. */
   .tabular {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum";
@@ -212,7 +204,6 @@
   }
 }
 
-/* Struk thermal: lebar mengikuti ukuran kertas. */
 @media print {
   .receipt-58 {
     width: 58mm;
@@ -226,11 +217,9 @@
   }
 }
 
-/* ── Scrollbar: disembunyikan (permintaan desain), scroll tetap jalan ── */
 html {
   scrollbar-width: none;
 }
-/* Klik menu landing (#layanan, #faq, ...) menggulir halus, bukan lompat. */
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
@@ -246,7 +235,6 @@ html::-webkit-scrollbar {
   display: none;
 }
 
-/* ── Animasi: satu kali, halus, mati bila pengguna minta kurangi gerak ── */
 @keyframes reveal-up {
   from {
     opacity: 0;
@@ -254,7 +242,6 @@ html::-webkit-scrollbar {
   }
 }
 
-/* ── Animasi pembuka landing: hanya saat html[data-intro] (sekali per sesi) ── */
 @keyframes intro-up {
   from {
     opacity: 0;
@@ -293,7 +280,6 @@ html::-webkit-scrollbar {
   }
 }
 
-/* Gelembung chat FAQ muncul pelan (feedback saat pertanyaan diklik). */
 @keyframes chat-in {
   from {
     opacity: 0;
@@ -306,7 +292,6 @@ html::-webkit-scrollbar {
   }
 }
 
-/* Scroll reveal (dipicu RevealOnScroll lewat IntersectionObserver). */
 @media (prefers-reduced-motion: no-preference) {
   .reveal-ready .reveal {
     transition:
@@ -322,7 +307,6 @@ html::-webkit-scrollbar {
   }
 }
 
-/* Ilustrasi halaman masuk: muncul sekali saat halaman dibuka. */
 @media (prefers-reduced-motion: no-preference) {
   .login-pop {
     animation: intro-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
@@ -330,7 +314,6 @@ html::-webkit-scrollbar {
   }
 }
 
-/* Titik "sedang mengetik" di chat FAQ (hanya selama jeda sebelum jawaban). */
 @keyframes typing-dot {
   0%, 60%, 100% { translate: 0 0; opacity: 0.5; }
   30% { translate: 0 -4px; opacity: 1; }

@@ -87,10 +87,6 @@ function ArchiveForm({ attachment }: { attachment: AttachmentItem }) {
   );
 }
 
-/**
- * Daftar + unggah lampiran untuk satu rekam medis.
- * File dibuka lewat Server Action (signed URL), bukan URL publik.
- */
 export function AttachmentPanel({
   recordId,
   attachments,

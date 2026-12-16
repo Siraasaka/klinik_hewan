@@ -6,8 +6,6 @@ import { getPublicClinic } from "@/lib/db/clinic";
 import { cn } from "@/lib/utils";
 import { Analytics } from "@vercel/analytics/next";
 
-// Inter + Poppins saja. Geist pernah dihapus karena variabel `--font-sans`
-// miliknya menimpa Inter (lihat docs/PERFORMA-BASELINE.md, langkah 4).
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],

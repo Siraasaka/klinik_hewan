@@ -98,8 +98,6 @@ export default async function BookingPage({
     }
   }
 
-  // 14 hari ke depan (+ tanggal pilihan bila di luar itu) dihitung sekali; pilih
-  // tanggal/jam terjadi di browser tanpa render ulang server.
   const days = Array.from({ length: 14 }, (_, index) => addDays(today, index));
   if (!days.includes(date)) days.push(date);
 
@@ -184,9 +182,6 @@ export default async function BookingPage({
   const slotNotice =
     dokter && jam && !initialSlot?.available ? "Jam tersebut tidak tersedia. Silakan pilih jam lain." : null;
 
-  // Klien yang sudah login: isi nama, nomor, dan daftar hewan otomatis.
-  // Pengunjung anonim (mayoritas) tidak punya cookie sesi; jangan panggil Auth
-  // hanya untuk menemukan bahwa tidak ada sesi (satu roundtrip per kunjungan).
   let prefill: BookingPrefill | undefined;
   if (hasAuthCookie((await cookies()).getAll())) {
     try {

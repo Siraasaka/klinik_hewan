@@ -1,13 +1,3 @@
-/**
- * Domain antrean — tanpa I/O.
- *
- * Urutan antrean: priority dulu (darurat), lalu queue_number.
- * Aloksi nomor antrean dilakukan di DB layer (src/lib/db/queue.ts)
- * dengan retry pada unique (queue_date, queue_number) — lihat komentar di sana.
- *
- * Aturan prioritas wajib true: kejang, sesak, atau perdarahan.
- * Validasi triase: rentang tanda vital sesuai CHECK di tabel vitals.
- */
 
 import { z } from "zod";
 import type { StaffRole } from "@/lib/nav";
@@ -20,7 +10,6 @@ export class QueueError extends Error {
   }
 }
 
-/** Baris antrean yang sudah ada di database (tanpa kolom yang tidak perlu). */
 export type QueueRow = {
   id: string;
   queue_number: number;
@@ -40,7 +29,6 @@ export type QueueRow = {
   doctor_name: string | null;
 };
 
-/** Urutkan antrean: darurat dulu, lalu nomor terkecil. */
 export function sortQueue(rows: readonly QueueRow[]): QueueRow[] {
   return [...rows].sort((a, b) => {
     if (a.priority !== b.priority) return a.priority ? -1 : 1;
@@ -48,13 +36,6 @@ export function sortQueue(rows: readonly QueueRow[]): QueueRow[] {
   });
 }
 
-/**
- * Satu slot panel "Sedang dilayani" di antrean. Pemeriksaan punya halaman
- * sendiri (/admin/pemeriksaan), jadi panel mendahulukan pasien yang sudah
- * dipanggil tetapi BELUM diisi tanda vital — tanpa ini pasien yang sedang
- * diperiksa menahan panel dan pasien berikutnya tidak bisa ditriase.
- * `vitalsDone` = id kunjungan yang sudah punya tanda vital.
- */
 export function selectActiveQueueRow(
   rows: readonly QueueRow[],
   vitalsDone: ReadonlySet<string> = new Set(),
@@ -68,10 +49,6 @@ export function selectActiveQueueRow(
   return null;
 }
 
-/**
- * Keluhan yang memaksa prioritas true. Pencocokan longgar (substring,
- * case-insensitive) agar staf tidak perlu tahu kata kunci tepat.
- */
 export const PRIORITY_TRIGGERS: readonly string[] = [
   "kejang",
   "sesak",
@@ -84,14 +61,12 @@ export const PRIORITY_TRIGGERS: readonly string[] = [
   "luka bakar",
 ];
 
-/** true bila keluhan mengandung gejala darurat. */
 export function requiresPriority(complaint: string | null | undefined): boolean {
   if (!complaint) return false;
   const lower = complaint.toLowerCase();
   return PRIORITY_TRIGGERS.some((trigger) => lower.includes(trigger));
 }
 
-/** Tanda vital sesuai CHECK di tabel vitals. */
 export type VitalInput = {
   temperature_c: string;
   heart_rate: string;
@@ -114,7 +89,6 @@ const vitalNumber = (min: number, max: number, message: string) =>
       message,
     );
 
-/** Tanda vital inti wajib diisi (tidak boleh kosong). */
 const requiredVital = (min: number, max: number, message: string) =>
   z
     .string()
@@ -152,7 +126,6 @@ export const triageSchema = z.object({
 
 export type TriageInput = z.output<typeof triageSchema>;
 
-/** Berat & suhu cepat dari halaman kunjungan; boleh salah satu. */
 export const quickVitalsSchema = z
   .object({
     weight_kg: vitalNumber(0.01, 200, "Berat 0,01–200 kg"),
@@ -160,7 +133,6 @@ export const quickVitalsSchema = z
   })
   .refine((v) => v.weight_kg !== null || v.temperature_c !== null, { message: "Isi berat atau suhu.", path: ["weight_kg"] });
 
-/** Validasi: prioritas wajib true bila keluhan mengandung gejala darurat. */
 export function assertPriorityRequired(complaint: string | null, priority: boolean): void {
   if (requiresPriority(complaint) && !priority) {
     throw new QueueError("Keluhan ini termasuk darurat. Tandai prioritas.");
@@ -171,12 +143,6 @@ const INTAKE_ROLES: readonly StaffRole[] = ["admin", "receptionist"];
 const CLINICAL_ROLES: readonly StaffRole[] = ["admin", "vet", "paramedic"];
 const ALL_STAFF: readonly StaffRole[] = ["admin", "receptionist", "vet", "paramedic"];
 
-/**
- * Peran minimum per transisi. "Panggil" (checked_in → triaged) boleh
- * resepsionis; triase klinis (dengan tanda vital) ditangani aksi terpisah yang
- * hanya untuk dokter/paramedis. Pemeriksaan/tindakan wajib klinis; batal,
- * bayar, dan selesai boleh resepsionis.
- */
 export function requiredRoles(from: VisitStatus, to: VisitStatus): readonly StaffRole[] {
   if (to === "triaged") return ALL_STAFF;
   if (to === "cancelled" || to === "no_show" || to === "rescheduled") return INTAKE_ROLES;
@@ -187,11 +153,6 @@ export function requiredRoles(from: VisitStatus, to: VisitStatus): readonly Staf
   return CLINICAL_ROLES;
 }
 
-/**
- * Transisi yang legal untuk peran ini. Termasuk lompatan darurat
- * checked_in → in_exam bila priority true. Hanya untuk menentukan tombol yang
- * ditampilkan; server tetap memvalidasi ulang.
- */
 export function availableTransitions(
   from: VisitStatus,
   role: StaffRole,
@@ -205,12 +166,6 @@ export function availableTransitions(
   );
 }
 
-/**
- * Transisi yang ditampilkan di halaman antrean. Pemeriksaan dan tindakan
- * (mulai periksa, lanjut ke tindakan) dijalankan dari halaman periksa;
- * antrean hanya memanggil, membatalkan, lompat darurat, dan menyelesaikan
- * pemeriksaan. Server tetap memvalidasi ulang lewat `availableTransitions`.
- */
 export function antreanTransitions(
   from: VisitStatus,
   role: StaffRole,
@@ -223,7 +178,6 @@ export function antreanTransitions(
   });
 }
 
-/** Label tombol aksi per status tujuan (bahasa Indonesia). */
 export const TRANSITION_LABEL: Record<VisitStatus, string> = {
   booked: "Pesan",
   confirmed: "Konfirmasi",

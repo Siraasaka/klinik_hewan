@@ -42,7 +42,6 @@ export type BoardingLog = {
   recorded_by_name: string | null;
 };
 
-/** Relasi many-to-one bisa dikembalikan PostgREST sebagai objek atau array. */
 function one<T>(value: T | T[] | null | undefined): T | null {
   if (Array.isArray(value)) return value[0] ?? null;
   return value ?? null;
@@ -192,7 +191,6 @@ export async function insertBoardingNote(input: BoardingNoteInput, recordedBy: s
   return data as { id: string; stay_id: string; kind: string; recorded_at: string };
 }
 
-/** Tandai hunian pulang. Hanya hunian `active` yang bisa diubah. */
 export async function dischargeStay(stayId: string, dischargedAt: string) {
   const { data, error } = await (await getSupabaseServerClient())
     .from("boarding_stays")

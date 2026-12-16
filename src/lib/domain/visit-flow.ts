@@ -1,10 +1,6 @@
 import { z } from "zod";
 import type { VisitStatus } from "@/lib/domain/visit-status";
 
-/**
- * Alur ringkas halaman kunjungan (gaya Krelos): Booking → Diperiksa → Selesai.
- * "Selesai" di sini = pemeriksaan beres (menunggu bayar ikut dihitung selesai).
- */
 export type FlowTarget = "in_exam" | "awaiting_payment";
 
 export function flowStep(status: VisitStatus): 0 | 1 | 2 {
@@ -20,10 +16,6 @@ const TO_EXAM: Partial<Record<VisitStatus, VisitStatus[]>> = {
   triaged: ["in_exam"],
 };
 
-/**
- * Urutan status legal dari `from` sampai `target`; kosong bila tidak bisa.
- * Tiap langkah tetap divalidasi server lewat aksi antrean yang sudah ada.
- */
 export function flowPath(from: VisitStatus, target: FlowTarget): VisitStatus[] {
   if (target === "in_exam") return TO_EXAM[from] ?? [];
   if (from === "in_exam" || from === "treatment") return ["awaiting_payment"];
@@ -31,7 +23,6 @@ export function flowPath(from: VisitStatus, target: FlowTarget): VisitStatus[] {
   return toExam ? [...toExam, "awaiting_payment"] : [];
 }
 
-/** Tombol utama: Mulai saat booking, Selesai saat diperiksa, kosong bila sudah selesai/batal. */
 export function flowAction(status: VisitStatus): FlowTarget | null {
   const step = flowStep(status);
   if (step === 0) return "in_exam";
@@ -39,7 +30,6 @@ export function flowAction(status: VisitStatus): FlowTarget | null {
   return null;
 }
 
-/** Booking lanjutan dari halaman kunjungan (alasan = dasar pengingat, catatan = mis. "kucing galak"). */
 export const followUpSchema = z
   .object({
     pet_id: z.string().uuid("Pilih hewan."),
@@ -53,7 +43,6 @@ export const followUpSchema = z
 
 export type FollowUpInput = z.output<typeof followUpSchema>;
 
-/** Jadwal WIB → ISO; tanggal harus hari ini atau setelahnya. */
 export function followUpSchedule(input: Pick<FollowUpInput, "date" | "time">, today: string, minutes: number) {
   if (input.date < today) throw new Error("Tanggal sudah lewat.");
   const start = new Date(`${input.date}T${input.time}:00+07:00`);

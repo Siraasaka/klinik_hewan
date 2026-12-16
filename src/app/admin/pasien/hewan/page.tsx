@@ -61,7 +61,7 @@ export default async function HewanPage({
             </div>
           ) : (
             <>
-              {/* Mobile: kartu; tabel dengan min-w 640 tidak muat di HP. */}
+              { }
               <ul className="divide-y lg:hidden">
                 {rows.map((pet, index) => (
                   <li key={pet.id} className="flex items-center gap-3 px-5 py-3">

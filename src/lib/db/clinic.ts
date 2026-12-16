@@ -30,7 +30,6 @@ function toProfile(row: Record<string, unknown>): ClinicProfile {
   };
 }
 
-/** Untuk Pengaturan (staf, lewat RLS). */
 export async function getClinicProfile(): Promise<ClinicProfile> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase.from("clinic_settings").select(COLUMNS).eq("id", 1).maybeSingle();
@@ -56,10 +55,6 @@ export async function saveClinicProfile(profile: ClinicProfile): Promise<void> {
   if (error) throw error;
 }
 
-/**
- * Untuk landing (anon). Di-cache dan disegarkan oleh updateTag saat
- * Pengaturan disimpan; null = DB belum siap, landing pakai isi bawaan.
- */
 export async function getPublicClinic(): Promise<ClinicProfile | null> {
   "use cache";
   cacheTag(CLINIC_PROFILE_TAG);

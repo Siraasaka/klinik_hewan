@@ -21,11 +21,6 @@ function path(visitId: string) {
   return `/admin/pemeriksaan/${visitId}`;
 }
 
-/**
- * Tombol Mulai/Selesai: jalankan langkah status satu per satu lewat aksi antrean
- * yang sudah ada (check-in memberi nomor antrean, transisi lain divalidasi state
- * machine + peran). Berhenti di langkah pertama yang ditolak.
- */
 export async function advanceVisitAction(visitId: string, target: FlowTarget): Promise<FormState> {
   const g = await guardStaff([...ALL_STAFF], path(visitId));
   if ("error" in g) return g.error;
@@ -56,7 +51,6 @@ export async function advanceVisitAction(visitId: string, target: FlowTarget): P
   return { ok: true };
 }
 
-/** Berat & suhu cepat. Berat otomatis masuk riwayat (trigger 0059). */
 export async function saveQuickVitalsAction(visitId: string, formData: FormData): Promise<FormState> {
   const g = await guardStaff([...CLINICAL], path(visitId));
   if ("error" in g) return g.error;
@@ -103,7 +97,6 @@ export async function saveQuickVitalsAction(visitId: string, formData: FormData)
   return { ok: true };
 }
 
-/** Pesan untuk resepsionis (catatan operasional, bukan rekam medis). */
 export async function saveReceptionNoteAction(visitId: string, note: string): Promise<FormState> {
   const g = await guardStaff([...ALL_STAFF], path(visitId));
   if ("error" in g) return g.error;
@@ -118,10 +111,6 @@ export async function saveReceptionNoteAction(visitId: string, note: string): Pr
   return { ok: true };
 }
 
-/**
- * Booking lanjutan: kunjungan baru berstatus confirmed + jadwal, untuk hewan
- * milik klien yang sama. Masuk kalender beranda dan pengingat WA H-1.
- */
 export async function createFollowUpAction(visitId: string, formData: FormData): Promise<FormState> {
   const g = await guardStaff([...ALL_STAFF], path(visitId));
   if ("error" in g) return g.error;

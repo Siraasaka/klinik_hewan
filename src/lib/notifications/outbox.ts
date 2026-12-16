@@ -1,12 +1,5 @@
 import type { NotificationProvider, SendResult } from "@/lib/providers/types";
 
-/**
- * Outbox notifikasi.
- *
- * Fitur tidak pernah mengirim WhatsApp langsung. Mereka menulis pesan ke
- * notification_outbox; worker terpisah memanggil provider. Akibatnya pesan
- * tahan restart, bisa retry, dan punya jejak audit.
- */
 
 export type OutboxStatus = "pending" | "processing" | "sent" | "failed" | "dead";
 
@@ -20,18 +13,12 @@ export type OutboxMessage = {
   status: OutboxStatus;
   attempts: number;
   maxAttempts: number;
-  /** ISO timestamp — kapan pesan boleh dicoba. */
   scheduledAt: string;
 };
 
 export type OutboxStore = {
-  /** Ambil pesan yang jatuh tempo dan tandai sebagai `processing`. */
   claim(now: string, limit: number): Promise<OutboxMessage[]>;
   markSent(id: string, providerMessageId: string, at: string): Promise<void>;
-  /**
-   * Catat kegagalan. `retryAt = null` berarti pesan dipindah ke `dead`
-   * dan tidak dicoba lagi.
-   */
   markFailed(id: string, error: string, retryAt: string | null, at: string): Promise<void>;
 };
 
@@ -41,10 +28,6 @@ export type ProcessResult = {
   dead: number;
 };
 
-/**
- * Jeda antar percobaan (detik). Setelah daftar habis, pesan dianggap mati.
- * Backoff ini menjaga agar nomor WhatsApp tidak diblokir karena spam retry.
- */
 export const RETRY_DELAYS_SECONDS = [60, 300, 900, 3600] as const;
 
 export function retryDelaySeconds(attempt: number): number | null {

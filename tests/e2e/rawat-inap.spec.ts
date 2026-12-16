@@ -18,7 +18,6 @@ test("rawat inap: catat hunian, catatan harian, lalu pulangkan", async ({ page }
   const staySheet = page.getByRole("dialog");
   await expect(page.getByRole("heading", { name: "Rawat inap baru", level: 2 })).toBeVisible();
 
-  // Pilih kandang yang belum terpakai supaya unique index tidak menolak.
   const usedKennels = await page
     .locator("tr[data-stay-id]")
     .evaluateAll((rows) => rows.map((row) => row.getAttribute("data-active-kennel") ?? ""));
@@ -75,7 +74,6 @@ test("rawat inap: catat hunian, catatan harian, lalu pulangkan", async ({ page }
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toBeHidden();
   } finally {
-    // Selalu kosongkan kandang, termasuk saat assertion di atas gagal.
     if (await stayRow.count()) {
       await stayRow.getByRole("button", { name: "Pulangkan" }).click();
       await expect(stayRow).toHaveCount(0);

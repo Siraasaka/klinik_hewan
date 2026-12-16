@@ -1,16 +1,6 @@
 import { z } from "zod";
 import { wibInputToIso } from "./scheduling";
 
-/**
- * Grooming: jadwal groomer dan transisi status.
- *
- * Status hanya boleh maju:
- *   booked → in_progress → done
- *   booked → cancelled / no_show
- *   in_progress → cancelled
- * `done`, `cancelled`, dan `no_show` bersifat terminal. Server Action wajib
- * memanggil `assertGroomingTransition`; UI hanya menyembunyikan tombol.
- */
 
 export class GroomingError extends Error {
   constructor(message: string) {
@@ -60,7 +50,6 @@ const optionalUuid = z
   .refine((value) => value === "" || z.uuid().safeParse(value).success, "Pilihan tidak valid.")
   .transform((value) => (value === "" ? null : value));
 
-/** Kosong = ikuti tarif layanan; selain itu wajib rupiah bulat. */
 const optionalRupiah = z
   .string()
   .trim()

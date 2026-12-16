@@ -23,7 +23,6 @@ import type { StaffRole } from "@/lib/nav";
 
 const PATH = "/admin/farmasi";
 
-/** Peran farmasi — sejalan dengan policy RLS drugs/drug_batches/stock_movements. */
 const PHARMACY_ROLES: readonly StaffRole[] = ["admin", "vet", "paramedic"];
 
 function inventoryMessage(error: unknown, fallback: string): string {
@@ -39,7 +38,6 @@ function inventoryMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-/** Terima stok baru: batch + pergerakan `in` dalam satu transaksi. */
 export async function receiveStockAction(
   _prev: FormState,
   formData: FormData,
@@ -106,7 +104,6 @@ export async function receiveStockAction(
   }
 }
 
-/** Penyesuaian stok (stock opname) — alasan wajib, arah +1/−1. */
 export async function adjustStockAction(
   _prev: FormState,
   formData: FormData,
@@ -183,7 +180,6 @@ export async function adjustStockAction(
   }
 }
 
-/** Ubah batas minimum stok per obat. */
 export async function updateMinStockAction(
   _prev: FormState,
   formData: FormData,

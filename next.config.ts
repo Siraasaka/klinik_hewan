@@ -1,8 +1,5 @@
 import type { NextConfig } from "next";
 
-// CSP tahap awal: Report-Only. Next menyuntikkan skrip inline untuk bootstrap,
-// jadi 'unsafe-inline' masih diperlukan; setelah laporan pelanggaran bersih,
-// ganti ke nonce di proxy.ts lalu aktifkan header enforce.
 const isDev = process.env.NODE_ENV !== "production";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 const supabaseWs = supabaseUrl.replace(/^https:/, "wss:");
@@ -30,7 +27,6 @@ const securityHeaders = [
     key: "Permissions-Policy",
     value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
   },
-  // HSTS hanya di produksi agar localhost http tidak ikut dipin.
   ...(isDev
     ? []
     : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
@@ -40,11 +36,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
-  // Lampiran rekam medis maks 10 MB; default Server Action hanya 1 MB.
   experimental: {
     serverActions: { bodySizeLimit: "12mb" },
   },
-  // Gambar profil klinik dari Supabase Storage (Pengaturan → Profil).
   images: supabaseUrl
     ? { remotePatterns: [new URL(`${supabaseUrl}/storage/v1/object/public/clinic-assets/**`)] }
     : undefined,

@@ -32,7 +32,6 @@ function intersects(a: TourRect, b: TourRect) {
   );
 }
 
-/** Urutan kandidat mengikuti posisi target: sidebar → kanan, bottom nav → atas. */
 function candidateOrder(target: TourRect, viewport: TourSize): TourPlacement[] {
   const inLeftColumn = target.left + target.width / 2 < viewport.width * 0.3;
   if (inLeftColumn) return ["right", "bottom", "top", "left"];
@@ -104,11 +103,6 @@ function fits(rect: TourRect, target: TourRect, viewport: TourSize, margin: numb
   );
 }
 
-/**
- * Pilih posisi kartu yang tidak menimpa target. Murni supaya bisa diuji tanpa DOM.
- * Bila tidak ada sisi yang muat, kartu diletakkan di sisi dengan ruang terbesar
- * dan dipendekkan (scroll internal) — target tetap tidak tertutup bila memungkinkan.
- */
 export function placeTourCard({
   target,
   card,
@@ -135,8 +129,6 @@ export function placeTourCard({
     };
   }
 
-  // Di HP kartu menempel ke tepi layar supaya menu di belakang target tetap
-  // terbaca: target di kolom kiri → tepi bawah, target di bawah 55% → tepi atas.
   if (viewport.width < 640) {
     const centerX = target.left + target.width / 2;
     const inLeftColumn = target.left + target.width < viewport.width * 0.85;
@@ -196,5 +188,4 @@ export function placeTourCard({
   };
 }
 
-/** Dipakai tes: pastikan kandidat standar tetap tersedia. */
 export const TOUR_PLACEMENT_SIDES = SIDES;

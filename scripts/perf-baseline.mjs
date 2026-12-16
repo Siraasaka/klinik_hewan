@@ -1,7 +1,3 @@
-// Baseline performa: Playwright (vital + bundle) + Lighthouse (TBT/LCP/CLS)
-// pakai sesi login yang sama. Hasil mentah: docs/PERFORMA-BASELINE.json
-// shortcut: INP lab tidak bermakna tanpa interaksi nyata, jadi TBT Lighthouse
-// dilaporkan sebagai proksi INP; upgrade bila ada data CrUX/field.
 import { chromium } from "playwright";
 import lighthouse from "lighthouse";
 import { launch as launchChrome } from "chrome-launcher";
@@ -45,7 +41,6 @@ const cookieHeader = (cookies) =>
 
 async function playwrightMetrics(page, url) {
   await page.goto(url, { waitUntil: "load", timeout: 60_000 });
-  // beri waktu hydration + request data selesai
   await page.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => {});
   return page.evaluate(async () => {
     const nav = performance.getEntriesByType("navigation")[0];

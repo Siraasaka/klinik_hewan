@@ -71,7 +71,6 @@ export type PortalBookingRequest = {
   created_at: string;
 };
 
-/** Permintaan booking milik klien yang login (belum/tidak jadi kunjungan). RPC 0060. */
 export async function listMyBookingRequests(): Promise<PortalBookingRequest[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase.rpc("my_booking_requests");
@@ -98,11 +97,6 @@ export type PortalBoardingStay = {
   logs: PortalBoardingLog[];
 };
 
-/**
- * Hunian aktif milik klien + catatan hariannya. RLS `boarding_stays_read` /
- * `boarding_logs_read` sudah membatasi ke hewan milik akun yang login, jadi
- * tidak perlu RPC atau migrasi.
- */
 export async function listPortalBoarding(): Promise<PortalBoardingStay[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase

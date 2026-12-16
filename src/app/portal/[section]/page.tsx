@@ -46,7 +46,6 @@ export default async function PortalSectionPage({
   params: Promise<{ section: string }>;
 }) {
   const { section } = await params;
-  // Riwayat digabung ke halaman Booking.
   if (section === "riwayat") redirect("/portal/booking");
   const spec = SECTIONS[section];
   if (!spec) notFound();
@@ -125,10 +124,6 @@ function BookingLine({
   );
 }
 
-/**
- * Booking klien di satu halaman: tombol booking baru, permintaan yang masih
- * menunggu persetujuan klinik, lalu riwayat (kunjungan + permintaan ditolak).
- */
 async function BookingContent({ dateTimeFormat }: { dateTimeFormat: Intl.DateTimeFormat }) {
   const [requests, visits] = await Promise.all([listMyBookingRequests(), listPortalVisits()]);
   const pending = requests.filter((request) => request.status === "pending");

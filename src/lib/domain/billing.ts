@@ -1,16 +1,3 @@
-/**
- * Domain kasir — tanpa I/O.
- *
- * ATURAN:
- * - Semua nominal integer rupiah (bigint di DB). Tidak ada float.
- * - Invoice hanya bisa dibayar bila belum void/lunas dan masih ada sisa.
- * - Pembayaran tidak boleh melebihi sisa tagihan.
- * - `paid` tidak pernah ditetapkan manual: status invoice mengikuti payments
- *   (trigger DB) dan kunjungan `paid` wajib punya invoice lunas (trigger DB).
- * - Item invoice hanya boleh diubah sebelum ada pembayaran.
- * - Nama tampilan (`label`) boleh diubah semua staf; nama asli (`description`)
- *   tidak berubah dan tetap dipakai laporan/farmasi.
- */
 
 import { z } from "zod";
 import { outstanding, toRupiah } from "./money";
@@ -82,7 +69,6 @@ export const invoiceItemUpdateSchema = invoiceItemSchema.pick({
   quantity: true,
 });
 
-/** Penjualan obat manual: obat + harga + jumlah. Stok dipotong oleh RPC. */
 export const drugSaleSchema = invoiceItemUpdateSchema.extend({
   drug_id: z.string().uuid("Obat tidak valid"),
 });
@@ -90,7 +76,6 @@ export const drugSaleSchema = invoiceItemUpdateSchema.extend({
 export type InvoiceItemInput = z.output<typeof invoiceItemSchema>;
 export type DrugSaleInput = z.output<typeof drugSaleSchema>;
 
-/** Nama tampilan item: kosong = pakai nama asli (`description`). */
 export const invoiceItemLabelSchema = z.object({
   label: z
     .string()
@@ -102,7 +87,6 @@ export const invoiceItemLabelSchema = z.object({
     }),
 });
 
-/** Nama yang tampil di struk & portal; cadangan ke nama asli. */
 export function invoiceItemDisplayName(item: {
   description: string;
   label: string | null;
@@ -116,12 +100,10 @@ export type InvoiceLike = {
   paid_amount: number;
 };
 
-/** Sisa tagihan; tidak pernah negatif. */
 export function remainingAmount(invoice: Pick<InvoiceLike, "total" | "paid_amount">): number {
   return outstanding(invoice.total, [invoice.paid_amount]);
 }
 
-/** Status invoice yang masih harus ditagih: belum lunas dan tidak dibatalkan. */
 export const UNPAID_INVOICE_STATUSES = ["draft", "issued", "partial"] as const;
 
 export type InvoiceListing = {
@@ -129,10 +111,6 @@ export type InvoiceListing = {
   created_at: string;
 };
 
-/**
- * Pencarian bebas yang aman untuk `or=()` PostgREST: buang koma/kurung/wildcard
- * yang merusak sintaks filter, rapikan spasi. Kosong = pencarian diabaikan.
- */
 export function sanitizeSearch(value: string): string {
   return value
     .replace(/[,()%*\\]/g, " ")
@@ -141,16 +119,10 @@ export function sanitizeSearch(value: string): string {
 }
 
 export type InvoiceGroups<T> = {
-  /** Invoice yang dibuat dalam rentang periode (void sudah dibuang). */
   period: T[];
-  /** Belum lunas di luar rentang — tagihan lama tidak hilang saat filter harian. */
   unpaid: T[];
 };
 
-/**
- * Bagi daftar kasir jadi dua kelompok tanpa duplikat: invoice periode berjalan,
- * lalu tunggakan dari periode lain. Invoice void tidak pernah tampil.
- */
 export function splitInvoiceRows<T extends InvoiceListing>(
   rows: readonly T[],
   range: { from: string; to: string },
@@ -167,7 +139,6 @@ export function splitInvoiceRows<T extends InvoiceListing>(
   return groups;
 }
 
-/** Urutan daftar kasir: yang belum lunas lebih dulu, lalu yang terakhir diubah. */
 export function sortForCashier<T extends { status: string; updated_at: string }>(
   invoices: readonly T[],
 ): T[] {
@@ -177,7 +148,6 @@ export function sortForCashier<T extends { status: string; updated_at: string }>
   );
 }
 
-/** Invoice bisa menerima pembayaran baru? */
 export function assertInvoicePayable(invoice: InvoiceLike): number {
   if (invoice.status === "void") {
     throw new BillingError("Invoice sudah dibatalkan.");
@@ -192,7 +162,6 @@ export function assertInvoicePayable(invoice: InvoiceLike): number {
   return remaining;
 }
 
-/** Nominal pembayaran harus > 0 dan tidak melebihi sisa. */
 export function assertPaymentAmount(amount: number, remaining: number): void {
   if (!Number.isInteger(amount) || amount <= 0) {
     throw new BillingError("Nominal pembayaran harus bilangan bulat lebih dari 0.");
@@ -204,7 +173,6 @@ export function assertPaymentAmount(amount: number, remaining: number): void {
   }
 }
 
-/** Item invoice hanya boleh diubah sebelum ada pembayaran / invoice ditutup. */
 export function assertInvoiceEditable(invoice: InvoiceLike): void {
   if (invoice.status === "paid" || invoice.status === "void") {
     throw new BillingError("Invoice yang sudah lunas/dibatalkan tidak bisa diubah.");
@@ -214,7 +182,6 @@ export function assertInvoiceEditable(invoice: InvoiceLike): void {
   }
 }
 
-/** Ringkas = struk printer thermal/HP; A4 = invoice penuh (alur Krelos). */
 export type ReceiptFormat = "58" | "80" | "a4";
 
 export type ReceiptFormatSpec = {
@@ -230,7 +197,6 @@ export const RECEIPT_FORMATS: Record<ReceiptFormat, ReceiptFormatSpec> = {
   a4: { key: "a4", label: "A4", widthMm: 210, pageSize: "A4" },
 };
 
-/** Format tidak dikenal → 58 mm (printer kasir default). Tautan lama `a5` dibuka sebagai A4. */
 export function parseReceiptFormat(value: string | undefined | null): ReceiptFormat {
   if (value === "a5") return "a4";
   return value === "80" || value === "a4" ? value : "58";

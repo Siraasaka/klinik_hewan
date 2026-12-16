@@ -13,7 +13,6 @@ const GREETING: Message = {
   text: "Halo! Mau tanya apa? Pilih pertanyaan di bawah ya.",
 };
 
-/** Tanya jawab dalam bentuk kartu chat: klik pertanyaan, klinik membalas. */
 export function FaqChat({ items }: { items: FaqItem[] }) {
   const [messages, setMessages] = useState<Message[]>([GREETING]);
   const [asked, setAsked] = useState<string[]>([]);
@@ -28,7 +27,6 @@ export function FaqChat({ items }: { items: FaqItem[] }) {
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  // Pertanyaan muncul dulu, lalu klinik "mengetik" sebentar sebelum menjawab.
   function ask(item: FaqItem) {
     setAsked((list) => [...list, item.q]);
     setMessages((list) => [...list, { from: "kamu", text: item.q }]);

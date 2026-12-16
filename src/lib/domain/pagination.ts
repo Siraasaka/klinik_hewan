@@ -1,6 +1,5 @@
 export const PAGE_SIZE = 20;
 
-/** `?page=` yang tidak valid atau melewati batas dikembalikan ke halaman yang aman. */
 export function parsePage(value: string | undefined, totalPages: number): number {
   const parsed = Number.parseInt(value ?? "1", 10);
   const last = Math.max(totalPages, 1);
@@ -8,10 +7,6 @@ export function parsePage(value: string | undefined, totalPages: number): number
   return Math.min(parsed, last);
 }
 
-/**
- * Nomor halaman yang ditampilkan: selalu halaman pertama & terakhir, tetangga
- * halaman aktif, dan elipsis bila ada lompatan.
- */
 export function pageWindow(
   current: number,
   totalPages: number,

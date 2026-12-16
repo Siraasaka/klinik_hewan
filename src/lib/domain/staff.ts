@@ -6,7 +6,6 @@ export type CreatableRole = (typeof CREATABLE_ROLES)[number];
 const fullName = z.string().trim().min(2, "Nama minimal 2 karakter").max(120);
 const role = z.enum(CREATABLE_ROLES, { message: "Pilih peran" });
 
-/** Undang pegawai: admin cukup isi nama, peran, email. Sisanya diisi belakangan. */
 export const inviteStaffSchema = z.object({
   full_name: fullName,
   role,

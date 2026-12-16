@@ -49,7 +49,6 @@ const STEPS: readonly TourStep[] = [
   navStep("/portal/akun", "Akun", "Ubah profil dan nomor kontak Anda."),
 ];
 
-/** Putar ulang tur dari header portal (hanya di beranda). */
 export function ClientTourButton() {
   const pathname = usePathname();
   if (pathname !== "/portal") return null;

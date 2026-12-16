@@ -1,10 +1,6 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 import type { PrescriptionItemDraftInput } from "@/lib/domain/prescription";
 
-/**
- * Satu-satunya lapisan akses database untuk resep.
- * Semua query memakai cookie sesi sehingga RLS staf ikut berlaku.
- */
 
 export type PrescriptionRow = {
   id: string;
@@ -36,7 +32,6 @@ export type PrescriptionItemRow = {
   created_at: string;
 };
 
-/** Baca resep untuk satu kunjungan. */
 export async function listPrescriptionsByVisit(visitId: string): Promise<PrescriptionRow[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -51,7 +46,6 @@ export async function listPrescriptionsByVisit(visitId: string): Promise<Prescri
   return (data ?? []) as unknown as PrescriptionRow[];
 }
 
-/** Baca satu resep. */
 export async function getPrescription(id: string): Promise<PrescriptionRow | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -66,7 +60,6 @@ export async function getPrescription(id: string): Promise<PrescriptionRow | nul
   return (data as PrescriptionRow | null) ?? null;
 }
 
-/** Baca item resep. */
 export async function listPrescriptionItems(prescriptionId: string): Promise<PrescriptionItemRow[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -81,7 +74,6 @@ export async function listPrescriptionItems(prescriptionId: string): Promise<Pre
   return (data ?? []) as unknown as PrescriptionItemRow[];
 }
 
-/** Baca satu item resep. */
 export async function getPrescriptionItem(id: string): Promise<PrescriptionItemRow | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -96,7 +88,6 @@ export async function getPrescriptionItem(id: string): Promise<PrescriptionItemR
   return (data as PrescriptionItemRow | null) ?? null;
 }
 
-/** Baca obat aktif untuk dropdown. */
 export type DrugRow = {
   id: string;
   name: string;
@@ -119,7 +110,6 @@ export async function listActiveDrugs(): Promise<DrugRow[]> {
   return (data ?? []) as unknown as DrugRow[];
 }
 
-/** Insert resep baru (status draft). Hanya dokter. */
 export async function insertPrescription(input: {
   visit_id: string;
   pet_id: string;
@@ -138,7 +128,6 @@ export async function insertPrescription(input: {
   return (data as { id: string }).id;
 }
 
-/** Insert item resep. Hanya dokter. */
 export async function insertPrescriptionItem(
   input: PrescriptionItemDraftInput & { prescription_id: string; drug_name_snapshot: string },
 ): Promise<string> {
@@ -153,7 +142,6 @@ export async function insertPrescriptionItem(
   return (data as { id: string }).id;
 }
 
-/** Update status resep (mis. draft → final). Hanya dokter. */
 export async function updatePrescriptionStatus(
   prescriptionId: string,
   status: "final" | "dispensed" | "cancelled",
@@ -167,7 +155,6 @@ export async function updatePrescriptionStatus(
   if (error) throw error;
 }
 
-/** Satu alokasi batch pada dispense FIFO. */
 export type DispenseAllocation = {
   drug_id: string;
   batch_id: string;
@@ -181,13 +168,6 @@ export type DispenseResult = {
   allocations: DispenseAllocation[];
 };
 
-/**
- * Serahkan resep final + potong stok FIFO.
- *
- * Seluruh pekerjaan (validasi status, pemotongan stok per batch, update status)
- * berjalan di dalam satu fungsi DB `dispense_prescription` sehingga atomik.
- * Fungsi DB menolak peran selain dokter/paramedis aktif.
- */
 export async function dispensePrescription(prescriptionId: string): Promise<DispenseResult> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase.rpc("dispense_prescription", {
@@ -198,7 +178,6 @@ export async function dispensePrescription(prescriptionId: string): Promise<Disp
   return data as DispenseResult;
 }
 
-/** Update item resep (mis. approve dosis). Hanya dokter. */
 export async function updatePrescriptionItem(
   itemId: string,
   input: {
@@ -221,7 +200,6 @@ export async function updatePrescriptionItem(
   if (error) throw error;
 }
 
-/** Baca detail kunjungan untuk validasi resep. */
 export type VisitForPrescription = {
   id: string;
   status: string;
@@ -241,7 +219,6 @@ export async function getVisitForPrescription(visitId: string): Promise<VisitFor
   return (data as VisitForPrescription | null) ?? null;
 }
 
-/** Baca hewan untuk nama dan berat (untuk kalkulasi dosis). */
 export type PetForPrescription = {
   id: string;
   name: string;

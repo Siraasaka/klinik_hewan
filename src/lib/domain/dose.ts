@@ -1,31 +1,17 @@
-/**
- * Kalkulator dosis.
- *
- * ATURAN MEDIS: hasil fungsi ini adalah **saran**, bukan keputusan.
- * UI wajib meminta dokter menyetujui dosis sebelum masuk ke resep.
- * Nilai yang disimpan ke rekam medis adalah `approvedDose`, bukan `suggested`.
- */
 
 export const MAX_SANE_WEIGHT_KG = 200;
 export const MIN_SANE_WEIGHT_KG = 0.1;
 
 export type DoseInput = {
-  /** Berat badan pasien dalam kg. */
   weightKg: number;
-  /** Dosis dalam mg per kg berat badan. */
   mgPerKg: number;
-  /** Konsentrasi sediaan (mg/ml). Bila kosong, hasil ml = null. */
   concentrationMgPerMl?: number;
-  /** Batas maksimum dosis sekali pemberian (mg). */
   maxSingleDoseMg?: number;
 };
 
 export type DoseResult = {
-  /** Total dosis dalam mg, dibulatkan 2 desimal. */
   mg: number;
-  /** Volume dalam ml bila konsentrasi diketahui. */
   ml: number | null;
-  /** True bila dosis dipotong oleh maxSingleDoseMg. */
   cappedByMax: boolean;
 };
 

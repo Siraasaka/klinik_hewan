@@ -37,7 +37,6 @@ const twoDecimals = (value: number) =>
     maximumFractionDigits: 2,
   });
 
-/** Sumbu Y dengan langkah bulat (0,2 / 0,5 / 1 kg) supaya label rapi. */
 function niceScale(min: number, max: number) {
   const span = Math.max(max - min, 0.1);
   const rawStep = span / 3;
@@ -55,7 +54,6 @@ function niceScale(min: number, max: number) {
   return { low: Number(low.toFixed(2)), high: Number(high.toFixed(2)), ticks };
 }
 
-/** Isi grafik recharts; dibungkus `weight-chart.tsx` dengan dynamic import. */
 export default function WeightChartImpl({ points }: { points: WeightPoint[] }) {
   const values = points.map((point) => point.kg);
   const { low, high, ticks } = niceScale(

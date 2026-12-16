@@ -3,7 +3,6 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { DONUT_COLORS, type RevenueDonutSlice } from "./revenue-donut";
 
-/** Isi donut recharts; dibungkus `revenue-donut.tsx` dengan dynamic import. */
 export default function RevenueDonutImpl({
   data,
   center,

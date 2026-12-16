@@ -1,13 +1,5 @@
 import { defineConfig, devices } from "playwright/test";
 
-/**
- * E2E memakai Supabase live dari `.env.local` (bukan mode demo).
- * Jalankan: `npm run test:e2e`
- *
- * Server dev dipakai ulang bila sudah berjalan; bila belum, Playwright yang
- * menyalakannya. Timeout longgar karena `next dev` mengompilasi halaman saat
- * pertama dibuka.
- */
 export default defineConfig({
   testDir: "tests/e2e",
   timeout: 240_000,
@@ -24,8 +16,6 @@ export default defineConfig({
     locale: "id-ID",
     timezoneId: "Asia/Jakarta",
   },
-  // E2E_BROWSER_CHANNEL=msedge memakai Edge yang sudah terpasang di Windows
-  // (tanpa `npx playwright install`).
   projects: [
     {
       name: "chromium",

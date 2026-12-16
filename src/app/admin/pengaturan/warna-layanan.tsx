@@ -9,7 +9,6 @@ import { saveServiceColorsAction } from "./actions";
 
 const KEYS = Object.keys(SERVICE_CATEGORIES) as ServiceCategory[];
 
-/** Warna kotak kunjungan di beranda, per kategori layanan. */
 export function WarnaLayanan({ initial }: { initial: Record<ServiceCategory, string> }) {
   const [colors, setColors] = useState(initial);
   const [pending, start] = useTransition();

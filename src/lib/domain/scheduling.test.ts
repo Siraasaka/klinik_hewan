@@ -29,7 +29,6 @@ import {
 const VET = "33333333-3333-4333-8333-333333333333";
 const OTHER_VET = "44444444-4444-4444-8444-444444444444";
 
-/** 23 Nov 2026 = Senin. */
 const MONDAY = "2026-11-23";
 const TUESDAY = "2026-11-24";
 
@@ -74,7 +73,6 @@ describe("tanggal & jam", () => {
       from: "2026-11-01T00:00:00+07:00",
       to: "2026-12-01T00:00:00+07:00",
     });
-    // Desember lintas tahun.
     expect(periodRange("month", "2026-12")).toEqual({
       from: "2026-12-01T00:00:00+07:00",
       to: "2027-01-01T00:00:00+07:00",
@@ -90,7 +88,6 @@ describe("tanggal & jam", () => {
     expect(() => periodRange("month", "2026-13")).toThrow(SchedulingError);
     expect(() => periodRange("month", "2026-11-23")).toThrow(SchedulingError);
     expect(() => periodRange("year", "2026-11")).toThrow(SchedulingError);
-    // Arithmetika tahun 0026 menghasilkan "27-01-01" — harus ditolak, bukan 500.
     expect(() => periodRange("year", "0026")).toThrow(SchedulingError);
     expect(() => periodRange("month", "0026-12")).toThrow(SchedulingError);
   });
@@ -110,14 +107,13 @@ describe("tanggal & jam", () => {
   });
 
   it("menghitung hari ini menurut jam klinik", () => {
-    // 23 Nov 2026 20:00 UTC = 24 Nov 2026 03:00 WIB.
     expect(todayWib(new Date("2026-11-23T20:00:00Z"))).toBe("2026-11-24");
     expect(todayWib(new Date("2026-11-23T10:00:00Z"))).toBe("2026-11-23");
   });
 });
 
 describe("jendela booking", () => {
-  const now = new Date("2026-11-23T03:00:00Z"); // 23 Nov 2026 10:00 WIB
+  const now = new Date("2026-11-23T03:00:00Z");
 
   it("menerima hari ini dan tanggal di masa depan yang wajar", () => {
     expect(() => assertBookableDate("2026-11-23", now)).not.toThrow();
@@ -181,7 +177,6 @@ describe("perhitungan slot", () => {
       date: MONDAY,
       rules: rules(),
       occupied: [
-        // Steril 90 menit: memakan tiga slot 30 menit.
         {
           doctor_id: VET,
           start: "2026-11-23T09:00:00+07:00",
@@ -375,9 +370,7 @@ describe("bantuan waktu WIB", () => {
   });
 
   it("mengembalikan instant ke tampilan WIB", () => {
-    // 02:30 UTC = 09:30 WIB pada hari yang sama.
     expect(isoToWibInput("2026-11-24T02:30:00Z")).toBe("2026-11-24T09:30");
-    // 20:00 UTC = 03:00 WIB keesokan harinya.
     expect(wibDate("2026-11-24T20:00:00Z")).toBe("2026-11-25");
     expect(wibClock("2026-11-24T02:30:00Z")).toBe("09:30");
     expect(wibRange("2026-11-24T02:30:00Z", "2026-11-24T03:00:00Z")).toBe("09:30–10:00");

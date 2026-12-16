@@ -65,11 +65,6 @@ import {
 
 const PATH = "/admin/pemeriksaan";
 
-/**
- * Buat rekam medis baru (atau revisi).
- * Dokter & admin — guard peran ini sejalan dengan policy RLS `medical_records_write`.
- * Status kunjungan harus memungkinkan. Append-only: revisi = baris baru dengan supersedes_id.
- */
 export async function createMedicalRecordAction(
   _prev: FormState,
   formData: FormData,
@@ -167,10 +162,6 @@ export async function createMedicalRecordAction(
 
 const ARCHIVE_PATH = "/admin/medis";
 
-/**
- * Ubah rekam medis dari menu Rekam medis: simpan sebagai versi baru
- * (supersedes_id) dengan catatan perubahan wajib. Versi lama tetap utuh.
- */
 export async function amendMedicalRecordAction(
   _prev: FormState,
   formData: FormData,
@@ -212,7 +203,6 @@ export async function amendMedicalRecordAction(
     return { ok: false, message: "Total lampiran maksimal 10 MB per simpan." };
   }
 
-  // Versi baru harus ada dulu: policy storage mensyaratkan record id di path.
   const newId = crypto.randomUUID();
   try {
     await insertMedicalRecord({
@@ -276,7 +266,6 @@ export async function amendMedicalRecordAction(
   redirect(`${ARCHIVE_PATH}/${newId}${attachmentFailed ? "?lampiran=gagal" : ""}`);
 }
 
-/** Arsipkan (soft delete) versi terbaru rekam medis. Hanya admin; alasan wajib. */
 export async function archiveMedicalRecordAction(recordId: string, formData: FormData): Promise<void> {
   const g = await guardStaff(["admin"], ARCHIVE_PATH);
   if ("error" in g) return;
@@ -300,7 +289,6 @@ export async function archiveMedicalRecordAction(recordId: string, formData: For
   redirect(ARCHIVE_PATH);
 }
 
-/** Pulihkan rekam medis dari arsip. Hanya admin. */
 export async function restoreMedicalRecordAction(recordId: string): Promise<void> {
   const g = await guardStaff(["admin"], ARCHIVE_PATH);
   if ("error" in g) return;
@@ -321,10 +309,6 @@ export async function restoreMedicalRecordAction(recordId: string): Promise<void
   revalidatePath(ARCHIVE_PATH, "layout");
 }
 
-/**
- * Tambah diagnosis ke rekam medis.
- * Dokter & admin — sejalan dengan policy RLS `diagnoses_insert`.
- */
 export async function createDiagnosisAction(
   _prev: FormState,
   formData: FormData,
@@ -378,11 +362,6 @@ export async function createDiagnosisAction(
   }
 }
 
-/**
- * Tambah tindakan ke rekam medis.
- * Dokter, admin & paramedis — sejalan dengan policy RLS `treatments_insert`.
- * Tindakan yang menyebut alergen aktif wajib dikonfirmasi eksplisit.
- */
 export async function createTreatmentAction(
   _prev: FormState,
   formData: FormData,
@@ -458,10 +437,6 @@ export async function createTreatmentAction(
   }
 }
 
-/**
- * Buat resep baru (status draft).
- * Dokter & admin.
- */
 export async function createPrescriptionAction(
   _prev: FormState,
   formData: FormData,
@@ -513,10 +488,6 @@ export async function createPrescriptionAction(
   }
 }
 
-/**
- * Tambah item ke resep draft.
- * Dokter & admin. Sistem tidak menghitung saran dosis; dokter/admin wajib approve.
- */
 export async function addPrescriptionItemAction(
   _prev: FormState,
   formData: FormData,
@@ -549,7 +520,6 @@ export async function addPrescriptionItemAction(
     duration_days: Number(text(formData, "duration_days")),
     quantity: Number(text(formData, "quantity")),
     instructions: text(formData, "instructions") || null,
-    // approved_dose_mg & approved_dose_ml dikosongkan dulu; dokter approve nanti
     approved_dose_mg: undefined,
     approved_dose_ml: undefined,
   });
@@ -562,7 +532,6 @@ export async function addPrescriptionItemAction(
     });
   }
 
-  // Peringatan alergi juga ditegakkan di server, bukan hanya UI.
   const allergies = await getActiveAllergies(prescription.pet_id);
   const allergyConflicts = findDrugAllergyConflicts(allergies, drug);
   const allergyConfirmed = text(formData, "confirm_allergy") === "true";
@@ -574,8 +543,6 @@ export async function addPrescriptionItemAction(
     });
   }
 
-  // Tidak ada kolom dosis mg/kg pada master obat, jadi sistem TIDAK menghitung saran.
-  // Dokter mengisi approved_dose_mg secara eksplisit (dosis adalah keputusan dokter).
   try {
     const itemId = await insertPrescriptionItem({
       prescription_id: prescriptionId,
@@ -614,11 +581,6 @@ export async function addPrescriptionItemAction(
   }
 }
 
-/**
- * Setujui dosis item resep (dokter/admin mengisi approved_dose_mg).
- * Dosis yang sudah disetujui bersifat tetap (koreksi = item/resep baru).
- * Memicu trigger DB check_dose_approver & prescription_items_append_only.
- */
 export async function approvePrescriptionItemAction(
   _prev: FormState,
   formData: FormData,
@@ -682,7 +644,6 @@ export async function approvePrescriptionItemAction(
     return { ok: true, message: "Dosis disetujui." };
   } catch (error) {
     console.error("[prescription_item.approve]", error);
-    // Tangkap error trigger DB (check_violation / restrict_violation)
     if (
       error instanceof Error &&
       (error.message.includes("check_violation") || error.message.includes("restrict_violation"))
@@ -693,10 +654,6 @@ export async function approvePrescriptionItemAction(
   }
 }
 
-/**
- * Finalkan resep (draft → final).
- * Dokter & admin. Memicu trigger DB require_approved_doses.
- */
 export async function finalizePrescriptionAction(
   _prev: FormState,
   formData: FormData,
@@ -718,9 +675,7 @@ export async function finalizePrescriptionAction(
     throw error;
   }
 
-  // Validasi domain: item tidak kosong & semua approved
   const items = await listPrescriptionItems(prescriptionId);
-  // Map DB rows to domain draft input type (approved_dose_mg is optional in draft)
   const domainItems: PrescriptionItemDraftInput[] = items.map((item) => ({
     drug_id: item.drug_id,
     calculated_dose_mg: item.calculated_dose_mg,
@@ -763,10 +718,6 @@ export async function finalizePrescriptionAction(
   }
 }
 
-/**
- * Serahkan resep final (final → dispensed) oleh dokter/paramedis.
- * Stok dipotong FIFO di DB lewat ledger `stock_movements` dalam satu transaksi.
- */
 export async function dispensePrescriptionAction(
   _prev: FormState,
   formData: FormData,
@@ -817,7 +768,6 @@ export async function dispensePrescriptionAction(
   } catch (error) {
     console.error("[prescription.dispense]", error);
     const message = error instanceof Error ? error.message : "";
-    // Teruskan pesan stok/status dari fungsi DB agar petugas tahu penyebabnya.
     if (/stok|stock|final|dispensed|peran|privilege/i.test(message)) {
       return fail(PATH, { ok: false, message });
     }
@@ -827,7 +777,6 @@ export async function dispensePrescriptionAction(
 
 const ATTACHMENT_BUCKET = "medical-attachments";
 
-/** Unggah satu file ke bucket privat. Melempar error agar pemanggil bisa menangani. */
 async function putAttachmentFile(storagePath: string, file: File): Promise<void> {
   const supabase = await getSupabaseServerClient();
   const { error } = await supabase.storage
@@ -836,10 +785,6 @@ async function putAttachmentFile(storagePath: string, file: File): Promise<void>
   if (error) throw error;
 }
 
-/**
- * Unggah lampiran rekam medis (D3). Admin/dokter/paramedis, maks 10 MB.
- * File disimpan di bucket privat; baris DB hanya dibuat setelah upload berhasil.
- */
 export async function uploadAttachmentAction(
   _prev: FormState,
   formData: FormData,
@@ -921,7 +866,6 @@ export async function uploadAttachmentAction(
   return { ok: true, message: "Lampiran diunggah." };
 }
 
-/** Unduh lampiran lewat signed URL berumur pendek. Tidak pernah getPublicUrl. */
 export async function downloadAttachmentAction(
   _prev: FormState,
   formData: FormData,
@@ -953,7 +897,6 @@ export async function downloadAttachmentAction(
   redirect(data.signedUrl);
 }
 
-/** Arsipkan lampiran (soft delete, file tetap di storage). Admin saja. */
 export async function archiveAttachmentAction(
   _prev: FormState,
   formData: FormData,

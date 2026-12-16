@@ -1,4 +1,3 @@
-// Kerangka saat data portal klien masih diambil (navigasi antar menu).
 export default function PortalLoading() {
   return (
     <div

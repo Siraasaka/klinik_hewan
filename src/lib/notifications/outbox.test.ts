@@ -80,7 +80,6 @@ describe("processOutbox", () => {
 
     expect(result).toEqual({ sent: 0, retried: 1, dead: 0 });
     expect(store.failed[0].error).toBe("worker mati");
-    // Percobaan pertama → tunggu 60 detik.
     expect(store.failed[0].retryAt).toBe("2026-11-20T10:01:00.000Z");
   });
 
@@ -91,7 +90,6 @@ describe("processOutbox", () => {
       provider: provider(async () => ({ providerMessageId: "", status: "failed", error: "nomor invalid" })),
       now: NOW,
     });
-    // attempts 2 → percobaan ke-3 → 900 detik.
     expect(store.failed[0].retryAt).toBe("2026-11-20T10:15:00.000Z");
   });
 

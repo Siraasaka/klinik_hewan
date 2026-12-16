@@ -1,16 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
-/**
- * Tujuan tautan email Supabase dengan `?code=` (PKCE, template bawaan).
- *
- * Tautan `?token_hash=` (template kustom) tidak sampai ke sini: proxy
- * mengalihkannya ke /auth/konfirmasi, tempat verifikasi terjadi lewat tombol.
- *
- * Penukaran `code` hanya berhasil di browser yang sama tempat daftar/minta reset
- * (butuh cookie verifier). Email sudah dikonfirmasi Supabase sebelum redirect ke
- * sini, jadi kalau penukaran gagal (beda browser) cukup minta pengguna masuk.
- */
 export async function GET(request: NextRequest) {
   const url = request.nextUrl;
   const code = url.searchParams.get("code");

@@ -181,7 +181,6 @@ export function TimeOffForm({ doctors }: { doctors: DoctorOption[] }) {
   );
 }
 
-/** Tombol aksi satu baris tabel; pesan galat tampil tepat di bawahnya. */
 export function RowAction({
   action,
   fields,
@@ -194,7 +193,6 @@ export function RowAction({
   fields: Record<string, string>;
   label: string;
   variant?: React.ComponentProps<typeof Button>["variant"];
-  /** Bila diisi, tombol tampil ikon saja; label dipakai untuk pembaca layar. */
   icon?: ReactNode;
   children?: ReactNode;
 }) {
@@ -235,7 +233,6 @@ export function ToggleScheduleButton({
   id: string;
   active: boolean;
   label: string;
-  /** Ikon saja — dipakai di sel grid mingguan yang sempit. */
   compact?: boolean;
 }) {
   return (

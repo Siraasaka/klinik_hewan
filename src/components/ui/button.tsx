@@ -55,9 +55,6 @@ function Button({
     asChild?: boolean
   }) {
   const Comp = asChild ? Slot.Root : "button"
-  // Umpan balik global: tombol submit yang diklik langsung menampilkan putaran
-  // selama form diproses. Di form multi-tombol hanya tombol (name/value) yang
-  // diklik yang berputar; tombol lain cukup dinonaktifkan.
   const { pending, data } = useFormStatus()
   const isSubmit = !asChild && props.type !== "button" && props.type !== "reset"
   const busy =

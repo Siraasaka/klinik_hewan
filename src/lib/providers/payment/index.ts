@@ -4,10 +4,6 @@ import { StaticQrisPaymentProvider } from "./qris-static";
 
 let cached: PaymentProvider | null = null;
 
-/**
- * Satu-satunya pintu masuk ke provider pembayaran.
- * Menambah Midtrans/Xendit = buat adapter baru + daftarkan di sini.
- */
 export function getPaymentProvider(): PaymentProvider {
   if (cached) return cached;
 

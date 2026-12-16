@@ -76,7 +76,6 @@ function FormAlert({ state }: { state: FormState }) {
   );
 }
 
-/** Banner peringatan alergi berat. */
 export function SevereAllergyBanner({ allergens }: { allergens: string[] }) {
   if (allergens.length === 0) return null;
   return (
@@ -98,7 +97,6 @@ export function SevereAllergyBanner({ allergens }: { allergens: string[] }) {
   );
 }
 
-/** Form SOAP untuk dokter. */
 export function SoapForm({
   visitId,
   petName,
@@ -187,10 +185,6 @@ export function SoapForm({
   );
 }
 
-/**
- * Ubah rekam medis dari menu Rekam medis. Disimpan sebagai versi baru;
- * catatan perubahan wajib supaya riwayat versi bisa dibaca.
- */
 export function AmendRecordForm({
   record,
 }: {
@@ -299,7 +293,6 @@ export function AmendRecordForm({
   );
 }
 
-/** Form diagnosis — hanya dokter. */
 export function DiagnosisForm({
   medicalRecordId,
   recordIndex,
@@ -362,7 +355,6 @@ export function DiagnosisForm({
   );
 }
 
-/** Form tindakan — dokter & paramedis. */
 export function TreatmentForm({
   medicalRecordId,
   recordIndex,
@@ -428,7 +420,6 @@ export function TreatmentForm({
   );
 }
 
-/** Daftar diagnosis untuk satu rekam medis. */
 export function DiagnosisList({
   diagnoses,
   medicalRecordId,
@@ -473,7 +464,6 @@ export function DiagnosisList({
   );
 }
 
-/** Daftar tindakan untuk satu rekam medis. */
 export function TreatmentList({
   treatments,
   medicalRecordId,
@@ -519,7 +509,6 @@ export function TreatmentList({
   );
 }
 
-/** Kartu satu rekam medis (termasuk revisi). */
 export function MedicalRecordCard({
   record,
   recordIndex,
@@ -652,7 +641,6 @@ export function MedicalRecordCard({
   );
 }
 
-/** Badge status resep. */
 function PrescriptionStatusBadge({ status }: { status: string }) {
   const variants: Record<string, string> = {
     draft: "bg-muted text-muted-foreground",
@@ -673,7 +661,6 @@ function PrescriptionStatusBadge({ status }: { status: string }) {
   );
 }
 
-/** Form buat resep baru (hanya dokter). */
 export function PrescriptionForm({
   visitId,
   petName,
@@ -714,7 +701,6 @@ export function PrescriptionForm({
   );
 }
 
-/** Form tambah item resep (hanya dokter, resep draft). */
 export function PrescriptionItemForm({
   prescriptionId,
   drugs,
@@ -859,7 +845,6 @@ export function PrescriptionItemForm({
   );
 }
 
-/** Form approve dosis untuk satu item — pakai useActionState biar Server Action compatible. */
 function ApproveDoseForm({ itemId }: { itemId: string }) {
   const [state, action, pending] = useActionState(approvePrescriptionItemAction, INITIAL);
 
@@ -898,7 +883,6 @@ function ApproveDoseForm({ itemId }: { itemId: string }) {
   );
 }
 
-/** Item resep yang sudah ditambahkan — dengan tombol approve dosis. */
 export function PrescriptionItemCard({
   item,
   canApprove,
@@ -918,7 +902,6 @@ export function PrescriptionItemCard({
 }) {
 
   if (!canApprove && item.approved_dose_mg !== null) {
-    // Sudah diapprove, tampilkan read-only
     return (
       <Card className="bg-success/5 border-success/20">
         <CardContent className="pt-3 pb-3">
@@ -983,7 +966,6 @@ export function PrescriptionItemCard({
   );
 }
 
-/** Daftar item resep untuk satu resep. */
 export function PrescriptionItemList({
   items,
   prescriptionStatus,
@@ -1024,7 +1006,6 @@ export function PrescriptionItemList({
   );
 }
 
-/** Form dispense — dokter & paramedis, resep final. Stok dipotong FIFO di DB. */
 function DispenseForm({ prescriptionId }: { prescriptionId: string }) {
   const [state, action, pending] = useActionState(dispensePrescriptionAction, INITIAL);
 
@@ -1046,7 +1027,6 @@ function DispenseForm({ prescriptionId }: { prescriptionId: string }) {
   );
 }
 
-/** Kartu resep utuh (header + item + tombol finalkan/dispense). */
 export function PrescriptionCard({
   prescription,
   items,

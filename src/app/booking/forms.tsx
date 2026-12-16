@@ -15,7 +15,6 @@ import { createBookingAction, type BookingFormState } from "./actions";
 
 const INITIAL: BookingFormState = { ok: false };
 
-/** Data akun klien yang sedang login, untuk mengisi form otomatis. */
 export type BookingPrefill = {
   ownerName: string;
   phone: string;

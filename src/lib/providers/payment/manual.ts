@@ -6,12 +6,6 @@ import {
   type PaymentProvider,
 } from "../types";
 
-/**
- * Pembayaran manual: tunai atau transfer yang dikonfirmasi kasir di aplikasi.
- *
- * Provider ini tidak punya webhook dan tidak menyimpan status —
- * sumber kebenaran status ada di tabel `payments` milik kita.
- */
 export class ManualPaymentProvider implements PaymentProvider {
   readonly id = "manual" as const;
 

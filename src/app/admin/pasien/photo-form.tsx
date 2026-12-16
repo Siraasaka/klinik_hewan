@@ -9,7 +9,6 @@ import { uploadProfilePhotoAction } from "./actions";
 
 const INITIAL: FormState = { ok: false };
 
-/** Form unggah/ganti foto profil klien atau hewan (maks 5 MB, JPEG/PNG/WebP). */
 export function ProfilePhotoForm({
   kind,
   entityId,

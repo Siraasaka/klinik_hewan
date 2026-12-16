@@ -26,7 +26,6 @@ const dateFormat = new Intl.DateTimeFormat("id-ID", {
 });
 const fmtDate = (iso: string) => dateFormat.format(new Date(`${iso}T00:00:00Z`));
 
-/** Tarif yang berlaku hari ini (baris terbaru yang sudah mulai dan belum ditutup). */
 function currentPrice(row: ServiceRow): PriceRow | undefined {
   const today = todayWib();
   return row.prices.find((p) => p.valid_from <= today && (p.valid_to === null || p.valid_to >= today));
@@ -70,7 +69,7 @@ export function LayananTab({ initial: rows }: { initial: ServiceRow[] }) {
 
       <Card>
         <CardContent className="px-0">
-          {/* Desktop: tabel */}
+          { }
           <table className="hidden w-full text-sm md:table">
             <thead className="text-muted-foreground text-left">
               <tr className="border-b">
@@ -114,7 +113,7 @@ export function LayananTab({ initial: rows }: { initial: ServiceRow[] }) {
             </tbody>
           </table>
 
-          {/* HP: daftar ringkas */}
+          { }
           <ul className="divide-y md:hidden">
             {rows.map((row) => {
               const price = currentPrice(row);

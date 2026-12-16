@@ -20,7 +20,6 @@ import { FollowUpSheet, type FollowUpOptions } from "./booking-lanjutan";
 
 const STEPS = ["Booking", "Diperiksa", "Selesai"];
 
-/** Alur Booking → Diperiksa → Selesai + tombol utama. Di HP tombol menempel di bawah. */
 export function VisitFlow({
   visitId,
   status,
@@ -124,7 +123,6 @@ export function VisitFlow({
 
 const fmtKg = (n: number) => n.toLocaleString("id-ID", { maximumFractionDigits: 2 });
 
-/** Angka besar berat & suhu; pensil = ubah langsung. */
 export function VitalTiles({
   visitId,
   weight,
@@ -232,7 +230,6 @@ type Notes = { subjective: string; objective: string; assessment: string; plan: 
 
 const IDLE: FormState = { ok: false };
 
-/** Catatan pemeriksaan: tampil sebagai daftar polos, Ubah = form. Simpan = versi baru rekam medis. */
 export function VisitNotes({
   visitId,
   recordId,
@@ -362,7 +359,6 @@ export function VisitNotes({
   );
 }
 
-/** Pesan untuk resepsionis: ketuk untuk menulis, simpan inline. */
 export function ReceptionNote({ visitId, initial }: { visitId: string; initial: string | null }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(initial ?? "");

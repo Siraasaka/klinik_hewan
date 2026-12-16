@@ -28,11 +28,9 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
 }
 
-/** Tambah (id null) atau ubah layanan. */
 export async function saveServiceAction(id: string | null, formData: FormData): Promise<FormState> {
   const g = await guardStaff([...ROLES], PATH);
   if ("error" in g) return g.error;
-  // Respons action harus lewat fase render (lihat `fail` di lib/action) dan data tabel ikut segar.
   revalidatePath(PATH);
 
   const parsed = serviceSchema.safeParse({
@@ -67,7 +65,6 @@ export async function saveServiceAction(id: string | null, formData: FormData): 
 export async function setServiceActiveAction(id: string, active: boolean): Promise<FormState> {
   const g = await guardStaff([...ROLES], PATH);
   if ("error" in g) return g.error;
-  // Respons action harus lewat fase render (lihat `fail` di lib/action) dan data tabel ikut segar.
   revalidatePath(PATH);
   try {
     await updateService(id, { active });
@@ -89,7 +86,6 @@ export async function setServiceActiveAction(id: string, active: boolean): Promi
 export async function setServicePriceAction(id: string, amount: string, from: string): Promise<FormState> {
   const g = await guardStaff([...ROLES], PATH);
   if ("error" in g) return g.error;
-  // Respons action harus lewat fase render (lihat `fail` di lib/action) dan data tabel ikut segar.
   revalidatePath(PATH);
 
   const price = parseRupiahInput(amount);
@@ -103,7 +99,6 @@ export async function setServicePriceAction(id: string, amount: string, from: st
     if (plan.kind === "update") {
       await updatePriceRow(plan.id, { price });
     } else {
-      // Baris baru dulu: kalau penutupan gagal, lookup tetap memilih valid_from terbaru.
       await insertPriceRow(id, price, from);
       if (plan.close) await updatePriceRow(plan.close.id, { valid_to: plan.close.valid_to });
     }
@@ -183,7 +178,6 @@ export async function saveClinicProfileAction(profile: ClinicProfile): Promise<F
   return { ok: true, message: "Tersimpan" };
 }
 
-/** Unggah satu gambar ke bucket clinic-assets; kembalikan URL publik. */
 export async function uploadClinicImageAction(formData: FormData): Promise<FormState & { url?: string }> {
   const g = await guardStaff([...ROLES], PATH);
   if ("error" in g) return g.error;
@@ -210,7 +204,6 @@ export async function uploadClinicImageAction(formData: FormData): Promise<FormS
   return { ok: true, url: supabase.storage.from("clinic-assets").getPublicUrl(path).data.publicUrl };
 }
 
-/** Warna kotak beranda per kategori layanan. */
 export async function saveServiceColorsAction(input: unknown): Promise<FormState> {
   const g = await guardStaff([...ROLES], PATH);
   if ("error" in g) return g.error;
@@ -236,7 +229,6 @@ export async function saveServiceColorsAction(input: unknown): Promise<FormState
   return { ok: true };
 }
 
-/** Instruksi pembayaran (mis. rekening/QRIS) untuk invoice belum lunas. */
 export async function savePaymentInstructionsAction(value: string): Promise<FormState> {
   const g = await guardStaff([...ROLES], PATH);
   if ("error" in g) return g.error;

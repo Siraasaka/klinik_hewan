@@ -1,6 +1,5 @@
 import { z } from "zod";
 
-/** Contoh nilai untuk pratinjau; kunci = placeholder {{key}} di body. */
 export const TEMPLATE_SAMPLES: Record<string, string> = {
   client_name: "Budi",
   pet_name: "Milo",
@@ -14,7 +13,6 @@ export const TEMPLATE_SAMPLES: Record<string, string> = {
   note: "Makan lahap, sudah minum obat pagi.",
 };
 
-/** Variabel yang boleh dipakai tiap template (sesuai data yang diisi worker). */
 export const TEMPLATE_VARIABLES: Record<string, string[]> = {
   booking_confirmed: ["client_name", "pet_name", "date", "time"],
   visit_reminder_h1: ["client_name", "pet_name", "date", "time"],
@@ -29,7 +27,6 @@ export function templateVariables(key: string, body: string): string[] {
   return [...new Set([...(TEMPLATE_VARIABLES[key] ?? []), ...used])];
 }
 
-/** Isi placeholder; dipakai worker/enqueue dan pratinjau. */
 export function renderTemplate(body: string, values: Record<string, string>): string {
   return body.replace(/\{\{(\w+)\}\}/g, (all, key: string) => values[key] ?? all);
 }

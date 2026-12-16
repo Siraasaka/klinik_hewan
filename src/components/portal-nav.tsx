@@ -26,7 +26,6 @@ function isActive(pathname: string, href: string) {
     : pathname.startsWith(href);
 }
 
-/** Menu di header, hanya tampil di layar lebar (tablet/laptop). */
 export function PortalTopNav() {
   const pathname = usePathname();
 
@@ -64,7 +63,6 @@ export function PortalTopNav() {
   );
 }
 
-/** Menu bawah ala aplikasi, hanya di HP. */
 export function PortalNav() {
   const pathname = usePathname();
 

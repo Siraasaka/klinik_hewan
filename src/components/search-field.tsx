@@ -6,7 +6,6 @@ import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-/** URL daftar: parameter filter dipertahankan, `q` dipangkas dan hanya ditulis bila ada. */
 function searchHref(action: string, params: Record<string, string>, q: string): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) if (value) search.set(key, value);
@@ -16,10 +15,6 @@ function searchHref(action: string, params: Record<string, string>, q: string): 
   return query ? `${action}?${query}` : action;
 }
 
-/**
- * Kotak cari untuk semua daftar: mengetik langsung memperbarui URL
- * (debounce 300 ms), Enter segera menerapkan. Tanpa JS, form GET tetap jalan.
- */
 export function SearchField({
   q,
   action,
@@ -36,8 +31,6 @@ export function SearchField({
   className?: string;
 }) {
   const router = useRouter();
-  // Draft menempel pada nilai URL saat mulai diketik; begitu URL berubah
-  // (debounce, filter lain, Back/Forward), draft basi otomatis diabaikan.
   const [draft, setDraft] = useState({ applied: q, text: q });
   const text = draft.applied === q ? draft.text : q;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);

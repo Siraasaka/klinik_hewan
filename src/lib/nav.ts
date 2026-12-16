@@ -33,14 +33,11 @@ export type NavChild = {
 };
 
 export type NavItem = {
-  /** Kosong berarti item hanya toggle submenu, bukan tautan. */
   href?: string;
   label: string;
   icon: NavIcon;
   roles: readonly StaffRole[];
-  /** Belum diimplementasikan — ditandai di UI, tidak bisa diklik. */
   soon?: boolean;
-  /** Submenu satu level. Tanpa href, item induk hanya membuka submenu. */
   children?: readonly NavChild[];
 };
 
@@ -162,7 +159,6 @@ export const ADMIN_NAV: readonly NavGroup[] = [
   },
 ];
 
-/** Menu yang boleh dilihat peran tertentu. Item kosong tidak ditampilkan. */
 export function visibleNav(
   role: StaffRole,
   nav: readonly NavGroup[] = ADMIN_NAV,

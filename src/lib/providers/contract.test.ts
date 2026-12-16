@@ -9,10 +9,6 @@ import {
   type PaymentProvider,
 } from "./types";
 
-/**
- * Contract test: setiap adapter harus lulus rangkaian uji yang sama.
- * Menambah provider baru berarti menambah satu baris di `describe.each`.
- */
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -26,7 +22,6 @@ function jsonResponse(body: unknown, status = 200) {
   });
 }
 
-// ── Notifikasi ──────────────────────────────────────────────────────────────
 
 describe.each<[string, () => NotificationProvider]>([
   ["MockNotificationProvider", () => new MockNotificationProvider()],
@@ -117,7 +112,6 @@ describe("OpenWaProvider", () => {
   });
 });
 
-// ── Pembayaran ──────────────────────────────────────────────────────────────
 
 describe.each<[string, () => PaymentProvider]>([
   ["ManualPaymentProvider", () => new ManualPaymentProvider()],

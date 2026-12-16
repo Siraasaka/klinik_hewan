@@ -2,10 +2,6 @@ import { getSupabaseServerClient } from "@/lib/supabase/server";
 import type { CartRefType } from "@/lib/domain/cart";
 import { todayWib } from "@/lib/domain/scheduling";
 
-/**
- * Akses database keranjang pasien. Keranjang hanya diisi selama kunjungan
- * ditangani; isinya disalin ke invoice oleh `create_invoice_from_visit` (0081).
- */
 
 export type CartItemRow = {
   id: string;
@@ -19,7 +15,6 @@ export type CartItemRow = {
 };
 
 export type CartCatalogItem = {
-  /** `${ref_type}:${id}` — nilai <option> di form. */
   key: string;
   name: string;
   price: number;
@@ -67,7 +62,6 @@ export async function insertCartItem(input: {
   return (data as { id: string }).id;
 }
 
-/** Hapus item; mengembalikan null bila item bukan milik kunjungan itu. */
 export async function deleteCartItem(
   id: string,
   visitId: string,
@@ -85,10 +79,6 @@ export async function deleteCartItem(
   return (data as CartItemRow | null) ?? null;
 }
 
-/**
- * Katalog item keranjang: layanan (harga berlaku), obat aktif (harga batch
- * terbaru), dan program vaksin (harga 0). Produk belum punya tabel sendiri.
- */
 export async function listCartCatalog(): Promise<CartCatalog> {
   const supabase = await getSupabaseServerClient();
   const today = todayWib();

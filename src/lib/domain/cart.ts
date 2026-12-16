@@ -1,11 +1,6 @@
 import { z } from "zod";
 import { invoiceItemSchema } from "./billing";
 
-/**
- * Keranjang pasien: item yang ditagihkan saat kasir membuat invoice.
- * Harga integer rupiah; "gratiskan" = `unit_price` 0. Tidak ada perubahan stok
- * di sini — obat tetap lewat resep + dispense.
- */
 
 export const CART_REF_TYPES = [
   "service",

@@ -94,7 +94,6 @@ const VOID_STATUSES = ["cancelled", "no_show", "rescheduled"];
 
 const visitDate = (visit: PetMedicalHistory) => new Date(visit.scheduled_at ?? visit.created_at);
 
-/** Rekam medis yang berlaku: bukan revisi lama dan tidak diarsip. */
 const activeRecords = (visit: PetMedicalHistory) =>
   visit.records.filter((record) => !record.superseded_at && !record.archived_at);
 

@@ -3,13 +3,6 @@ import { isSupabaseConfigured } from "./client";
 
 let publicClient: SupabaseClient | null = null;
 
-/**
- * Client anon tanpa cookie sesi, khusus halaman publik.
- *
- * Sengaja terpisah dari `getSupabaseServerClient()`: pengunjung yang kebetulan
- * login sebagai klien tetap harus dianggap anon oleh RLS, karena policy insert
- * `booking_requests` untuk `authenticated` hanya terbuka bagi staf.
- */
 export function getSupabasePublicClient(): SupabaseClient {
   if (!isSupabaseConfigured()) {
     throw new Error(

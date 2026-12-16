@@ -4,10 +4,6 @@ import { OpenWaProvider } from "./openwa";
 
 let cached: NotificationProvider | null = null;
 
-/**
- * Satu-satunya pintu masuk ke provider notifikasi.
- * Ganti provider = ubah env, tanpa menyentuh kode fitur.
- */
 export function getNotificationProvider(): NotificationProvider {
   if (cached) return cached;
 
@@ -36,7 +32,6 @@ export function getNotificationProvider(): NotificationProvider {
   return cached;
 }
 
-/** Dipakai test untuk mereset cache antar kasus. */
 export function resetNotificationProvider(): void {
   cached = null;
 }

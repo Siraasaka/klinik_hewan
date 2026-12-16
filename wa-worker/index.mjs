@@ -1,9 +1,3 @@
-// Worker WhatsApp (open-wa). Satu proses: login WhatsApp Web (scan QR sekali),
-// lalu tiap 15 detik mengambil pesan jatuh tempo dari notification_outbox dan
-// mengirimnya. Jalan di PC klinik / VPS, bukan Vercel (butuh Chromium + sesi).
-//
-// Jalankan:  cd wa-worker && npm install && npm start
-// Env (wa-worker/.env): SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 
 import { create } from "@open-wa/wa-automate";
 
@@ -13,7 +7,7 @@ if (!url || !key) throw new Error("Isi SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KE
 
 const WORKER = `openwa-${process.pid}`;
 const POLL_MS = 15_000;
-const GAP_MS = 4_000; // jeda antar pesan: nomor biasa gampang diblokir kalau beruntun
+const GAP_MS = 4_000;
 const RETRY_DELAYS = [60, 300, 900, 3600];
 
 async function rpc(name, body) {
@@ -34,7 +28,6 @@ async function sendOne(client, m) {
     const chatId = `${m.to_phone.replace(/\D/g, "")}@c.us`;
     const exists = await client.checkNumberStatus(chatId);
     if (exists && exists.numberExists === false) {
-      // Nomor tanpa WhatsApp: gagal permanen, jangan diulang.
       await rpc("fail_notification_outbox", { p_id: m.id, p_error: "Nomor tidak terdaftar di WhatsApp", p_retry_at: null, p_dead: true });
       return;
     }

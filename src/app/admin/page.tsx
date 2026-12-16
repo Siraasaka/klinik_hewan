@@ -31,11 +31,6 @@ type AttentionItem = {
 
 export const instant = false;
 
-/**
- * Daftar tindak lanjut (vaksin, batch kedaluwarsa, tagihan) dimuat di boundary
- * sendiri supaya header, KPI, dan antrean terkirim lebih dulu. `min-h` membuat
- * tinggi kartu sama saat fallback diganti isi (CLS tetap 0).
- */
 async function AttentionPanel({
   pendingBookings,
   showStock,
@@ -185,7 +180,6 @@ export default async function AdminDashboardPage({
   const selected = parseDateParam((await searchParams).tgl, today);
   const monday = weekStart(selected);
 
-  // Hanya data lipatan atas yang menahan shell; sisanya streaming (AttentionPanel).
   const [agenda, colors, bookings, session, profile] = await Promise.all([
     listAgenda(monday, addDays(monday, 6)),
     getServiceColors(),

@@ -1,9 +1,3 @@
--- Hapus data uji E2E (klien/hewan "E2E ...", email e2e*@klinik.test, batch obat
--- "E2E-*") beserta turunannya. Jalankan di SQL Editor Supabase.
--- Tabel append-only (rekam medis, stok, pembayaran) dilindungi trigger, jadi
--- trigger dimatikan sementara (session_replication_role = replica). Mode ini
--- juga mematikan FK & ON DELETE CASCADE, maka anak dihapus lebih dulu, eksplisit.
--- audit_logs sengaja TIDAK dihapus (jejak riwayat).
 begin;
 set local session_replication_role = replica;
 

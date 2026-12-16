@@ -14,7 +14,6 @@ test("vaksinasi dan kartu vaksin dapat dibuka staf", async ({ page }) => {
 
   const cardLink = page.locator('a[href^="/admin/vaksinasi/"][href$="/kartu"]').first();
   if (await cardLink.count()) {
-    // Kartu dibuka di tab baru agar bisa langsung dicetak.
     const [card] = await Promise.all([
       page.context().waitForEvent("page"),
       cardLink.click(),

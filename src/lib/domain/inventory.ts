@@ -1,12 +1,5 @@
 import { z } from "zod";
 
-/**
- * Domain inventori — tanpa I/O.
- *
- * Stok tidak pernah disimpan sebagai angka yang bisa diedit langsung. Semua
- * perubahan masuk ke ledger `stock_movements`; UI hanya menampilkan hasil
- * hitung dari view. Modul ini hanya memutuskan label, arah, dan validasi input.
- */
 
 export class InventoryError extends Error {
   constructor(message: string) {
@@ -15,7 +8,6 @@ export class InventoryError extends Error {
   }
 }
 
-/** Ambang "hampir kedaluwarsa" — sejalan dengan `v_expiring_batches`. */
 export const EXPIRY_SOON_DAYS = 60;
 
 const DAY_MS = 86_400_000;
@@ -35,7 +27,6 @@ export const EXPIRY_LEVEL_LABEL: Record<ExpiryLevel, string> = {
   ok: "Aman",
 };
 
-/** Level stok dari hasil hitung ledger, bukan angka yang disimpan. */
 export function stockLevel(stock: number, minStock: number): StockLevel {
   if (!Number.isInteger(stock) || !Number.isInteger(minStock)) {
     throw new InventoryError("Stok dan batas minimum harus bilangan bulat.");
@@ -59,12 +50,10 @@ function parseDateOnly(value: string): number {
   return parsed;
 }
 
-/** Selisih hari (bisa negatif) antara kedaluwarsa dan hari ini. */
 export function daysUntilExpiry(expiryDate: string, today: string): number {
   return Math.round((parseDateOnly(expiryDate) - parseDateOnly(today)) / DAY_MS);
 }
 
-/** Level kedaluwarsa: lewat, hampir (≤ 60 hari), atau aman. */
 export function expiryLevel(
   expiryDate: string,
   today: string,
@@ -81,7 +70,6 @@ export function expiryLevel(
 
 export type AdjustmentDirection = 1 | -1;
 
-/** Perubahan stok bertanda: tambah (+) atau kurangi (−). */
 export function adjustmentDelta(quantity: number, direction: AdjustmentDirection): number {
   if (!Number.isInteger(quantity) || quantity <= 0) {
     throw new InventoryError("Jumlah penyesuaian harus bilangan bulat lebih dari 0.");
@@ -92,7 +80,6 @@ export function adjustmentDelta(quantity: number, direction: AdjustmentDirection
   return quantity * direction;
 }
 
-/** Sisa batch setelah penyesuaian; menolak hasil negatif. */
 export function remainingAfterAdjustment(
   remaining: number,
   quantity: number,
@@ -122,7 +109,6 @@ const optionalText = (max: number, label: string) =>
     .optional()
     .nullable();
 
-/** Terima stok baru: batch + pergerakan `in` dalam satu transaksi RPC. */
 export const receiveStockSchema = z.object({
   drug_id: z.uuid("Obat tidak valid"),
   batch_number: optionalText(60, "Nomor batch"),
@@ -141,7 +127,6 @@ export const receiveStockSchema = z.object({
 
 export type ReceiveStockInput = z.output<typeof receiveStockSchema>;
 
-/** Penyesuaian stok (stock opname) dengan alasan wajib. */
 export const adjustStockSchema = z.object({
   batch_id: z.uuid("Batch tidak valid"),
   quantity: z.coerce
@@ -163,7 +148,6 @@ export const adjustStockSchema = z.object({
 
 export type AdjustStockInput = z.output<typeof adjustStockSchema>;
 
-/** Ubah batas minimum stok per obat (memicu peringatan). */
 export const minStockSchema = z.object({
   drug_id: z.uuid("Obat tidak valid"),
   min_stock: z.coerce

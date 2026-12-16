@@ -6,7 +6,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { savePaymentInstructionsAction } from "./actions";
 
-/** Instruksi pembayaran yang tercetak di invoice belum lunas. */
 export function InstruksiBayar({ initial }: { initial: string }) {
   const [value, setValue] = useState(initial);
   const [pending, start] = useTransition();

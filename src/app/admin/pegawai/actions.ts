@@ -21,17 +21,12 @@ function read(formData: FormData, keys: string[]) {
   return Object.fromEntries(keys.map((k) => [k, String(formData.get(k) ?? "")]));
 }
 
-/** Tujuan tautan email (undangan / ubah sandi). Supabase memvalidasi ke Redirect URLs. */
 async function callbackUrl(): Promise<string> {
   const h = await headers();
   const origin = h.get("origin") ?? `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   return `${origin}/auth/callback`;
 }
 
-/**
- * Undang pegawai: akun Auth dibuat tanpa sandi, Supabase mengirim email
- * "Gabung". Pegawai membuat sandi sendiri lewat /masuk/sandi-baru.
- */
 export async function inviteStaffAction(formData: FormData): Promise<FormState> {
   const g = await guardStaff([...ROLES], PATH);
   if ("error" in g) return g.error;
@@ -60,7 +55,6 @@ export async function inviteStaffAction(formData: FormData): Promise<FormState> 
 
   const { error: rowError } = await admin.from("staff").insert({ id: invited.user.id, email, ...profile });
   if (rowError) {
-    // Kompensasi: jangan tinggalkan akun Auth tanpa baris staff.
     await admin.auth.admin.deleteUser(invited.user.id);
     console.error("[staff.invite.row]", rowError.message);
     return { ok: false, message: "Gagal menyimpan data pegawai." };
@@ -77,7 +71,6 @@ export async function inviteStaffAction(formData: FormData): Promise<FormState> 
   return { ok: true, message: `Undangan dikirim ke ${email}.` };
 }
 
-/** Kirim ulang undangan untuk pegawai yang belum bergabung. */
 export async function resendInviteAction(id: string): Promise<FormState> {
   const g = await guardStaff([...ROLES], PATH);
   if ("error" in g) return g.error;
@@ -109,7 +102,6 @@ export async function updateStaffAction(id: string, formData: FormData): Promise
   const before = await getStaffRow(id);
   if (!before) return { ok: false, message: "Pegawai tidak ditemukan." };
   const self = id === g.staff.id;
-  // Peran sendiri tidak diubah dari UI.
   const role = self ? before.role : String(formData.get("role") ?? before.role);
   const parsed = updateStaffSchema.safeParse({ ...read(formData, ["full_name", "phone", "title"]), role });
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
@@ -155,7 +147,6 @@ export async function setStaffActiveAction(id: string, active: boolean): Promise
   return { ok: true };
 }
 
-/** Kirim email "ubah sandi" ke pegawai (sama dengan Lupa sandi; tidak butuh kunci server). */
 export async function sendStaffPasswordResetAction(id: string): Promise<FormState> {
   const g = await guardStaff([...ROLES], PATH);
   if ("error" in g) return g.error;

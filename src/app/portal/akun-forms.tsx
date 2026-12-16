@@ -26,7 +26,6 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
   );
 }
 
-/** Tutup sheet setelah simpan berhasil. */
 function useCloseOnSuccess(state: FormState, close: () => void) {
   useEffect(() => {
     if (state.ok) close();

@@ -1,8 +1,3 @@
-/**
- * Info publik klinik untuk landing (nama, tagline, jam buka, lokasi, kontak,
- * sosial media). Nilai berasal dari Pengaturan (`clinic_settings`); daftar di
- * bawah hanya cadangan saat DB belum diisi. `null` / daftar kosong = "menyusul".
- */
 
 import type { ClinicProfile, OpeningHour } from "@/lib/domain/clinic-profile";
 
@@ -10,7 +5,6 @@ export type SocialPlatform = "instagram" | "tiktok" | "facebook" | "youtube" | "
 
 export type SocialLink = {
   platform: SocialPlatform;
-  /** Nama akun tanpa @, mis. "klinikhewan". */
   handle: string;
   url: string;
 };
@@ -20,9 +14,7 @@ export type ClinicInfo = {
   tagline: string | null;
   openingHours: OpeningHour[];
   address: string | null;
-  /** Link Google Maps, mis. https://maps.app.goo.gl/... */
   mapsUrl: string | null;
-  /** Nomor WhatsApp format 62..., mis. "6281234567890". */
   whatsapp: string | null;
   socials: SocialLink[];
 };
@@ -41,7 +33,6 @@ export const CLINIC_INFO: ClinicInfo = {
   name: "Klinik Hewan",
   tagline: "Sehat, tenang, terpercaya.",
   openingHours: DEFAULT_HOURS,
-  // CONTOH. Ganti dengan alamat asli klinik; peta di landing ikut alamat ini.
   address: "Jl. Jenderal Sudirman No. 1, Simpang Tiga, Kec. Bukit Raya, Pekanbaru, Riau",
   mapsUrl: null,
   whatsapp: null,
@@ -57,7 +48,6 @@ function clock(value: string): string {
 
 export type OpeningLine = { label: string; value: string };
 
-/** Gabungkan hari berurutan dengan jam sama, mis. "Senin - Sabtu · 09.00 - 16.00". */
 export function openingHourLines(hours: OpeningHour[]): OpeningLine[] {
   const source = hours.length > 0 ? hours : DEFAULT_HOURS;
   const valueFor = (day: number) => {
@@ -107,7 +97,6 @@ export const SOCIAL_LABEL: Record<SocialPlatform, string> = {
 
 const PLATFORMS = Object.keys(SOCIAL_LABEL) as SocialPlatform[];
 
-/** Profil dari Pengaturan → bentuk yang dibaca landing. Null = pakai bawaan. */
 export function clinicInfoFromProfile(profile: ClinicProfile | null): ClinicInfo {
   if (!profile) return CLINIC_INFO;
   return {

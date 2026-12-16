@@ -24,7 +24,6 @@ import type { StaffRole } from "@/lib/nav";
 
 export const instant = false;
 
-/** Peran yang boleh membuka rekam medis — sejalan dengan policy RLS baca. */
 const READ_ROLES: readonly StaffRole[] = ["admin", "vet", "paramedic"];
 function NoAccessNotice() {
   return (
@@ -63,10 +62,6 @@ function archiveHref(query: string, page: number, archived = false): string {
   return params ? `/admin/medis?${params}` : "/admin/medis";
 }
 
-/**
- * Arsip semua rekam medis — seluruh waktu, terbaru dulu, dengan pencarian
- * nama hewan/klien. Setiap baris membuka detail rekam medis (baca saja).
- */
 async function ArchivePage({
   searchParams,
   isAdmin,
@@ -240,7 +235,6 @@ export default async function MedisPage({
     return <NoAccessNotice />;
   }
 
-  // Tautan lama `/admin/medis?visit_id=` → ruang periksa di menu Pemeriksaan.
   if (visit_id) redirect(`/admin/pemeriksaan/${visit_id}`);
 
   return <ArchivePage searchParams={searchParams} isAdmin={staff.role === "admin"} />;

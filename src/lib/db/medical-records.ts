@@ -3,10 +3,6 @@ import type { DiagnosisInput, TreatmentInput } from "@/lib/domain/medical-record
 import { PAGE_SIZE } from "@/lib/domain/pagination";
 import { sanitizeSearch } from "@/lib/db/patients";
 
-/**
- * Satu-satunya lapisan akses database untuk rekam medis.
- * Semua query memakai cookie sesi sehingga RLS staf ikut berlaku.
- */
 
 export type MedicalRecordRow = {
   id: string;
@@ -77,13 +73,11 @@ type RawHistoryVisit = {
     | null;
 };
 
-/** Relasi many-to-one bisa dikembalikan PostgREST sebagai objek atau array. */
 function one<T>(value: T | T[] | null | undefined): T | null {
   if (Array.isArray(value)) return value[0] ?? null;
   return value ?? null;
 }
 
-/** Baca rekam medis untuk satu kunjungan (termasuk revisi). */
 export async function listMedicalRecordsByVisit(
   visitId: string,
 ): Promise<(MedicalRecordRow & { author_name: string | null })[]> {
@@ -104,7 +98,6 @@ export async function listMedicalRecordsByVisit(
   })[]).map(({ staff, ...row }) => ({ ...row, author_name: one(staff)?.full_name ?? null }));
 }
 
-/** Baca satu rekam medis. */
 export async function getMedicalRecord(id: string): Promise<MedicalRecordRow | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -163,10 +156,6 @@ type RawArchiveRow = {
   staff: { full_name: string } | { full_name: string }[] | null;
 };
 
-/**
- * Satu halaman arsip rekam medis (terbaru dulu), seluruh waktu.
- * Pencarian menyaring nama hewan atau nama klien di server.
- */
 export async function listMedicalRecordArchive(
   query: string,
   page: number,
@@ -176,9 +165,6 @@ export async function listMedicalRecordArchive(
   const q = sanitizeSearch(query);
   const from = (page - 1) * PAGE_SIZE;
 
-  // PostgREST menolak kolom relasi di dalam logic tree `or`, jadi pencarian
-  // disaring lewat view direktori dulu (pola sama dengan `searchPatients`).
-  // shortcut: maksimal 200 hewan per pencarian, cukup untuk satu klinik.
   let petIds: string[] | null = null;
   if (q) {
     const { data: matches, error: matchError } = await supabase
@@ -200,7 +186,7 @@ export async function listMedicalRecordArchive(
         "pets!inner(name, species, clients(full_name)), staff:author_id(full_name)",
       { count: "exact" },
     )
-    .is("superseded_at", null) // hanya versi terbaru tiap rekam medis
+    .is("superseded_at", null)
     .order("created_at", { ascending: false })
     .range(from, from + PAGE_SIZE - 1);
   request = archived ? request.not("archived_at", "is", null) : request.is("archived_at", null);
@@ -232,7 +218,6 @@ export async function listMedicalRecordArchive(
   };
 }
 
-/** Baca diagnosis untuk satu rekam medis. */
 export async function listDiagnosesByRecord(recordId: string): Promise<DiagnosisRow[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -246,7 +231,6 @@ export async function listDiagnosesByRecord(recordId: string): Promise<Diagnosis
   return (data ?? []) as unknown as DiagnosisRow[];
 }
 
-/** Baca tindakan untuk satu rekam medis. */
 export async function listTreatmentsByRecord(recordId: string): Promise<TreatmentRow[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -259,10 +243,6 @@ export async function listTreatmentsByRecord(recordId: string): Promise<Treatmen
   return (data ?? []) as unknown as TreatmentRow[];
 }
 
-/**
- * Riwayat medis satu hewan: kunjungan → rekam medis → diagnosis & tindakan.
- * RLS tetap berlaku; peran tanpa izin baca akan mendapat daftar kosong.
- */
 export async function listMedicalHistoryByPet(petId: string): Promise<PetMedicalHistory[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -284,7 +264,6 @@ export async function listMedicalHistoryByPet(petId: string): Promise<PetMedical
   return ((data ?? []) as unknown as RawHistoryVisit[]).map((row) => {
     const doctor = one(row.staff);
     const all = row.medical_records ?? [];
-    // Satu kunjungan = satu rantai versi; bila versi terbaru diarsipkan, sembunyikan semua.
     const records = (all.some((r) => r.archived_at) ? [] : all)
       .map((record) => ({
         ...record,
@@ -312,7 +291,6 @@ export async function listMedicalHistoryByPet(petId: string): Promise<PetMedical
   });
 }
 
-/** Insert rekam medis baru (atau revisi dengan supersedes_id). Hanya dokter. */
 export async function insertMedicalRecord(input: {
   id?: string;
   visit_id: string;
@@ -337,7 +315,6 @@ export async function insertMedicalRecord(input: {
   return (data as { id: string }).id;
 }
 
-/** Insert diagnosis. Hanya dokter. */
 export async function insertDiagnosis(input: DiagnosisInput & { medical_record_id: string }): Promise<string> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -350,7 +327,6 @@ export async function insertDiagnosis(input: DiagnosisInput & { medical_record_i
   return (data as { id: string }).id;
 }
 
-/** Insert tindakan. Dokter & paramedis. */
 export async function insertTreatment(input: TreatmentInput & { medical_record_id: string; performed_by: string }): Promise<string> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -363,7 +339,6 @@ export async function insertTreatment(input: TreatmentInput & { medical_record_i
   return (data as { id: string }).id;
 }
 
-/** Baca alergi aktif hewan untuk peringatan. */
 export type PetAllergyRow = {
   id: string;
   pet_id: string;
@@ -386,7 +361,6 @@ export async function getActiveAllergies(petId: string): Promise<PetAllergyRow[]
   return (data ?? []) as unknown as PetAllergyRow[];
 }
 
-/** Baca detail kunjungan untuk validasi. */
 export type VisitSummary = {
   id: string;
   status: string;
@@ -415,7 +389,6 @@ export type VisitSummary = {
   service: { name: string; category: string } | null;
 };
 
-/** Kunjungan + identitas hewan/klien/dokter/layanan untuk kepala ruang periksa. */
 export async function getVisitForMedicalRecord(visitId: string): Promise<VisitSummary | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -445,7 +418,6 @@ export type VitalsRow = {
   recorded_at: string;
 };
 
-/** Tanda vital terakhir kunjungan ini (dari triase). */
 export async function getLatestVitals(visitId: string): Promise<VitalsRow | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -463,7 +435,6 @@ export async function getLatestVitals(visitId: string): Promise<VitalsRow | null
   return (data as VitalsRow | null) ?? null;
 }
 
-/** Pasien hari ini yang sedang di tahap klinis (triase → tindakan). */
 export type ExamQueueRow = {
   id: string;
   queue_number: number;

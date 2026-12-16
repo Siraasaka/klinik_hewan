@@ -2,7 +2,6 @@ import { ShieldAlert } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import type { StaffRole } from "@/lib/nav";
 
-/** Peran yang boleh membuka pemeriksaan — sejalan dengan policy RLS baca rekam medis. */
 export const EXAM_ROLES: readonly StaffRole[] = ["admin", "vet", "paramedic"];
 
 export function NoAccess() {

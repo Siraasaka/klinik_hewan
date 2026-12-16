@@ -2,11 +2,6 @@
 
 import { useEffect } from "react";
 
-/**
- * Elemen `.reveal` muncul (naik + memudar masuk) saat masuk layar.
- * Pakai IntersectionObserver supaya jalan di semua browser. Tanpa JS atau
- * dengan "kurangi animasi", isi langsung tampil.
- */
 export function RevealOnScroll() {
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;

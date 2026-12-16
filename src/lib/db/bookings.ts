@@ -1,12 +1,6 @@
 import { getSupabasePublicClient } from "@/lib/supabase/public";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
-/**
- * Akses database permintaan booking.
- *
- * Insert memakai client anon tanpa cookie (pengunjung publik). Daftar dan
- * keputusan memakai client sesi sehingga RLS staf berlaku.
- */
 
 export type BookingStatus = "pending" | "confirmed" | "rejected" | "cancelled";
 
@@ -47,12 +41,6 @@ const COLUMNS =
   "id, reference, doctor_id, service_id, scheduled_at, scheduled_end_at, pet_name, " +
   "species, client_name, phone, email, complaint, status, visit_id, decision_note, decided_at, created_at";
 
-/**
- * Satu-satunya jalur insert booking publik. Anon tidak punya INSERT langsung
- * pada tabel; RPC ini memvalidasi jadwal, jam libur, jendela 60 hari, dan
- * limiter di dalam satu transaksi. `useSession` mengirim JWT klien supaya RPC
- * mengisi `client_id` dari auth.uid() (D5 hibrida).
- */
 export async function createBookingRequest(
   input: NewBookingRequest,
   ipDigest: string,
@@ -90,11 +78,6 @@ export async function listBookingRequests(limit = 100): Promise<BookingRequestRo
   return (data ?? []) as unknown as BookingRequestRow[];
 }
 
-/**
- * Putuskan satu permintaan yang masih pending. Filter `status = 'pending'`
- * membuat dua resepsionis yang menekan tombol bersamaan tidak saling menimpa:
- * yang kalah mendapat nol baris dan pesan jelas.
- */
 export async function decideBookingRequest(
   id: string,
   status: Exclude<BookingStatus, "pending">,
@@ -120,13 +103,6 @@ export async function decideBookingRequest(
   return data as unknown as BookingRequestRow;
 }
 
-/**
- * Konfirmasi booking + pembuatan kunjungan dalam SATU transaksi database.
- *
- * Dulu urutannya insert owner → pet → visit → update booking dari aplikasi.
- * Bila langkah terakhir gagal (dua resepsionis menekan bersamaan), visit yatim
- * tertinggal dan mengunci slot dokter selamanya.
- */
 export async function confirmBooking(
   bookingId: string,
   note: string | null,

@@ -1,8 +1,3 @@
-// Validasi sintaks SQL dengan parser PostgreSQL asli (libpg-query / WASM).
-// Ini menangkap salah tulis, tanda kurung, dan statement yang tidak valid,
-// tetapi tidak menggantikan uji ke database sungguhan.
-//
-// Jalankan: npm run validate:sql
 
 import { readdirSync, readFileSync, existsSync } from "node:fs";
 import { join } from "node:path";

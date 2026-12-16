@@ -2,12 +2,6 @@ import type { ScheduleRuleInput, TimeOffInput } from "@/lib/domain/scheduling";
 import { wibInputToIso } from "@/lib/domain/scheduling";
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
-/**
- * Akses database jadwal dokter (staf).
- *
- * Halaman publik memakai `public-booking.ts` dengan client anon; file ini
- * memakai cookie sesi sehingga RLS staf ikut berlaku.
- */
 
 export type ScheduleRow = {
   id: string;
@@ -27,7 +21,6 @@ export type TimeOffRow = {
   reason: string | null;
 };
 
-/** Postgres `time` datang sebagai `09:00:00`; domain memakai `09:00`. */
 function clock(value: string): string {
   return value.slice(0, 5);
 }
@@ -49,7 +42,6 @@ export async function listScheduleRules(): Promise<ScheduleRow[]> {
   }));
 }
 
-/** Cuti/izin yang belum berakhir, urut dari yang paling dekat. */
 export async function listTimeOff(): Promise<TimeOffRow[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -103,7 +95,6 @@ export async function insertTimeOff(input: TimeOffInput): Promise<string> {
   return (data as { id: string }).id;
 }
 
-/** Hapus jam libur; mengembalikan baris yang terhapus untuk audit. */
 export async function deleteTimeOff(id: string): Promise<TimeOffRow | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase

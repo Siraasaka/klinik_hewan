@@ -21,7 +21,6 @@ export type AuditLogPage = {
   total: number;
 };
 
-/** Satu halaman audit log (terbaru dulu) + nama pelaku dari tabel staf. */
 export async function listAuditLogs(page: number): Promise<AuditLogPage> {
   const supabase = await getSupabaseServerClient();
   const from = (page - 1) * PAGE_SIZE;
@@ -62,10 +61,6 @@ export async function listAuditLogs(page: number): Promise<AuditLogPage> {
   };
 }
 
-/**
- * Semua audit log yang masih tersimpan (maks. satu bulan berkat retensi),
- * terlama dulu, untuk ekspor CSV. PostgREST membatasi 1000 baris per request.
- */
 export async function listAllAuditLogs(): Promise<AuditLogRow[]> {
   const supabase = await getSupabaseServerClient();
   const rows: Omit<AuditLogRow, "actor_name">[] = [];

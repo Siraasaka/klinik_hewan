@@ -1,13 +1,6 @@
 import { dayRange } from "@/lib/domain/scheduling";
 import { getSupabasePublicClient } from "@/lib/supabase/public";
 
-/**
- * Baca data yang boleh dilihat halaman booking publik.
- *
- * Semua query memakai client anon tanpa cookie. View di migrasi 0012 hanya
- * mengekspos id, nama, dan gelar dokter — telepon staf tidak pernah sampai ke
- * browser pengunjung.
- */
 
 export type DoctorOption = {
   id: string;
@@ -64,7 +57,6 @@ export async function listPublicSchedule(): Promise<PublicScheduleRow[]> {
 
   if (error) throw new Error(`Gagal memuat jadwal dokter: ${error.message}`);
 
-  // Postgres `time` datang sebagai `09:00:00`; domain memakai `09:00`.
   return ((data ?? []) as PublicScheduleRow[]).map((row) => ({
     ...row,
     start_time: row.start_time.slice(0, 5),
@@ -72,7 +64,6 @@ export async function listPublicSchedule(): Promise<PublicScheduleRow[]> {
   }));
 }
 
-/** Cuti/izin yang belum berakhir — cukup untuk menghitung slot ke depan. */
 export async function listPublicTimeOff(): Promise<PublicTimeOffRow[]> {
   const supabase = getSupabasePublicClient();
   const { data, error } = await supabase
@@ -84,7 +75,6 @@ export async function listPublicTimeOff(): Promise<PublicTimeOffRow[]> {
   return (data ?? []) as PublicTimeOffRow[];
 }
 
-/** Slot terisi pada satu tanggal WIB (kunjungan aktif + booking tertunda). */
 export async function listPublicBookedSlots(date: string): Promise<PublicBookedSlot[]> {
   const { from, to } = dayRange(date);
   const supabase = getSupabasePublicClient();
@@ -111,7 +101,6 @@ export async function listServices(): Promise<ServiceOption[]> {
   return (data ?? []) as ServiceOption[];
 }
 
-/** Slot terisi untuk rentang tanggal WIB `first`..`last` (inklusif), satu query. */
 export async function listPublicBookedSlotsRange(first: string, last: string): Promise<PublicBookedSlot[]> {
   const supabase = getSupabasePublicClient();
   const { data, error } = await supabase

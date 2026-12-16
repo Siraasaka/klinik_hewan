@@ -1,16 +1,8 @@
-/**
- * Alokasi stok FIFO berdasarkan tanggal kedaluwarsa.
- *
- * ATURAN: stok tidak pernah diubah langsung. Pemanggil membuat entri
- * `stock_movements` dari hasil alokasi ini.
- */
 
 export type StockBatch = {
   id: string;
-  /** ISO date (YYYY-MM-DD). */
   expiryDate: string;
   quantity: number;
-  /** ISO date. Dipakai sebagai tie-breaker bila kedaluwarsa sama. */
   receivedAt: string;
 };
 
@@ -29,10 +21,6 @@ export class InsufficientStockError extends Error {
   }
 }
 
-/**
- * Batch paling cepat kedaluwarsa dipakai lebih dulu.
- * Batch yang sudah kedaluwarsa pada `asOf` tidak dihitung.
- */
 export function allocateFifo(
   batches: readonly StockBatch[],
   requested: number,
@@ -65,7 +53,6 @@ export function allocateFifo(
   return allocations;
 }
 
-/** Batch yang kedaluwarsa dalam `days` hari ke depan — untuk peringatan admin. */
 export function expiringSoon(
   batches: readonly StockBatch[],
   asOf: string,

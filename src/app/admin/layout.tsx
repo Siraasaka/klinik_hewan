@@ -13,10 +13,8 @@ import { todayWib } from "@/lib/domain/scheduling";
 import { ACTIVE_QUEUE_STATUSES, type VisitStatus } from "@/lib/domain/visit-status";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 
-// Dashboard bersifat per-pengguna dan tidak pernah statis.
 export const instant = false;
 
-/** Angka di menu: hal yang perlu ditindak. Query gagal (mis. RLS per peran) → 0. */
 async function navCounts(): Promise<Record<string, number>> {
   const none = () => [];
   const [queue, bookings, invoices, drugs] = await Promise.all([
@@ -41,16 +39,10 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // Sesi selalu per-permintaan; jangan biarkan Supabase membaca waktu saat
-  // prerender (Next 16 memperingatkan Date.now() di jalur ini).
   await connection();
   const configured = isSupabaseConfigured();
   const session = await getSession();
 
-  // Belum login → halaman masuk. Sudah login tetapi bukan staf (mis. akun
-  // klien) → portal klien. Tanpa cabang kedua, klien akan terlempar bolak-balik
-  // antara /admin dan /masuk (proxy mengarahkan user login dari /masuk ke
-  // /admin, layout ini mengembalikannya ke /masuk) sampai browser time out.
   if (configured && !session) redirect("/masuk?next=/admin");
   if (configured && session && !session.staff) redirect("/portal");
 

@@ -12,7 +12,6 @@ import {
 import { formatRupiah, formatRupiahCompact } from "@/lib/domain/money";
 import type { RevenueTrendPoint } from "@/lib/domain/revenue-view";
 
-/** Isi grafik recharts; dibungkus `revenue-chart.tsx` dengan dynamic import. */
 export default function RevenueChartImpl({ data }: { data: RevenueTrendPoint[] }) {
   return (
     <ResponsiveContainer width="100%" height="100%">

@@ -1,16 +1,5 @@
 import { expect, test, type Browser, type Page } from "playwright/test";
 
-/**
- * E2E satu pasien dari booking publik sampai struk.
- *
- * Alur yang diuji lewat UI sungguhan (bukan API):
- *   booking publik → konfirmasi staf → check-in → panggil → triase di panel
- *   → mulai periksa di /admin/pemeriksaan → SOAP → resep → approve dosis → dispense
- *   → invoice → bayar → struk 58/80/A5.
- *
- * Fixture memakai identitas unik tiap run. Ini mencegah booking/kunjungan stale
- * dari run sebelumnya mengubah hasil test; data klinis tetap append-only.
- */
 
 const PASSWORD = "Klinik123!";
 const RUN_ID = String(Date.now()).slice(-8);
@@ -18,7 +7,6 @@ const OWNER_NAME = `E2E Owner ${RUN_ID}`;
 const OWNER_PHONE = `62812${RUN_ID}`;
 const PET_NAME = `E2E Pet ${RUN_ID}`;
 
-/** Tanggal praktik berikutnya (Senin–Sabtu), dihitung dalam zona WIB. */
 function nextPracticeDate(): string {
   for (let offset = 1; offset <= 8; offset += 1) {
     const iso = new Date(Date.now() + offset * 86_400_000).toLocaleDateString("en-CA", {
@@ -42,7 +30,6 @@ async function login(browser: Browser, email: string): Promise<Page> {
 }
 
 test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
-  // ── 1. Booking publik (tanpa akun) ────────────────────────────────────────
   const guestContext = await browser.newContext();
   const guest = await guestContext.newPage();
   const practiceDate = nextPracticeDate();
@@ -50,7 +37,6 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await guest.goto(`/booking?tanggal=${practiceDate}`);
   await expect(guest.getByRole("heading", { name: "Booking jadwal" })).toBeVisible();
 
-  // Slot pertama yang masih kosong.
   const slotLinks = guest.locator('a[href*="/booking?tanggal="][href*="jam="]');
   await expect(slotLinks.first()).toBeVisible({ timeout: 30_000 });
   const slotHref = await slotLinks.first().getAttribute("href");
@@ -73,7 +59,6 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   expect(reference).toMatch(/^BK-\d{8}-[A-Z0-9]{6}$/);
   await guestContext.close();
 
-  // ── 2. Resepsionis mengonfirmasi booking ──────────────────────────────────
   const receptionist = await login(browser, "resepsi@klinik.test");
   await receptionist.goto("/admin/antrean");
   await receptionist.getByRole("button", { name: "Tinjau permintaan" }).click();
@@ -82,18 +67,13 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await expect(pendingRequest).toBeVisible();
   await pendingRequest.locator('select[name="decision"]').selectOption("confirm");
   await pendingRequest.getByRole("button", { name: "Simpan" }).click();
-  // Booking yang sudah diputuskan keluar dari daftar pending di sheet.
   await expect(pendingRequest).toHaveCount(0, { timeout: 30_000 });
 
-  // ── 3. Check-in booking → nomor antrean ───────────────────────────────────
   await receptionist.goto("/admin/antrean");
   await receptionist.getByRole("button", { name: "Tambah pasien" }).click();
   await expect(
     receptionist.getByRole("heading", { name: "Tambah pasien ke antrean", level: 2 }),
   ).toBeVisible();
-  // Check-in "Booked" hanya untuk booking HARI INI, sedangkan tes memesan hari
-  // praktik berikutnya. Klien & hewan sudah dibuat saat konfirmasi, jadi hewan
-  // yang sama dimasukkan lewat jalur Walk in.
   const checkInForm = receptionist.locator("form", {
     has: receptionist.locator("#walk-pet"),
   });
@@ -108,9 +88,6 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   const periksa = await serviceSelect.locator("option", { hasText: "Periksa umum" }).first().getAttribute("value");
   await serviceSelect.selectOption(periksa!);
 
-  // Nomor antrean baru = nomor tertinggi setelah check-in. Pesan sukses tidak
-  // bisa diandalkan karena form booking langsung unmount saat revalidasi.
-  // Sejak UI antrean memakai kartu (bukan tabel), nomor dibaca dari atribut.
   const queueItems = receptionist.locator("li[data-queue-number]");
   const readQueueNumbers = async () =>
     (
@@ -137,10 +114,8 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   expect(queueLabel).toMatch(/^\d{2}$/);
   await receptionist.context().close();
 
-  // ── 4. Dokter: panggil → triase di panel → mulai periksa (medis) → SOAP → resep ─
   const vet = await login(browser, "dokter@klinik.test");
 
-  // Pastikan stok Amoxicillin cukup; run berulang menghabiskan batch seed.
   await vet.goto("/admin/farmasi");
   await vet.getByRole("button", { name: "Terima stok" }).click();
   const receiveSheet = vet.getByRole("dialog");
@@ -167,8 +142,6 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
     .filter({ hasText: PET_NAME });
   await expect(vetRow).toBeVisible();
 
-  // Baris antrean hanya memanggil; triase (tanda vital) diisi di panel
-  // "Sedang dilayani" setelah pasien dipanggil.
   await vetRow.getByRole("button", { name: "Panggil", exact: true }).click();
   const activePanel = vet.getByTestId("active-patient");
   await expect(activePanel.getByText(PET_NAME)).toBeVisible({ timeout: 30_000 });
@@ -181,8 +154,6 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await activePanel.getByLabel(/CRT/).fill("1.5");
   await activePanel.getByLabel(/Membran mukosa/).fill("pink");
   await activePanel.getByRole("button", { name: "Simpan tanda vital" }).click();
-  // Setelah tanda vital tersimpan, panel antrean pindah ke pasien berikutnya;
-  // pasien ini muncul di menu Pemeriksaan (terpisah dari antrean).
   const examLink = vet.getByRole("link", { name: new RegExp(PET_NAME) }).first();
   await expect(async () => {
     await vet.goto("/admin/pemeriksaan");
@@ -196,7 +167,6 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
     timeout: 30_000,
   });
 
-  // Rekam medis SOAP
   await vet.getByLabel(/Subjektif/).fill(`E2E ${RUN_ID}: nafsu makan menurun.`);
   await vet.getByLabel(/Objektif/).fill("E2E: mukosa pink, CRT 1,5 detik.");
   await vet.getByLabel(/Asesmen/).fill("E2E: dehidrasi ringan.");
@@ -204,7 +174,6 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await vet.getByRole("button", { name: "Simpan SOAP" }).click();
   await expect(vet.getByText("Rekam medis disimpan.")).toBeVisible({ timeout: 30_000 });
 
-  // Diagnosis + tindakan (audit diagnosis.create / treatment.create).
   await vet.reload();
   await vet.locator("summary").filter({ hasText: "Diagnosis" }).first().click();
   await vet.locator("#diag-name-0").fill(`E2E gastroenteritis ${RUN_ID}`);
@@ -216,7 +185,6 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await vet.getByRole("button", { name: "Tambah Tindakan" }).click();
   await expect(vet.getByText(`E2E infus cairan ${RUN_ID}`)).toBeVisible({ timeout: 30_000 });
 
-  // Resep: draft → item → approve dosis → final → dispense
   await vet.getByRole("button", { name: "Buat Resep Draft" }).click();
   await expect(vet.getByRole("button", { name: "Tambah Item" })).toBeVisible({ timeout: 30_000 });
   await vet.reload();
@@ -246,7 +214,6 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   await vet.getByRole("button", { name: "Serahkan Obat" }).click();
   await expect(vet.getByText("Diserahkan", { exact: true })).toBeVisible({ timeout: 30_000 });
 
-  // Selesai periksa dari ruang periksa → menunggu bayar di antrean.
   const examUrl = vet.url();
   await vet.goto(examUrl);
   await vet.getByRole("button", { name: "Selesai periksa" }).click();
@@ -260,7 +227,6 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   ).toBeVisible({ timeout: 30_000 });
   await vet.context().close();
 
-  // ── 5. Kasir: invoice → bayar → struk ─────────────────────────────────────
   const cashier = await login(browser, "resepsi@klinik.test");
   await cashier.goto("/admin/kasir");
 
@@ -283,7 +249,6 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
     timeout: 30_000,
   });
 
-  // Struk tiga format
   for (const format of ["58", "80", "a5"] as const) {
     await cashier.goto(`/admin/kasir/${invoiceId}/struk?format=${format}`);
     await expect(cashier.getByText("STRUK PEMBAYARAN")).toBeVisible();

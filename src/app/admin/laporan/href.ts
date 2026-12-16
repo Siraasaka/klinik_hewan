@@ -8,10 +8,6 @@ export type LaporanQuery = {
   doctor?: string;
 };
 
-/**
- * URL laporan dari state filter. `mode` + satu parameter periode selalu ditulis
- * supaya tautan bisa dibagikan dan Back/Forward tidak kehilangan periode.
- */
 function periodParams(mode: PeriodGranularity, value: string): URLSearchParams {
   const params = new URLSearchParams();
   params.set("mode", mode);

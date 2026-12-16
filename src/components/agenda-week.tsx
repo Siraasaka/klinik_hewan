@@ -23,7 +23,6 @@ function rangeLabel(from: string, to: string): string {
     : `${DAY.format(a)} ${MONTH.format(a).slice(0, 3)} - ${DAY.format(b)} ${MONTH.format(b).slice(0, 3)}`;
 }
 
-/** Staf klinis buka halaman kunjungan; resepsionis ke antrean (halaman kunjungan khusus klinis). */
 function hrefFor(row: AgendaRow, canOpenVisit: boolean): string {
   return canOpenVisit ? `/admin/pemeriksaan/${row.id}` : "/admin/antrean";
 }
@@ -131,10 +130,6 @@ function Legend() {
   );
 }
 
-/**
- * Kalender minggu ala Trello di laptop; di HP strip 7 hari + daftar hari terpilih.
- * Satu query string `tgl` menentukan hari terpilih dan minggunya.
- */
 export function AgendaWeek({
   rows,
   monday,
@@ -194,7 +189,7 @@ export function AgendaWeek({
 
       <Legend />
 
-      {/* HP: strip hari + daftar hari terpilih */}
+      { }
       <div className="space-y-3 md:hidden">
         <nav className="grid grid-cols-7 gap-1" aria-label="Pilih hari">
           {days.map((d) => (
@@ -230,7 +225,7 @@ export function AgendaWeek({
         )}
       </div>
 
-      {/* Laptop: 7 kolom */}
+      { }
       <div className="hidden grid-cols-7 gap-2 md:grid">
         {days.map((d) => {
           const list = byDay.get(d)!;

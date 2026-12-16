@@ -55,10 +55,6 @@ function FilterChip({
   );
 }
 
-/**
- * Toolbar laporan: cari live (debounce 300 ms), popover periode + filter, dan
- * chip hanya untuk filter yang benar-benar aktif. Tanpa JS, form GET tetap jalan.
- */
 export function LaporanToolbar({
   mode,
   value,

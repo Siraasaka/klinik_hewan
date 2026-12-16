@@ -3,12 +3,9 @@
 import { ProductTour, type TourStep } from "@/components/product-tour";
 import type { StaffRole } from "@/lib/nav";
 
-/** Dipicu tombol "Putar tur" di sidebar. */
 export const TOUR_EVENT = "klinik-tour:start";
-/** Dipakai ProductTour untuk membuka/menutup sheet menu di HP. */
 export const TOUR_SIDEBAR_EVENT = "klinik-tour:sidebar";
 
-// v3: langkah per peran, kartu dinamis, sheet menu dibuka otomatis.
 const KEY_PREFIX = "klinik-tour-v3:";
 
 const TEXT: Record<string, { title: string; body: string }> = {

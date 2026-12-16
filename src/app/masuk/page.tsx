@@ -89,7 +89,7 @@ export default async function LoginPage({
       </div>
 
       <aside className="relative m-3 hidden overflow-hidden rounded-[2rem] md:block">
-        {/* Foto Unsplash (Sueda Güzeldere, lisensi Unsplash): unsplash.com/photos/BATIVPqWwqw */}
+        { }
         <Image
           src={loginPhoto}
           alt="Dokter hewan memeriksa kucing"

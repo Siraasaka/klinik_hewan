@@ -5,8 +5,6 @@ import { cn } from "@/lib/utils";
 
 export type WeightPoint = { at: string; kg: number; by: string };
 
-// recharts (±410 KB) dimuat terpisah seperti grafik pendapatan. Skeleton menjaga
-// tinggi kotak tetap supaya tidak ada CLS.
 const WeightChartImpl = dynamic(() => import("./weight-chart-impl"), {
   ssr: false,
   loading: () => (

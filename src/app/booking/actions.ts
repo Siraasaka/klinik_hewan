@@ -49,11 +49,6 @@ async function slotsForDate(date: string, doctorId: string) {
   }).filter((slot) => slot.doctor_id === doctorId);
 }
 
-/**
- * Booking publik. Slot dihitung ulang dari database sebelum insert — pilihan
- * dari browser tidak dipercaya. Indeks unik di 0012 menjaga balapan antar
- * pengunjung yang menekan tombol pada detik yang sama.
- */
 export async function createBookingAction(
   _prev: BookingFormState,
   formData: FormData,

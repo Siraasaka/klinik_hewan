@@ -5,11 +5,6 @@ import { useRouter } from "next/navigation";
 
 type NavigationApi = { canGoBack?: boolean };
 
-/**
- * Tautan "Kembali": kembali ke halaman sebelumnya di web ini bila ada
- * (Navigation API hanya mencatat riwayat situs yang sama), jika tidak —
- * mis. halaman dibuka dari link email atau tab baru — menuju `href`.
- */
 export function BackLink({
   href,
   className,

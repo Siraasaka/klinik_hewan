@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { addDays } from "@/lib/domain/scheduling";
 
-/** Nilai CHECK `services.category` (0003_clinical.sql) beserta label UI. */
 export const SERVICE_CATEGORIES = {
   konsultasi: "Konsultasi",
   vaksin: "Vaksin",
@@ -34,7 +33,6 @@ export const serviceSchema = z.object({
 
 export type ServiceInput = z.infer<typeof serviceSchema>;
 
-/** "150.000" → 150000. Hanya digit; desimal/negatif ditolak. */
 export function parseRupiahInput(value: string): number | null {
   const trimmed = value.trim();
   if (!/^[\d.\s]+$/.test(trimmed)) return null;
@@ -50,12 +48,6 @@ export type PricePlan =
   | { kind: "update"; id: string }
   | { kind: "insert"; close?: { id: string; valid_to: string } };
 
-/**
- * Spec §3.1: tarif baru = baris baru; baris dengan valid_from yang sama
- * dikoreksi; baris terbuka sebelumnya ditutup sehari sebelum tarif baru.
- * CHECK `valid_to > valid_from` → kalau tarif lama baru mulai kemarin,
- * tutup di hari tarif baru (tumpang satu hari; lookup memilih valid_from terbaru).
- */
 export function planPriceChange(prices: PriceRow[], from: string, today: string): PricePlan {
   if (from < today) throw new Error("Tanggal berlaku tidak boleh di masa lalu.");
   const same = prices.find((p) => p.valid_from === from);

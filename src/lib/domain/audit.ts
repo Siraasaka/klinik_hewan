@@ -1,8 +1,6 @@
 import { STAFF_ROLE_LABEL, type StaffRole } from "@/lib/nav";
 
-/** Label aksi audit untuk ditampilkan di tabel; kode tak dikenal tetap apa adanya. */
 const ACTION_LABEL: Record<string, string> = {
-  // owner.* = riwayat sebelum migrasi 0054 (owners → clients).
   "owner.create": "Tambah klien",
   "owner.update": "Ubah klien",
   "owner.archive": "Arsipkan klien",
@@ -130,7 +128,6 @@ export function auditEntityLabel(entityType: string): string {
   return ENTITY_LABEL[entityType] ?? entityType;
 }
 
-/** Nama pelaku; baris sistem (actor kosong) tetap terbaca. */
 export function auditActorLabel(
   fullName: string | null | undefined,
   role: string | null | undefined,
@@ -141,17 +138,11 @@ export function auditActorLabel(
   return STAFF_ROLE_LABEL[role as StaffRole] ?? role;
 }
 
-/** Peringatan muncul sekian hari sebelum audit log dihapus (tanggal 1). */
 export const AUDIT_PURGE_WARN_DAYS = 5;
 
 const MONTH_LABEL = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
 const DAY_LABEL = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", timeZone: "UTC" });
 
-/**
- * Pengingat hapus otomatis: audit log bulan berjalan dihapus pada tanggal 1
- * bulan berikutnya (pg_cron `purge-audit-logs`). `today` = tanggal WIB
- * `YYYY-MM-DD`. `null` bila masih lebih dari `AUDIT_PURGE_WARN_DAYS` hari.
- */
 export function auditPurgeNotice(
   today: string,
 ): { daysLeft: number; monthLabel: string; purgeLabel: string } | null {
@@ -174,7 +165,6 @@ function csvCell(value: unknown): string {
   return CSV_SPECIAL.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
-/** CSV dengan BOM agar Excel membaca UTF-8 dengan benar. */
 export function toCsv(header: readonly string[], rows: readonly (readonly unknown[])[]): string {
   return "﻿" + [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }

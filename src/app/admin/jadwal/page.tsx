@@ -22,7 +22,6 @@ const TABS = [
 
 type TabKey = (typeof TABS)[number]["key"];
 
-/** Urutan kolom Senin–Minggu (0 = Minggu). */
 const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 
 const dateTimeFormat = new Intl.DateTimeFormat("id-ID", {
@@ -256,7 +255,7 @@ export default async function JadwalPage({
               </p>
             ) : (
               <>
-                {/* Desktop: dokter × hari. */}
+                { }
                 <div className="hidden overflow-x-auto border-t md:block">
                   <table className="w-full text-sm">
                     <thead>
@@ -313,7 +312,7 @@ export default async function JadwalPage({
                   </table>
                 </div>
 
-                {/* Mobile: daftar per hari, bukan tabel yang terpotong. */}
+                { }
                 <div className="border-t md:hidden">
                   {WEEK_ORDER.map((day) => {
                     const entries = doctorRows

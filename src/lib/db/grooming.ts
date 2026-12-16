@@ -21,13 +21,11 @@ export type GroomingBooking = {
   price: number;
 };
 
-/** Relasi many-to-one bisa dikembalikan PostgREST sebagai objek atau array. */
 function one<T>(value: T | T[] | null | undefined): T | null {
   if (Array.isArray(value)) return value[0] ?? null;
   return value ?? null;
 }
 
-/** Harga layanan yang berlaku hari ini (valid_from ≤ hari ini ≤ valid_to). */
 function currentPriceFilter(today: string) {
   return `valid_to.is.null,valid_to.gte.${today}`;
 }
@@ -67,7 +65,6 @@ export async function listGroomingServices(): Promise<GroomingService[]> {
   }));
 }
 
-/** Staf aktif lewat view direktori — staff_read_self tidak membuka baris rekan. */
 export async function listGroomerOptions(): Promise<GroomerOption[]> {
   const { data, error } = await (await getSupabaseServerClient())
     .from("v_staff_directory")
@@ -117,7 +114,6 @@ export async function listGroomingBookings(limit = 100): Promise<GroomingBooking
   });
 }
 
-/** Validasi layanan grooming aktif lalu ambil tarif berlakunya. */
 async function resolveServicePrice(serviceId: string): Promise<number> {
   const supabase = await getSupabaseServerClient();
   const { data: service, error } = await supabase
@@ -183,7 +179,6 @@ export async function getGroomingStatus(
     : null;
 }
 
-/** Update optimistis: hanya berhasil bila status masih `from`. */
 export async function transitionGroomingBooking(
   id: string,
   from: GroomingStatus,

@@ -1,23 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-/**
- * Next.js 16 mengganti nama `middleware` menjadi `proxy`.
- *
- * Tugas di sini hanya dua, dan HANYA untuk path terlindungi (/admin, /portal):
- *  1. Menyegarkan cookie sesi Supabase.
- *  2. Pemeriksaan optimistis: belum login → /masuk.
- *
- * Path publik (/, /booking, /masuk, /api, aset) dilewati tanpa memanggil
- * Supabase Auth — tidak ada yang perlu dicek di sini, dan halaman publik
- * memanggil `getSession()` sendiri bila butuh sesi.
- *
- * Tujuan setelah login (staf → /admin, klien → /portal) ditentukan oleh
- * halaman /masuk dan layout admin berdasarkan peran masing-masing. Proxy tidak
- * menebak peran supaya akun klien tidak terlempar ke /admin.
- *
- * Otorisasi sesungguhnya tetap di server (RLS + pengecekan peran).
- */
 
 const PROTECTED_PREFIXES = ["/admin", "/portal"];
 const REFRESH_PREFIXES = ["/masuk", "/booking"];
@@ -25,9 +8,6 @@ const REFRESH_PREFIXES = ["/masuk", "/booking"];
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
 
-  // Link email (verifikasi/undangan/ubah sandi) selalu dibawa ke halaman
-  // tombol konfirmasi — juga bila Supabase jatuh ke Site URL (halaman depan),
-  // mis. saat email yang belum terverifikasi mendaftar ulang.
   const tokenHash = request.nextUrl.searchParams.get("token_hash");
   if (tokenHash && path !== "/auth/konfirmasi") {
     const target = request.nextUrl.clone();
@@ -41,10 +21,6 @@ export async function proxy(request: NextRequest) {
     (prefix) => path === prefix || path.startsWith(`${prefix}/`),
   );
 
-  // Path publik: lewati Supabase Auth (0 roundtrip), kecuali /masuk dan
-  // /booking milik user yang punya cookie sesi — di sana getSession() bisa
-  // merotasi refresh token, dan hanya proxy yang bisa menyimpan cookie barunya.
-  // Tanpa ini user idle > 1 jam terpaksa login ulang.
   const refreshOnly =
     !isProtected &&
     REFRESH_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`)) &&
@@ -54,7 +30,6 @@ export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-  // Tanpa kredensial, biarkan aplikasi berjalan dalam mode demo.
   if (!url || !anonKey) return NextResponse.next();
 
   let response = NextResponse.next({ request });
@@ -76,8 +51,6 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  // Verifikasi lokal dengan JWKS (ES256). getUser() akan menambah satu
-  // roundtrip Auth pada setiap navigasi /admin dan /portal.
   const { data } = await supabase.auth.getClaims();
 
   if (!data?.claims?.sub && !refreshOnly) {

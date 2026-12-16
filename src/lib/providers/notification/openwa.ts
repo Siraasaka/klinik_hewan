@@ -10,17 +10,6 @@ type WorkerSendResponse = {
   error?: string;
 };
 
-/**
- * Adapter open-wa. Berbicara ke worker terpisah (Chromium + WhatsApp Web),
- * bukan ke WhatsApp langsung — worker tidak bisa jalan di serverless Vercel.
- *
- * Worker diharapkan mengekspos:
- *   POST {WA_WORKER_URL}/messages/text
- *   POST {WA_WORKER_URL}/messages/template
- *   POST {WA_WORKER_URL}/messages/document
- *   GET  {WA_WORKER_URL}/messages/{id}
- * dengan header `Authorization: Bearer {WA_WORKER_TOKEN}`.
- */
 export class OpenWaProvider implements NotificationProvider {
   readonly id = "openwa" as const;
 

@@ -298,7 +298,7 @@ export default async function RevenueReportPage({
             </p>
           ) : (
             <>
-              {/* Mobile: kartu ringkas; tabel 6 kolom tidak muat di HP. */}
+              { }
               <ul className="divide-y lg:hidden">
                 {view.payments.map((payment) => (
                   <li key={payment.payment_id} className="space-y-1 py-3">

@@ -355,7 +355,7 @@ export default async function FarmasiPage() {
             </p>
           ) : (
             <>
-              {/* Mobile: kartu batch; tabel 5 kolom tidak muat di HP. */}
+              { }
               <ul className="divide-y md:hidden">
                 {batches.map((batch) => {
                   const level = expiryLevel(batch.expiry_date, today);
@@ -458,7 +458,6 @@ export default async function FarmasiPage() {
   );
 }
 
-/** Pergerakan stok: kartu di HP, tabel di layar lebar. */
 function MovementList({ movements }: { movements: MovementRow[] }) {
   return (
     <>

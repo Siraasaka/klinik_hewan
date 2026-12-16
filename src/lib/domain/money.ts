@@ -1,9 +1,3 @@
-/**
- * Uang dalam rupiah.
- *
- * ATURAN: semua nominal disimpan sebagai bilangan bulat rupiah (bigint di DB).
- * Tidak pernah float. Tidak ada sen.
- */
 
 export class MoneyError extends Error {
   constructor(message: string) {
@@ -12,7 +6,6 @@ export class MoneyError extends Error {
   }
 }
 
-/** Validasi bahwa sebuah angka adalah rupiah bulat yang sah. */
 export function toRupiah(value: number): number {
   if (!Number.isFinite(value) || !Number.isInteger(value)) {
     throw new MoneyError(`Nominal rupiah harus bilangan bulat, diterima: ${value}`);
@@ -30,7 +23,6 @@ export function formatRupiah(value: number): string {
   }).format(toRupiah(value));
 }
 
-/** Nominal ringkas untuk sumbu grafik dan tengah donut: Rp 12,95 jt. */
 export function formatRupiahCompact(value: number): string {
   const amount = toRupiah(value);
   const short = (divisor: number) =>
@@ -44,7 +36,6 @@ export function formatRupiahCompact(value: number): string {
 export type InvoiceLine = {
   unitPrice: number;
   quantity: number;
-  /** Diskon baris, dalam rupiah. */
   discount?: number;
 };
 
@@ -55,10 +46,6 @@ export type InvoiceTotals = {
   total: number;
 };
 
-/**
- * Menghitung total invoice. Pembulatan hanya terjadi sekali, di akhir.
- * `taxPercent` mis. 11 untuk PPN.
- */
 export function computeInvoiceTotals(
   lines: readonly InvoiceLine[],
   opts: { taxPercent?: number } = {},
@@ -85,7 +72,6 @@ export function computeInvoiceTotals(
   return { subtotal, discount, tax, total: taxable + tax };
 }
 
-/** Sisa tagihan setelah pembayaran (DP, cicilan). */
 export function outstanding(total: number, paidAmounts: readonly number[]): number {
   const paid = paidAmounts.reduce((sum, p) => sum + toRupiah(p), 0);
   return Math.max(0, toRupiah(total) - paid);

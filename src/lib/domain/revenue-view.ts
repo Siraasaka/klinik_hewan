@@ -7,11 +7,6 @@ import {
 } from "./revenue-report";
 import { fitPeriodValue, todayWib, wibDate, type PeriodGranularity } from "./scheduling";
 
-/**
- * Bentuk data laporan pendapatan yang dipakai halaman, CSV, dan PDF.
- * Semua agregasi dilakukan di sini supaya ketiganya menampilkan angka yang sama.
- * Tanpa I/O.
- */
 
 const MONTH_LONG = [
   "Januari",
@@ -43,7 +38,6 @@ const MONTH_SHORT = [
   "Des",
 ] as const;
 
-/** Maksimal potongan donut: lima nama teratas + "Lainnya". */
 export const REVENUE_SLICE_LIMIT = 6;
 
 export type RevenueDrug = { name: string; quantity: number };
@@ -104,10 +98,6 @@ export type RevenueViewInput = {
   doctors: Array<{ id: string; full_name: string }>;
 };
 
-/**
- * Parameter URL laporan → periode yang selalu valid. Default bulanan; nilai
- * rusak jatuh ke periode berjalan.
- */
 export function resolveRevenuePeriod(
   params: { mode?: string; date?: string; month?: string; year?: string },
   today: string = todayWib(),
@@ -139,7 +129,6 @@ export function revenuePeriodLabel(mode: PeriodGranularity, value: string): stri
   return `${day} ${MONTH_LONG[month - 1]} ${year}`;
 }
 
-/** Lima nama teratas + "Lainnya" agar donut tetap terbaca. */
 export function topSlices(
   totals: ReadonlyMap<string, number>,
   limit: number = REVENUE_SLICE_LIMIT,
@@ -241,7 +230,6 @@ export function buildRevenueView(input: RevenueViewInput): RevenueView {
       ? payment.service_name ?? "Layanan lainnya"
       : "Tanpa layanan";
     serviceTotals.set(serviceName, (serviceTotals.get(serviceName) ?? 0) + payment.amount);
-    // Satu invoice bisa dibayar bertahap; obat dihitung sekali per invoice.
     if (countedInvoices.has(payment.invoice_id)) continue;
     countedInvoices.add(payment.invoice_id);
     for (const drug of payment.drugs) {

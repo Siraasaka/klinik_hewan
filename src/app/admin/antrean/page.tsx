@@ -47,7 +47,6 @@ import { CheckInSheet, DecisionForm, QuickCheckIn, TriageForm } from "./forms";
 export const instant = false;
 
 const CLINICAL_ROLES: readonly StaffRole[] = ["admin", "vet", "paramedic"];
-/** Urutan prioritas tombol di panel pasien aktif: selesai periksa dulu. */
 const PANEL_ORDER: Partial<Record<VisitStatus, number>> = {
   awaiting_payment: 0,
   in_exam: 1,
@@ -70,11 +69,6 @@ function categoryLabel(category: string | null): string | null {
   return SERVICE_CATEGORIES[category as ServiceCategory] ?? category;
 }
 
-/**
- * Transisi tombol per baris. Layanan non-klinis tidak melewati triase/pemeriksaan:
- * satu-satunya aksi yang tersisa di antrean adalah batal. Pindah modul ditangani
- * tombol tersendiri.
- */
 function rowTransitions(row: QueueRow, role: StaffRole): VisitStatus[] {
   const transitions = antreanTransitions(row.status as VisitStatus, role, row.priority);
   return serviceModule(row.service_category)
@@ -82,7 +76,6 @@ function rowTransitions(row: QueueRow, role: StaffRole): VisitStatus[] {
     : transitions;
 }
 
-/** Tombol pindah hanya untuk kunjungan mentah yang belum dipanggil klinis. */
 function TransferLink({ row, target }: { row: QueueRow; target: NonNullable<ReturnType<typeof serviceModule>> }) {
   return (
     <Button asChild size="sm" variant="outline">
@@ -269,7 +262,7 @@ function ActivePanel({
         </div>
       </div>
 
-      {/* Triase di panel: pasien sudah dipanggil, jadi tanda vital diisi di sini. */}
+      { }
       {showTriage && (
         <div className="border-t">
           <p className="text-muted-foreground px-5 pt-3 text-[11px] font-semibold tracking-widest uppercase">
@@ -305,8 +298,6 @@ function QueueRowItem({ row, role }: { row: QueueRow; role: StaffRole }) {
   const minutes = waitMinutes(row.checked_in_at);
   const target = serviceModule(row.service_category);
   const category = categoryLabel(row.service_category);
-  // Baris antrean berikutnya tidak lagi mengisi triase: aksinya memanggil
-  // (plus batal / lompat darurat), tanda vital diisi di panel "Sedang dilayani".
   const transitions = rowTransitions(row, role);
   const showTransfer = target && status === "checked_in";
 

@@ -10,7 +10,6 @@ import { cn } from "@/lib/utils";
 
 const INITIAL: FormState = { ok: false };
 
-/** Tombol transisi status legal (satu form, banyak tombol). */
 export function TransitionForm({
   visitId,
   transitions,
@@ -22,7 +21,6 @@ export function TransitionForm({
   visitId: string;
   transitions: VisitStatus[];
   priority: boolean;
-  /** Label per status tujuan; menimpa `TRANSITION_LABEL` (mis. "Mulai periksa"). */
   labels?: Partial<Record<VisitStatus, string>>;
   size?: "sm" | "default";
   className?: string;

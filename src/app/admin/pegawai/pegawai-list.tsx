@@ -45,7 +45,6 @@ const ROLE_TONE: Record<StaffRole, string> = {
 
 const dateFormat = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
-// Sebagian data lama sudah menulis gelar di nama ("drh. Sari"); jangan dobel.
 const displayName = (s: StaffRow) =>
   s.title && !s.full_name.toLowerCase().startsWith(s.title.toLowerCase()) ? `${s.title} ${s.full_name}` : s.full_name;
 const initials = (name: string) =>

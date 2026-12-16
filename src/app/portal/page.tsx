@@ -135,7 +135,7 @@ export default async function PortalHomePage() {
 
   return (
     <div>
-      {/* Pita gelap menyambung header, kartu ringkasan menumpang di tepinya */}
+      { }
       <section className="before:bg-sidebar relative -mt-5 pt-6 pb-24 text-white before:absolute before:inset-y-0 before:left-1/2 before:-z-10 before:w-screen before:-translate-x-1/2 md:-mt-8 md:pt-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>

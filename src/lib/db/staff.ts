@@ -49,7 +49,6 @@ export async function updateStaffRow(
   if (error) throw error;
 }
 
-/** Jumlah akun pegawai yang dibuat aktor ini dalam 1 jam terakhir (rate limit spec §4.4). */
 export async function countRecentStaffCreates(actorId: string): Promise<number> {
   const supabase = await getSupabaseServerClient();
   const { count } = await supabase
@@ -61,10 +60,6 @@ export async function countRecentStaffCreates(actorId: string): Promise<number> 
   return count ?? 0;
 }
 
-/**
- * ID pegawai yang diundang tapi belum pernah masuk (belum klik "Gabung").
- * Butuh kunci server; tanpa itu dianggap semua sudah bergabung.
- */
 export async function listPendingInviteIds(): Promise<Set<string>> {
   const admin = getSupabaseAdminClient();
   if (!admin) return new Set();

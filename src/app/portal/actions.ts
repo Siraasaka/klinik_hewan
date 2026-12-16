@@ -33,7 +33,6 @@ const newPetSchema = z.object({
     .transform((v) => v || null),
 });
 
-/** Sesi klien yang sudah tertaut ke data klien. */
 async function clientSession() {
   const session = await getSession();
   return session?.ownerId ? { userId: session.userId, ownerId: session.ownerId } : null;
@@ -84,8 +83,6 @@ export async function addOwnPetAction(_prev: FormState, formData: FormData): Pro
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error) };
 
   const supabase = await getSupabaseServerClient();
-  // Tanpa RETURNING: policy baca pets (app.owns_pet) belum melihat baris baru
-  // di statement yang sama, jadi insert+select ditolak RLS. ID dibuat di sini.
   const id = randomUUID();
   const { error } = await supabase.from("pets").insert({ ...parsed.data, id, client_id: me.ownerId });
   if (error) {

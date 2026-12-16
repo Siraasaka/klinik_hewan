@@ -40,7 +40,6 @@ export function GroomingForm({
   defaultSchedule: string;
   defaultPetId?: string;
   defaultServiceId?: string;
-  /** Kunjungan yang dipindahkan; ikut tersimpan di `grooming_bookings.visit_id`. */
   visitId?: string;
 }) {
   const [state, action, pending] = useActionState(createGroomingBookingAction, {

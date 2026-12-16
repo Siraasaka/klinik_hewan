@@ -86,7 +86,6 @@ export default async function PemeriksaanPage() {
   const staff = await requireStaff();
   if (!EXAM_ROLES.includes(staff.role)) return <NoAccess />;
 
-  // Layanan non-klinis (grooming, penitipan, dst.) dipindah ke modulnya, bukan diperiksa.
   const rows = (await listExamQueue(todayWib())).filter((row) => !serviceModule(row.service_category));
 
   return (

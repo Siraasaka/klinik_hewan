@@ -12,17 +12,13 @@ import {
 import { cn } from "@/lib/utils";
 
 export type TourStep = {
-  /** Opsional: langkah tanpa selector tampil di tengah tanpa sorotan. */
   selector?: string;
   title: string;
   body: string;
-  /** Target ada di sidebar; di HP sheet menu dibuka dulu. */
   sidebar?: boolean;
-  /** Lewati langkah bila target tidak dirender (mis. callout sudah selesai). */
   skipIfMissing?: boolean;
 };
 
-/** Elemen pertama yang benar-benar terlihat (display:none diabaikan). */
 function findVisible(selector: string): HTMLElement | null {
   for (const element of document.querySelectorAll<HTMLElement>(selector)) {
     const rect = element.getBoundingClientRect();
@@ -31,7 +27,6 @@ function findVisible(selector: string): HTMLElement | null {
   return null;
 }
 
-/** Container scroll terdekat; null berarti halaman yang discroll. */
 function scrollParentOf(element: HTMLElement): HTMLElement | null {
   let parent = element.parentElement;
   while (parent) {
@@ -58,8 +53,6 @@ function waitForVisible(
       const found = findVisible(selector);
       if (found) return resolve(found);
       if (Date.now() - started >= timeout) return resolve(null);
-      // Halaman masih skeleton: tunggu konten stream selesai sebelum memutuskan
-      // bahwa target memang tidak ada (mis. callout profil sudah lengkap).
       if (waitForLoading && !document.querySelector("[data-tour-loading]")) {
         return resolve(null);
       }
@@ -94,10 +87,6 @@ function useIsMobile(): boolean | null {
   return mobile;
 }
 
-/**
- * Mesin product tour. `storageKeyPrefix` + userId membedakan tur staf dan klien
- * di browser yang sama.
- */
 export function ProductTour({
   userId,
   steps,
@@ -147,7 +136,6 @@ export function ProductTour({
     setSidebarOpen(false);
   }, [key, setSidebarOpen]);
 
-  // Tampil sekali per pengguna; tombol putar tur membuka ulang lewat event.
   useEffect(() => {
     if (mobile === null) return;
     const timer = window.setTimeout(() => {
@@ -174,7 +162,6 @@ export function ProductTour({
     };
   }, [autoPath, key, mobile, pathname, startEvent]);
 
-  // Navigasi lewat link asli saat tur terbuka: tutup dan tandai sudah dilihat.
   useEffect(() => {
     if (!open || !openedAt.current) return;
     if (pathname !== openedAt.current) finish();
@@ -189,7 +176,6 @@ export function ProductTour({
     return () => window.removeEventListener("keydown", onKey);
   }, [finish, open]);
 
-  // Ukur kartu; perubahan isi (langkah baru) bisa mengubah tinggi.
   useLayoutEffect(() => {
     if (!open || !step) return;
     const update = () => {
@@ -209,7 +195,6 @@ export function ProductTour({
     return () => observer.disconnect();
   }, [open, step]);
 
-  // Buka menu bila perlu, tunggu target, scroll, lalu ukur.
   useEffect(() => {
     if (!open || !step) return;
     let cancelled = false;

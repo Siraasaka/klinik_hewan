@@ -11,7 +11,6 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 
-// Form tambah/ubah yang muncul dari kanan. Dipakai ulang di semua modul admin.
 export function FormSheet({
   label,
   title,
@@ -28,16 +27,12 @@ export function FormSheet({
   label: string;
   title?: string;
   description?: string;
-  /** Elemen ikon (bukan komponen) supaya bisa dikirim dari server component. */
   icon?: React.ReactNode;
-  /** Di layar sempit tombol tampil ikon saja; label tetap tampil mulai `sm`. */
   iconOnlyOnMobile?: boolean;
   variant?: "default" | "outline" | "ghost";
   size?: "default" | "sm";
-  /** Opsional: kendalikan buka/tutup dari luar (mis. tutup setelah simpan). */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  /** Buka sheet saat pertama render (mis. tiba dari tombol pindah kunjungan). */
   defaultOpen?: boolean;
   children: React.ReactNode;
 }) {
@@ -60,7 +55,7 @@ export function FormSheet({
           <SheetTitle className="text-lg font-semibold">{title ?? label}</SheetTitle>
           {description && <SheetDescription>{description}</SheetDescription>}
         </SheetHeader>
-        {/* Form modul yang punya bingkai sendiri dibuat polos di dalam sheet. */}
+        { }
         <div className="flex-1 space-y-6 overflow-y-auto px-6 pb-8 [&_form.rounded-xl]:border-0 [&_form.rounded-xl]:bg-transparent [&_form.rounded-xl]:p-0">
           {children}
         </div>

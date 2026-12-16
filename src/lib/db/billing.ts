@@ -3,10 +3,6 @@ import { dayRange } from "@/lib/domain/scheduling";
 import { sanitizeSearch } from "@/lib/domain/billing";
 import { assertRevenueAmount, assertRevenueReportDate, sumRevenue } from "@/lib/domain/revenue-report";
 
-/**
- * Satu-satunya lapisan akses database untuk kasir.
- * Semua query memakai cookie sesi sehingga RLS staf ikut berlaku.
- */
 
 export type InvoiceSummaryRow = {
   id: string;
@@ -122,17 +118,12 @@ const INVOICE_COLUMNS =
   "pet_name, species, queue_number, queue_date, visit_status";
 
 export type InvoiceQuery = {
-  /** Batasi ke rentang pembuatan (WIB); `to` eksklusif. */
   range?: { from: string; to: string };
-  /** Hanya status ini, mis. daftar tagihan belum lunas. */
   statuses?: readonly string[];
-  /** Cari di seluruh arsip: nomor invoice, hewan, klien, HP, nomor antrean. */
   search?: string;
-  /** Default 100 invoice terbaru. */
   limit?: number;
 };
 
-/** Daftar invoice dari view ringkasan, terbaru dulu. */
 export async function listInvoiceSummaries(
   query: InvoiceQuery = {},
 ): Promise<InvoiceSummaryRow[]> {
@@ -156,7 +147,6 @@ export async function listInvoiceSummaries(
     const clauses = ["number", "pet_name", "client_name", "client_phone"].map(
       (column) => `${column}.ilike.%${needle}%`,
     );
-    // queue_number bertipe integer — ilike tidak bisa, jadi cocokkan persis.
     if (/^\d+$/.test(needle)) clauses.push(`queue_number.eq.${Number(needle)}`);
     builder = builder.or(clauses.join(",")).neq("status", "void");
   }
@@ -166,7 +156,6 @@ export async function listInvoiceSummaries(
   return (data ?? []) as unknown as InvoiceSummaryRow[];
 }
 
-/** Kunjungan aktif yang sudah punya invoice non-void — untuk menyaring "siap ditagih". */
 export async function listInvoicedVisitIds(visitIds: readonly string[]): Promise<Set<string>> {
   if (visitIds.length === 0) return new Set();
 
@@ -185,7 +174,6 @@ export async function listInvoicedVisitIds(visitIds: readonly string[]): Promise
   );
 }
 
-/** Satu invoice dari view ringkasan. */
 export async function getInvoiceSummary(id: string): Promise<InvoiceSummaryRow | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -198,7 +186,6 @@ export async function getInvoiceSummary(id: string): Promise<InvoiceSummaryRow |
   return (data as InvoiceSummaryRow | null) ?? null;
 }
 
-/** Invoice aktif (bukan void) untuk satu kunjungan. */
 export async function getActiveInvoiceByVisit(visitId: string): Promise<InvoiceSummaryRow | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -212,7 +199,6 @@ export async function getActiveInvoiceByVisit(visitId: string): Promise<InvoiceS
   return (data as InvoiceSummaryRow | null) ?? null;
 }
 
-/** Item invoice, urut sesuai tampilan. */
 export async function listInvoiceItems(invoiceId: string): Promise<InvoiceItemRow[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -244,7 +230,6 @@ export async function getInvoiceItem(id: string): Promise<InvoiceItemRow | null>
   return (data as InvoiceItemRow | null) ?? null;
 }
 
-/** Pembayaran confirmed/pending/failed untuk satu invoice. */
 export async function listPayments(invoiceId: string): Promise<PaymentRow[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -257,7 +242,6 @@ export async function listPayments(invoiceId: string): Promise<PaymentRow[]> {
   return (data ?? []) as unknown as PaymentRow[];
 }
 
-/** Pendapatan hanya dari pembayaran confirmed yang masuk pada rentang WIB. */
 export async function getRevenueReport(options: RevenueReportOptions): Promise<RevenueReport> {
   assertRevenueReportDate(options.from);
   assertRevenueReportDate(options.to);
@@ -300,7 +284,6 @@ export async function getRevenueReport(options: RevenueReportOptions): Promise<R
     {
       number: invoice.number,
       visit: invoice.visits?.[0] ?? null,
-      // Resep dan penjualan obat manual sama-sama dihitung sebagai pemakaian obat.
       drugs: (invoice.invoice_items ?? [])
         .filter((item) => item.ref_type === "prescription_item" || item.ref_type === "drug")
         .map((item) => ({
@@ -337,7 +320,6 @@ export async function listRevenueFilters(): Promise<{ services: Array<{ id: stri
   return { services: (services ?? []) as Array<{ id: string; name: string }>, doctors: (doctors ?? []) as Array<{ id: string; full_name: string }> };
 }
 
-/** Buat invoice dari kunjungan lewat RPC atomik. */
 export async function createInvoiceFromVisit(visitId: string): Promise<CreatedInvoice> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase.rpc("create_invoice_from_visit", {
@@ -348,7 +330,6 @@ export async function createInvoiceFromVisit(visitId: string): Promise<CreatedIn
   return data as CreatedInvoice;
 }
 
-/** Buat invoice manual tanpa kunjungan; item ditambahkan di halaman rincian. */
 export async function createManualInvoice(petId: string): Promise<CreatedManualInvoice> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase.rpc("create_manual_invoice", {
@@ -358,7 +339,6 @@ export async function createManualInvoice(petId: string): Promise<CreatedManualI
   return data as CreatedManualInvoice;
 }
 
-/** Obat aktif dengan stok belum kedaluwarsa (khusus kasir, lewat RPC). */
 export async function listSellableDrugs(): Promise<SellableDrug[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase.rpc("list_sellable_drugs");
@@ -366,7 +346,6 @@ export async function listSellableDrugs(): Promise<SellableDrug[]> {
   return (data ?? []) as SellableDrug[];
 }
 
-/** Jual obat dari invoice: RPC memotong stok FEFO + menulis audit. */
 export async function sellDrugForInvoice(input: {
   invoice_id: string;
   drug_id: string;
@@ -384,7 +363,6 @@ export async function sellDrugForInvoice(input: {
   return (data as { item_id: string }).item_id;
 }
 
-/** Tambah item manual. Total invoice disinkronkan trigger DB. */
 export async function insertInvoiceItem(input: {
   invoice_id: string;
   description: string;
@@ -403,7 +381,6 @@ export async function insertInvoiceItem(input: {
   return (data as { id: string }).id;
 }
 
-/** Ubah harga/jumlah item sebelum ada pembayaran. */
 export async function updateInvoiceItem(
   id: string,
   patch: { unit_price: number; quantity: number },
@@ -413,7 +390,6 @@ export async function updateInvoiceItem(
   if (error) throw error;
 }
 
-/** Hapus item; RPC mengembalikan stok item obat ke batch asal. */
 export async function removeInvoiceItem(itemId: string): Promise<string> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase.rpc("remove_invoice_item", {
@@ -423,7 +399,6 @@ export async function removeInvoiceItem(itemId: string): Promise<string> {
   return data as string;
 }
 
-/** Ganti nama tampilan item (semua staf aktif, sebelum pembayaran pertama). */
 export async function renameInvoiceItem(itemId: string, label: string | null): Promise<string> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase.rpc("rename_invoice_item", {
@@ -434,7 +409,6 @@ export async function renameInvoiceItem(itemId: string, label: string | null): P
   return data as string;
 }
 
-/** Catat pembayaran confirmed lewat RPC atomik. */
 export async function recordInvoicePayment(input: {
   invoice_id: string;
   amount: number;
@@ -455,7 +429,6 @@ export async function recordInvoicePayment(input: {
   return data as RecordedPayment;
 }
 
-/** Batalkan invoice yang belum menerima pembayaran. */
 export async function voidInvoice(id: string): Promise<boolean> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -492,7 +465,6 @@ export async function getClinicSettings(): Promise<ClinicSettingsRow | null> {
   return (data as ClinicSettingsRow | null) ?? null;
 }
 
-/** Instruksi pembayaran di invoice; kosong = tidak ditampilkan. */
 export async function savePaymentInstructions(value: string | null): Promise<void> {
   const supabase = await getSupabaseServerClient();
   const { error } = await supabase.from("clinic_settings").update({ payment_instructions: value }).eq("id", 1);

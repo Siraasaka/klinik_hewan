@@ -8,12 +8,6 @@ import { getPublicClinic } from "@/lib/db/clinic";
 
 export const instant = false;
 
-/**
- * Akun klien yang login tapi belum tertaut ke data klien: biasanya nomor WA
- * saat daftar sudah dipakai klien lain, jadi trigger signup tidak menautkan
- * otomatis (mencegah orang mengaku nomor orang lain). Staf menautkan lewat
- * Pasien → Klien → Tautkan portal.
- */
 export default async function UnlinkedPage() {
   await connection();
   const session = await getSession();

@@ -23,7 +23,6 @@ const DATE_LABEL = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
-/** Bar atas desktop: cari pasien, tanggal, dan pintasan antrean. */
 export function AdminDesktopBar() {
   return (
     <header className="bg-card sticky top-0 z-30 hidden h-15 items-center gap-4 border-b px-8 md:flex">
@@ -52,7 +51,6 @@ export function AdminDesktopBar() {
   );
 }
 
-/** Bar atas khusus HP. Di tablet/laptop menu sudah tampil di sidebar. */
 export function AdminTopbar({
   role,
   name,

@@ -18,7 +18,6 @@ export type AgendaRow = {
   inpatient: boolean;
 };
 
-/** Kunjungan dari `from` s/d `to` (inklusif, tanggal WIB), urut jam. */
 export async function listAgenda(from: string, to: string): Promise<AgendaRow[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase

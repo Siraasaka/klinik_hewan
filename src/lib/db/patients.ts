@@ -8,10 +8,6 @@ import type {
   PetInput,
 } from "@/lib/domain/patient";
 
-/**
- * Satu-satunya lapisan akses database untuk klien & hewan.
- * Semua query memakai cookie sesi sehingga RLS ikut berlaku.
- */
 
 export type PatientDirectoryRow = {
   pet_id: string;
@@ -96,7 +92,6 @@ const DIRECTORY_COLUMNS =
   "pet_id, client_id, pet_name, species, breed, sex, birth_date, weight_kg, " +
   "archived_at, client_name, client_phone, allergy_count, condition_count, has_severe_allergy";
 
-/** Buang karakter yang merusak sintaks filter PostgREST. */
 export function sanitizeSearch(input: string): string {
   return input
     .trim()
@@ -141,7 +136,6 @@ export async function getOwnerDetail(ownerId: string): Promise<OwnerDetail | nul
   return (data as OwnerDetail | null) ?? null;
 }
 
-/** Akun login yang tertaut ke klien, atau null bila belum ada. */
 export async function getOwnerPortalUserId(ownerId: string): Promise<string | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -155,7 +149,6 @@ export async function getOwnerPortalUserId(ownerId: string): Promise<string | nu
   return (data as { user_id: string } | null)?.user_id ?? null;
 }
 
-// Pesan dari RPC sudah berbahasa Indonesia dan aman ditampilkan.
 const PORTAL_LINK_CODES = new Set(["P0002", "23505", "22023", "42501"]);
 
 export async function linkOwnerPortal(ownerId: string, email: string): Promise<void> {
@@ -172,7 +165,6 @@ export async function linkOwnerPortal(ownerId: string, email: string): Promise<v
   throw new Error(`Gagal menautkan akun portal: ${error.message}`);
 }
 
-/** Daftar klien aktif atau arsip, termasuk yang belum punya hewan. */
 export async function listOwners(query: string, archived = false): Promise<OwnerListRow[]> {
   const supabase = await getSupabaseServerClient();
   const q = sanitizeSearch(query);
@@ -225,7 +217,6 @@ export async function listOwners(query: string, archived = false): Promise<Owner
   }));
 }
 
-/** Daftar hewan aktif dengan data klien, dipakai halaman CRUD hewan. */
 export async function listPetsForAdmin(query: string): Promise<PetAdminRow[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -272,8 +263,6 @@ export async function listPetsForAdmin(query: string): Promise<PetAdminRow[]> {
 
 export async function getOwnerWithPets(ownerId: string): Promise<OwnerWithPets | null> {
   const supabase = await getSupabaseServerClient();
-  // Klien dan hewan (beserta alergi/kondisi) dimuat paralel: dulu tiga
-  // roundtrip berurutan ke PostgREST, dipakai portal, booking, dan detail pasien.
   const [owner, petsResult] = await Promise.all([
     getOwnerDetail(ownerId),
     supabase
@@ -392,7 +381,6 @@ export async function updatePetPhoto(petId: string, photoPath: string | null): P
   if (error) throw error;
 }
 
-/** URL foto privat berumur pendek; null bila belum ada foto atau gagal. */
 export async function getProfilePhotoUrl(photoPath: string | null): Promise<string | null> {
   if (!photoPath) return null;
   const supabase = await getSupabaseServerClient();
@@ -412,7 +400,6 @@ export async function updateOwner(ownerId: string, input: OwnerInput): Promise<v
   if (error) throw error;
 }
 
-/** Arsipkan klien beserta semua hewannya (soft delete). */
 export async function archiveOwner(ownerId: string): Promise<void> {
   const supabase = await getSupabaseServerClient();
   const archivedAt = new Date().toISOString();
@@ -431,7 +418,6 @@ export async function archiveOwner(ownerId: string): Promise<void> {
   if (error) throw error;
 }
 
-/** Pulihkan klien arsip beserta hewan yang diarsipkan pada saat yang sama. */
 export async function restoreOwner(ownerId: string): Promise<OwnerDetail> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -461,7 +447,6 @@ export async function restoreOwner(ownerId: string): Promise<OwnerDetail> {
     );
   }
 
-  // Arsip klien menandai semua hewannya dengan timestamp yang sama.
   const { error: petError } = await supabase
     .from("pets")
     .update({ archived_at: null })
@@ -487,7 +472,6 @@ export async function restoreOwner(ownerId: string): Promise<OwnerDetail> {
   return owner;
 }
 
-/** Arsipkan satu hewan (soft delete); riwayat medis tetap tersimpan. */
 export async function archivePet(petId: string): Promise<void> {
   const supabase = await getSupabaseServerClient();
   const { error } = await supabase
@@ -521,7 +505,6 @@ export async function insertCondition(
   if (error) throw error;
 }
 
-/** Klien + hewan untuk dropdown check-in. */
 export type OwnerPetOption = {
   client_id: string;
   pet_id: string;
@@ -544,7 +527,6 @@ export async function listOwnerPetOptions(): Promise<OwnerPetOption[]> {
   return (data ?? []) as unknown as OwnerPetOption[];
 }
 
-/** Cari klien berdasarkan nomor telepon (sudah dinormalisasi 62…). */
 export async function findOwnerByPhone(phone: string): Promise<OwnerDetail | null> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
@@ -558,7 +540,6 @@ export async function findOwnerByPhone(phone: string): Promise<OwnerDetail | nul
   return (data as OwnerDetail | null) ?? null;
 }
 
-/** Buat klien baru (resepsionis boleh menambah). */
 export async function insertOwnerMinimal(input: {
   full_name: string;
   phone: string;
@@ -575,7 +556,6 @@ export async function insertOwnerMinimal(input: {
   return (data as { id: string }).id;
 }
 
-/** Cari hewan milik satu klien berdasarkan nama (case-insensitive). */
 export async function findPetByOwnerAndName(
   ownerId: string,
   name: string,
@@ -598,7 +578,6 @@ export async function findPetByOwnerAndName(
   return (data as PetRecord | null) ?? null;
 }
 
-/** Buat hewan baru untuk klien yang sudah ada. */
 export async function insertPetMinimal(
   ownerId: string,
   input: { name: string; species: string; breed: string | null; sex: string },

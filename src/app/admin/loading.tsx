@@ -1,5 +1,3 @@
-// Kerangka saat data halaman admin masih diambil. Tanpa boundary ini,
-// klik menu menunggu render server selesai (halaman terasa kosong).
 export default function AdminLoading() {
   return (
     <div

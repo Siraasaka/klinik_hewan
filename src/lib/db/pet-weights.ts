@@ -1,6 +1,5 @@
 import { getSupabaseServerClient } from "@/lib/supabase/server";
 
-/** Satu baris riwayat penimbangan. `weight_kg` bisa string dari numeric(5,2). */
 export type PetWeightEntry = {
   id: string;
   weight_kg: number | string;
@@ -9,10 +8,6 @@ export type PetWeightEntry = {
   recorded_by_role: string | null;
 };
 
-/**
- * Riwayat berat satu hewan, terbaru dulu (maks 100 dari RPC `list_pet_weights`).
- * RPC sekaligus membawa nama pencatat yang tidak terbaca lewat RLS staff biasa.
- */
 export async function listPetWeights(petId: string): Promise<PetWeightEntry[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase.rpc("list_pet_weights", {
@@ -22,10 +17,6 @@ export async function listPetWeights(petId: string): Promise<PetWeightEntry[]> {
   return (data ?? []) as PetWeightEntry[];
 }
 
-/**
- * Catat berat ke ledger `pet_weights` hanya bila berbeda dari penimbangan
- * terakhir, supaya menyimpan data hewan tanpa mengubah berat tidak menambah baris.
- */
 export async function recordPetWeight(
   petId: string,
   weightKg: number,

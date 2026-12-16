@@ -1,9 +1,5 @@
 import { expect, test } from "playwright/test";
 
-/**
- * CRUD pasien lewat UI: tambah klien, tambah hewan, ubah klien, lalu
- * arsipkan klien. Arsip klien harus ikut menyembunyikan hewannya.
- */
 const RUN_ID = String(Date.now()).slice(-8);
 const OWNER = `E2E CRUD Owner ${RUN_ID}`;
 const OWNER_EDIT = `E2E CRUD Owner Edit ${RUN_ID}`;
@@ -47,13 +43,11 @@ test("pasien CRUD: klien + hewan lalu arsip klien", async ({ page }) => {
   await expect(editDialog).toBeHidden({ timeout: 30_000 });
   await expect(page.getByRole("heading", { name: OWNER_EDIT })).toBeVisible({ timeout: 30_000 });
 
-  // Arsip klien ada di halaman detail, bukan lagi di daftar.
   await page.goto("/admin/pasien/klien");
   const editedRow = page.locator("li").filter({ hasText: OWNER_EDIT }).first();
   await expect(editedRow).toBeVisible({ timeout: 30_000 });
   await editedRow.getByRole("link").first().click();
   await page.waitForURL(/\/admin\/pasien\/klien\/[0-9a-f-]+$/);
-  // Urutan DOM: arsip klien di header, arsip hewan di kartu bawah.
   await page.getByRole("button", { name: "Arsipkan" }).first().click();
   await expect(page.locator("li").filter({ hasText: OWNER_EDIT })).toHaveCount(0, {
     timeout: 30_000,

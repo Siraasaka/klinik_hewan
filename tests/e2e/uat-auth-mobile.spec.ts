@@ -1,9 +1,5 @@
 import { expect, test, type Page } from "playwright/test";
 
-/**
- * UAT A1/A2/A5/A7/K4: peran, pengalihan, logout, anti-loop, dan lebar HP.
- * Data tidak dibuat; akun seed dipakai apa adanya.
- */
 const PASSWORD = "Klinik123!";
 
 async function login(page: Page, email: string, expected: RegExp) {

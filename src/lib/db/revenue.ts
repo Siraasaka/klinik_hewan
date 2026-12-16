@@ -2,10 +2,6 @@ import { addDays, periodRange, type PeriodGranularity } from "@/lib/domain/sched
 import { buildRevenueView, type RevenueView } from "@/lib/domain/revenue-view";
 import { getRevenueReport, listRevenueFilters } from "./billing";
 
-/**
- * Satu pintu data laporan pendapatan: halaman, CSV, dan PDF memakai loader ini
- * supaya filter, pencarian, dan totalnya identik.
- */
 
 export type RevenueReportData = {
   view: RevenueView;

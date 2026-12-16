@@ -35,10 +35,8 @@ import {
 
 const PATH = "/admin/kasir";
 
-/** Peran kasir — sejalan dengan policy RLS invoices/payments. */
 const CASHIER_ROLES = ["admin", "receptionist"] as const;
 
-/** Semua staf aktif boleh mengganti nama tampilan item invoice. */
 const STAFF_ROLES = ["admin", "receptionist", "vet", "paramedic"] as const;
 
 function revalidateInvoice(invoiceId: string): void {
@@ -60,7 +58,6 @@ function billingMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
-/** Tutup kunjungan yang sudah lunas: paid → completed. */
 export async function completeVisitAction(
   _prev: FormState,
   formData: FormData,
@@ -110,7 +107,6 @@ export async function completeVisitAction(
   }
 }
 
-/** Buat invoice dari kunjungan, lalu buka halaman rinciannya. */
 export async function createInvoiceAction(
   _prev: FormState,
   formData: FormData,
@@ -153,7 +149,6 @@ export async function createInvoiceAction(
   redirect(`${PATH}/${created.invoice_id}`);
 }
 
-/** Buat invoice manual tanpa kunjungan, lalu buka halaman rinciannya. */
 export async function createManualInvoiceAction(
   _prev: FormState,
   formData: FormData,
@@ -181,7 +176,6 @@ export async function createManualInvoiceAction(
   redirect(`${PATH}/${created.invoice_id}`);
 }
 
-/** Catat pembayaran (tunai/transfer/QRIS) dan sinkronkan status invoice. */
 export async function recordPaymentAction(
   _prev: FormState,
   formData: FormData,
@@ -211,8 +205,6 @@ export async function recordPaymentAction(
   const invoice = await getInvoiceSummary(invoiceId);
   if (!invoice) return fail(PATH, { ok: false, message: "Invoice tidak ditemukan." });
 
-  // Kunci dibuat sekali per render halaman, bukan per submit: klik ganda pada
-  // pembayaran sebagian tidak boleh menghasilkan dua baris payments.
   const idempotencyKey =
     text(formData, "idempotency_key").trim() || `pay-${invoiceId}-${crypto.randomUUID()}`;
 
@@ -272,7 +264,6 @@ export async function recordPaymentAction(
   }
 }
 
-/** Tambah item manual (mis. tindakan yang belum punya tarif). */
 export async function addInvoiceItemAction(
   _prev: FormState,
   formData: FormData,
@@ -344,7 +335,6 @@ export async function addInvoiceItemAction(
   }
 }
 
-/** Jual obat dari invoice; RPC memotong stok FEFO dan menulis audit. */
 export async function sellDrugAction(
   _prev: FormState,
   formData: FormData,
@@ -404,7 +394,6 @@ export async function sellDrugAction(
   }
 }
 
-/** Ubah harga/jumlah item sebelum pembayaran. */
 export async function updateInvoiceItemAction(
   _prev: FormState,
   formData: FormData,
@@ -478,7 +467,6 @@ export async function updateInvoiceItemAction(
   }
 }
 
-/** Ganti nama tampilan item invoice — semua staf, sebelum pembayaran pertama. */
 export async function renameInvoiceItemAction(
   _prev: FormState,
   formData: FormData,
@@ -518,7 +506,6 @@ export async function renameInvoiceItemAction(
   }
 
   try {
-    // RPC menulis audit_logs atomik bersama perubahan label.
     await renameInvoiceItem(itemId, parsed.data.label);
 
     revalidateInvoice(item.invoice_id);
@@ -537,7 +524,6 @@ export async function renameInvoiceItemAction(
   }
 }
 
-/** Hapus item sebelum pembayaran. */
 export async function removeInvoiceItemAction(
   _prev: FormState,
   formData: FormData,
@@ -551,7 +537,6 @@ export async function removeInvoiceItemAction(
   }
 
   try {
-    // RPC menghapus item, mengembalikan stok obat, dan menulis audit.
     const invoiceId = await removeInvoiceItem(itemId);
     revalidateInvoice(invoiceId);
     return { ok: true, message: "Item invoice dihapus." };
@@ -564,7 +549,6 @@ export async function removeInvoiceItemAction(
   }
 }
 
-/** Batalkan invoice yang belum menerima pembayaran (owner/admin). */
 export async function voidInvoiceAction(
   _prev: FormState,
   formData: FormData,

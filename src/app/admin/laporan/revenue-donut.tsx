@@ -6,7 +6,6 @@ export type RevenueDonutSlice = {
   name: string;
   value: number;
   share: number;
-  /** Nilai siap tampil: rupiah atau jumlah item. */
   display: string;
 };
 
@@ -19,7 +18,6 @@ export const DONUT_COLORS = [
   "var(--color-muted-foreground)",
 ] as const;
 
-// Donut memakai recharts; dimuat terpisah agar tidak menahan muat halaman.
 const RevenueDonutImpl = dynamic(() => import("./revenue-donut-impl"), {
   ssr: false,
   loading: () => (

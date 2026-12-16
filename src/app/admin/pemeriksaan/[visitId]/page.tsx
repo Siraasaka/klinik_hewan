@@ -43,7 +43,6 @@ import { VisitCart } from "./visit-cart";
 
 export const instant = false;
 
-/** Peran yang boleh menulis catatan, diagnosis, resep & approve dosis (ADR 0009). */
 const MEDICAL_WRITERS: readonly StaffRole[] = ["admin", "vet"];
 const TREATMENT_WRITERS: readonly StaffRole[] = ["admin", "vet", "paramedic"];
 const DISPENSE_ROLES: readonly StaffRole[] = ["vet", "paramedic"];
@@ -69,7 +68,6 @@ function ageLabel(birthDate: string | null): string | null {
   return `${Math.floor(months / 12)} tahun`;
 }
 
-/** Nomor WA untuk wa.me: digit saja, awalan 0 jadi 62. */
 function waNumber(phone: string): string {
   const digits = phone.replace(/\D/g, "");
   return digits.startsWith("0") ? `62${digits.slice(1)}` : digits;
@@ -136,7 +134,7 @@ export default async function KunjunganPage({
         Beranda
       </Link>
 
-      {/* Kartu pasien berwarna layanan */}
+      { }
       <section className="relative overflow-hidden rounded-[22px] p-5 md:p-6" style={{ background: color, color: ink }}>
         <span className="pointer-events-none absolute -top-10 -right-10 size-56 rounded-full bg-white/10" />
         <div className="relative flex items-center gap-4">

@@ -3,14 +3,12 @@
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
-/** Tombol submit yang meminta konfirmasi sebelum form dijalankan. */
 export function ConfirmSubmit({
   message,
   label,
   children,
 }: {
   message: string;
-  /** Nama aksesibel/tooltip saat teks tombol disembunyikan di layar sempit. */
   label?: string;
   children: ReactNode;
 }) {
