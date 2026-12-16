@@ -65,6 +65,26 @@ const personName = z
   .min(2, "Nama minimal 2 karakter")
   .max(120, "Nama maksimal 120 karakter");
 
+export const petNameSchema = personName;
+
+/**
+ * "Moza, Mocha, Mochi" → tiga nama hewan.
+ * Pemisah koma/titik koma/baris baru; duplikat (tanpa beda huruf besar) dibuang.
+ */
+export function parsePetNames(input: string): string[] {
+  const seen = new Set<string>();
+  return input
+    .split(/[,;\n]/)
+    .map((name) => name.trim())
+    .filter((name) => {
+      if (name === "") return false;
+      const key = name.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+}
+
 const phoneSchema = z
   .string()
   .trim()

@@ -27,7 +27,9 @@ import {
   conditionSchema,
   idSchema,
   ownerSchema,
+  parsePetNames,
   PatientError,
+  petNameSchema,
   petSchema,
 } from "@/lib/domain/patient";
 import {
@@ -78,6 +80,16 @@ export async function createOwnerAction(
     });
   }
 
+  const petNames = parsePetNames(text(formData, "pet_names"));
+  const badPet = petNames.find((name) => !petNameSchema.safeParse(name).success);
+  if (petNames.length > 10 || badPet) {
+    return fail(listPath, {
+      ok: false,
+      message: petNames.length > 10 ? "Maksimal 10 hewan sekaligus." : "Periksa nama hewan.",
+      errors: { pet_names: ["Setiap nama hewan 2–120 karakter, pisahkan dengan koma."] },
+    });
+  }
+
   let ownerId: string;
   try {
     ownerId = await insertOwner(parsed.data);
@@ -99,8 +111,35 @@ export async function createOwnerAction(
     action: "client.create",
     entityType: "clients",
     entityId: ownerId,
-    after: parsed.data,
+    after: { ...parsed.data, pets: petNames },
   });
+
+  // Hewan langsung dibuat dari nama; spesies default kucing, detail menyusul.
+  try {
+    for (const name of petNames) {
+      await insertPet(
+        ownerId,
+        {
+          name,
+          species: "kucing",
+          breed: null,
+          sex: "tidak_diketahui",
+          birth_date: null,
+          weight_kg: null,
+          color: null,
+          microchip: null,
+          notes: null,
+        },
+        g.staff.id,
+      );
+    }
+  } catch (error) {
+    console.error("[owner.create.pets]", error);
+    return fail(listPath, {
+      ok: false,
+      message: "Klien tersimpan, tetapi hewan gagal ditambahkan. Tambahkan dari halaman klien.",
+    });
+  }
 
   revalidatePath(listPath);
   const backTo = text(formData, "redirectTo");
