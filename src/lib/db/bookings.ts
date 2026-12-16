@@ -15,7 +15,7 @@ export type BookingRequestRow = {
   species: string;
   client_name: string;
   phone: string;
-  email: string;
+  email: string | null;
   complaint: string | null;
   status: BookingStatus;
   visit_id: string | null;
@@ -33,7 +33,7 @@ export type NewBookingRequest = {
   species: string;
   client_name: string;
   phone: string;
-  email: string;
+  email: string | null;
   complaint: string | null;
 };
 

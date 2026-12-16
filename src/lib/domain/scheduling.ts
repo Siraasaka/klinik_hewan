@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PET_SPECIES, emailSchema, isValidPhone, normalizePhone } from "./patient";
+import { PET_SPECIES, isValidPhone, normalizePhone, optionalEmailSchema } from "./patient";
 
 
 const WIB = "+07:00";
@@ -324,7 +324,7 @@ export const bookingRequestSchema = z.object({
   species: z.enum(PET_SPECIES, { message: "Spesies tidak valid" }),
   client_name: personName,
   phone: phoneSchema,
-  email: emailSchema,
+  email: optionalEmailSchema,
   complaint: optionalText(300),
 });
 

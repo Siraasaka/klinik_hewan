@@ -202,12 +202,11 @@ export function BookingForm({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="booking-email">Email</Label>
+        <Label htmlFor="booking-email">Email (opsional)</Label>
         <Input
           id="booking-email"
           name="email"
           type="email"
-          required
           defaultValue={prefill?.email}
           autoComplete="email"
           placeholder="nama@email.com"

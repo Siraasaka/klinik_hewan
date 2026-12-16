@@ -295,7 +295,7 @@ export function PetForm({
         error={state.errors?.microchip}
       />
       <Field label="Catatan (opsional)" htmlFor={`notes-${prefix}`} error={state.errors?.notes} className="sm:col-span-2">
-        <Textarea id={`notes-${prefix}`} name="notes" rows={2} defaultValue={pet?.notes ?? ""} />
+        <Textarea id={`notes-${prefix}`} name="notes" rows={2} defaultValue={pet?.notes ?? ""} placeholder="Termasuk sudah/belum dikebiri, penanganan khusus, …" />
       </Field>
       <div className="sm:col-span-2">
         <Submit pending={pending}>{pet ? "Simpan perubahan" : "Simpan hewan"}</Submit>

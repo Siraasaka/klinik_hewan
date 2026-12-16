@@ -332,12 +332,9 @@ describe("validasi form booking publik", () => {
     }
   });
 
-  it("mewajibkan email dan menolak format salah", () => {
-    const empty = bookingRequestSchema.safeParse({ ...valid, email: "" });
-    expect(empty.success).toBe(false);
-    if (!empty.success) {
-      expect(empty.error.flatten().fieldErrors.email?.[0]).toMatch(/wajib/i);
-    }
+  it("email kosong menjadi null dan format salah ditolak", () => {
+    const empty = bookingRequestSchema.parse({ ...valid, email: "" });
+    expect(empty.email).toBeNull();
 
     const bad = bookingRequestSchema.safeParse({ ...valid, email: "bukan-email" });
     expect(bad.success).toBe(false);

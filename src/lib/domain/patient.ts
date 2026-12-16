@@ -107,10 +107,18 @@ export const emailSchema = z
     "Format email tidak valid",
   );
 
+export const optionalEmailSchema = z
+  .string()
+  .trim()
+  .transform((value) => (value === "" ? null : value))
+  .refine((value) => value === null || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value), {
+    message: "Format email tidak valid",
+  });
+
 export const ownerSchema = z.object({
   full_name: personName,
   phone: phoneSchema,
-  email: emailSchema.nullable().optional(),
+  email: optionalEmailSchema,
   address: optionalText(300),
   notes: optionalText(500),
 });

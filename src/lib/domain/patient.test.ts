@@ -40,18 +40,38 @@ describe("validasi klien", () => {
     expect(parsed.email).toBe("budi@email.com");
   });
 
-  it("mewajibkan email", () => {
-    const result = ownerSchema.safeParse({
+  it("email kosong menjadi null, email tidak valid ditolak", () => {
+    const parsed = ownerSchema.parse({
       full_name: "Budi Santoso",
       phone: "08123456789",
       email: "",
       address: "",
       notes: "",
     });
+    expect(parsed.email).toBeNull();
+
+    const result = ownerSchema.safeParse({
+      full_name: "Budi Santoso",
+      phone: "08123456789",
+      email: "bukan-email",
+      address: "",
+      notes: "",
+    });
     expect(result.success).toBe(false);
     if (!result.success) {
-      expect(result.error.flatten().fieldErrors.email?.[0]).toMatch(/wajib/i);
+      expect(result.error.flatten().fieldErrors.email?.[0]).toMatch(/tidak valid/i);
     }
+  });
+
+  it("nama satu kata lolos tanpa gelar", () => {
+    const parsed = ownerSchema.parse({
+      full_name: "Ikhwan",
+      phone: "08123456789",
+      email: "",
+      address: "",
+      notes: "",
+    });
+    expect(parsed.full_name).toBe("Ikhwan");
   });
 
   it("menolak nama kosong", () => {

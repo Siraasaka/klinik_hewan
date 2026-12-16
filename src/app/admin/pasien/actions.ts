@@ -90,13 +90,9 @@ export async function createOwnerAction(
     });
   }
 
-  const email = parsed.data.email?.trim()
-    ? parsed.data.email
-    : `noemail+${crypto.randomUUID()}@placeholder.local`;
-
   let ownerId: string;
   try {
-    ownerId = await insertOwner({ ...parsed.data, email });
+    ownerId = await insertOwner(parsed.data);
   } catch (error) {
     if (isDuplicate(error)) {
       return fail(listPath, {
@@ -120,27 +116,37 @@ export async function createOwnerAction(
 
   try {
     for (const name of petNames) {
-      await insertPet(
-        ownerId,
-        {
-          name,
-          species: "kucing",
-          breed: null,
-          sex: "tidak_diketahui",
-          birth_date: null,
-          weight_kg: null,
-          color: null,
-          microchip: null,
-          notes: null,
-        },
-        g.staff.id,
-      );
+      const petInput = {
+        name,
+        species: "kucing" as const,
+        breed: null,
+        sex: "tidak_diketahui" as const,
+        birth_date: null,
+        weight_kg: null,
+        color: null,
+        microchip: null,
+        notes: null,
+      };
+      const petId = await insertPet(ownerId, petInput, g.staff.id);
+      await writeAudit({
+        actorId: g.staff.id,
+        actorRole: g.staff.role,
+        action: "pet.create",
+        entityType: "pets",
+        entityId: petId,
+        after: { client_id: ownerId, ...petInput },
+      });
     }
   } catch (error) {
     console.error("[owner.create.pets]", error);
+    try {
+      await archiveOwner(ownerId);
+    } catch (rollbackError) {
+      console.error("[owner.create.rollback]", rollbackError);
+    }
     return fail(listPath, {
       ok: false,
-      message: "Klien tersimpan, tetapi hewan gagal ditambahkan. Tambahkan dari halaman klien.",
+      message: "Klien gagal disimpan. Coba lagi.",
     });
   }
 
