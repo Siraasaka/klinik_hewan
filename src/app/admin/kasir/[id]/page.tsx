@@ -185,20 +185,22 @@ export default async function InvoiceDetailPage({
             <p className="text-muted-foreground py-4 text-center text-sm">Belum ada item.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full text-[13px] sm:text-sm">
                 <thead>
                   <tr className="text-muted-foreground border-b text-left">
-                    <th className="pb-2 pr-4">Keterangan</th>
-                    <th className="pb-2 pr-4 text-right">Harga</th>
-                    <th className="pb-2 pr-4 text-right">Jumlah</th>
-                    <th className="pb-2 pr-4 text-right">Subtotal</th>
-                    {canEditFinancials && <th className="pb-2 text-right">Aksi</th>}
+                    <th className="pb-2 pr-2 sm:pr-4">Keterangan</th>
+                    <th className="pb-2 pr-2 text-right sm:pr-4">Harga</th>
+                    <th className="pb-2 pr-2 text-right sm:pr-4">Jumlah</th>
+                    <th className="hidden pb-2 pr-2 text-right sm:table-cell sm:pr-4">Subtotal</th>
+                    {canEditFinancials && (
+                      <th className="hidden pb-2 text-right sm:table-cell">Aksi</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
                   {items.map((item) => (
                     <tr key={item.id} className="border-t align-middle">
-                      <td className="py-2.5 pr-4">
+                      <td className="py-2.5 pr-2 sm:pr-4">
                         {editable ? (
                           <InvoiceItemLabelEditor
                             itemId={item.id}
@@ -216,8 +218,17 @@ export default async function InvoiceDetailPage({
                             {item.ref_type === "drug" ? "Obat · stok dipotong" : item.ref_type}
                           </p>
                         )}
+                        {/* Di HP kolom Aksi disembunyikan; tombol pindah ke sini. */}
+                        {canEditFinancials && (
+                          <div className="mt-1 sm:hidden">
+                            <InvoiceItemRemoveButton
+                              itemId={item.id}
+                              stockLocked={item.ref_type === "drug"}
+                            />
+                          </div>
+                        )}
                       </td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums">
+                      <td className="py-2.5 pr-2 text-right tabular-nums sm:pr-4">
                         {canEditFinancials ? (
                           <InvoiceItemPriceEditor
                             itemId={item.id}
@@ -244,7 +255,7 @@ export default async function InvoiceDetailPage({
                           formatRupiah(item.unit_price)
                         )}
                       </td>
-                      <td className="py-2.5 pr-4 text-right tabular-nums">
+                      <td className="py-2.5 pr-2 text-right tabular-nums sm:pr-4">
                         {canEditFinancials ? (
                           <InvoiceItemQuantityEditor
                             itemId={item.id}
@@ -256,11 +267,11 @@ export default async function InvoiceDetailPage({
                           item.quantity
                         )}
                       </td>
-                      <td className="py-2.5 pr-4 text-right font-medium tabular-nums">
+                      <td className="hidden py-2.5 pr-2 text-right font-medium tabular-nums sm:table-cell sm:pr-4">
                         {formatRupiah(item.line_total)}
                       </td>
                       {canEditFinancials && (
-                        <td className="py-2.5 text-right">
+                        <td className="hidden py-2.5 text-right sm:table-cell">
                           <InvoiceItemRemoveButton
                             itemId={item.id}
                             stockLocked={item.ref_type === "drug"}
@@ -331,8 +342,32 @@ export default async function InvoiceDetailPage({
           {payments.length === 0 ? (
             <p className="text-muted-foreground py-2 text-center text-sm">Belum ada pembayaran.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+            <>
+              {/* Mobile: baris ringkas; tabel 5 kolom tidak muat di HP. */}
+              <ul className="divide-y lg:hidden">
+                {payments.map((payment) => (
+                  <li key={payment.id} className="space-y-1 py-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-muted-foreground text-xs tabular-nums">
+                        {formatWib(payment.paid_at ?? payment.created_at)}
+                      </p>
+                      <p className="font-medium tabular-nums">
+                        {formatRupiah(payment.amount)}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span>{paymentMethodLabel(payment.method)}</span>
+                      <PaymentStatus payment={payment} />
+                    </div>
+                    {payment.notes && (
+                      <p className="text-muted-foreground text-xs">{payment.notes}</p>
+                    )}
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden overflow-x-auto lg:block">
+                <table className="w-full text-sm">
                 <thead>
                   <tr className="text-muted-foreground border-b text-left">
                     <th className="pb-2 pr-4">Waktu</th>
@@ -358,7 +393,8 @@ export default async function InvoiceDetailPage({
                   ))}
                 </tbody>
               </table>
-            </div>
+              </div>
+            </>
           )}
 
           {payable && canEditFinancials && (

@@ -135,6 +135,32 @@ export function placeTourCard({
     };
   }
 
+  // Di HP kartu menempel ke tepi layar supaya menu di belakang target tetap
+  // terbaca: target di kolom kiri → tepi bawah, target di bawah 55% → tepi atas.
+  if (viewport.width < 640) {
+    const centerX = target.left + target.width / 2;
+    const inLeftColumn = target.left + target.width < viewport.width * 0.85;
+    const pinAtBottom = inLeftColumn;
+    const pinAtTop = !inLeftColumn && target.top > viewport.height * 0.55;
+
+    if (pinAtBottom || pinAtTop) {
+      const left = clamp(centerX - width / 2, margin, viewport.width - width - margin);
+      const rect: TourRect = {
+        top: pinAtBottom ? viewport.height - height - margin : margin,
+        left,
+        width,
+        height,
+      };
+      if (!intersects(rect, target)) {
+        return {
+          ...rect,
+          maxHeight: height,
+          placement: pinAtBottom ? "bottom" : "top",
+        };
+      }
+    }
+  }
+
   for (const side of candidateOrder(target, viewport)) {
     const rect = candidateRect(side, target, width, height, viewport, margin, gap);
     if (fits(rect, target, viewport, margin)) {

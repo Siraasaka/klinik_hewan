@@ -94,15 +94,19 @@ test("booking publik sampai struk 58/80/A5", async ({ browser }) => {
   // Check-in "Booked" hanya untuk booking HARI INI, sedangkan tes memesan hari
   // praktik berikutnya. Klien & hewan sudah dibuat saat konfirmasi, jadi hewan
   // yang sama dimasukkan lewat jalur Walk in.
-  const petSelect = receptionist.locator("#walk-pet");
-  await expect(petSelect).toBeVisible();
-  const petValue = await petSelect.locator("option", { hasText: PET_NAME }).first().getAttribute("value");
-  expect(petValue, "hewan hasil konfirmasi booking ada di daftar walk-in").toBeTruthy();
-  await petSelect.selectOption(petValue!);
+  const checkInForm = receptionist.locator("form", {
+    has: receptionist.locator("#walk-pet"),
+  });
+  await receptionist.locator("#walk-pet").click();
+  await receptionist.getByRole("textbox", { name: "Cari hewan" }).fill(PET_NAME);
+  await receptionist.getByRole("button", { name: new RegExp(PET_NAME) }).first().click();
+  await expect(
+    receptionist.locator("#walk-pet"),
+    "hewan hasil konfirmasi booking ada di daftar walk-in",
+  ).toContainText(PET_NAME);
   const serviceSelect = receptionist.locator("#walk-service");
   const periksa = await serviceSelect.locator("option", { hasText: "Periksa umum" }).first().getAttribute("value");
   await serviceSelect.selectOption(periksa!);
-  const checkInForm = receptionist.locator("form", { has: petSelect });
 
   // Nomor antrean baru = nomor tertinggi setelah check-in. Pesan sukses tidak
   // bisa diandalkan karena form booking langsung unmount saat revalidasi.

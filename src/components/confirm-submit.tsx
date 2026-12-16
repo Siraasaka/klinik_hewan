@@ -21,6 +21,7 @@ export function ConfirmSubmit({
       variant="destructive"
       aria-label={label}
       title={label}
+      className="max-sm:min-h-11 max-sm:min-w-11"
       onClick={(event) => {
         if (!window.confirm(message)) event.preventDefault();
       }}

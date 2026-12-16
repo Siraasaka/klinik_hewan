@@ -277,7 +277,7 @@ export default async function KasirPage({
 
         {!searching && (
           <nav aria-label="Kelompok tagihan" className="px-5 pt-4 pb-4">
-            <div className="bg-muted inline-flex max-w-full gap-1 overflow-x-auto rounded-xl p-1">
+            <div className="bg-muted flex flex-wrap gap-1 rounded-xl p-1">
               {tabs.map((entry) => {
                 const active = entry.key === tab;
                 return (
@@ -322,7 +322,24 @@ export default async function KasirPage({
                   : `Belum ada invoice pada ${isToday ? "hari ini" : label}.`}
           </div>
         ) : (
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Daftar tagihan">
+          <>
+            {/* Mobile: kartu per tagihan; tabel 5 kolom tidak muat di HP. */}
+            <ul className="divide-y border-t lg:hidden">
+              {showVisits &&
+                visits.map((visit) => (
+                  <VisitCard key={visit.id} visit={visit} canCreate={isCashier} />
+                ))}
+              {pageInvoices.map((invoice) => (
+                <InvoiceCard key={invoice.id} invoice={invoice} />
+              ))}
+            </ul>
+
+            <div
+              className="hidden overflow-x-auto lg:block"
+              tabIndex={0}
+              role="region"
+              aria-label="Daftar tagihan"
+            >
             <table className="w-full min-w-[720px] text-sm">
               <thead>
                 <tr className="bg-muted/60 text-muted-foreground border-y text-left text-xs tracking-wide uppercase">
@@ -343,7 +360,8 @@ export default async function KasirPage({
                 ))}
               </tbody>
             </table>
-          </div>
+            </div>
+          </>
         )}
 
         {mainInvoices.length > 0 && (
@@ -379,24 +397,30 @@ const SHORT_DATE = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
+function PatientLine({ pet, client, phone }: { pet: string | null; client: string | null; phone: string | null }) {
+  return (
+    <div className="flex items-center gap-3">
+      <span
+        aria-hidden="true"
+        className="bg-pastel-peach grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold text-[oklch(0.5_0.1_55)]"
+      >
+        {(pet ?? client ?? "?").trim().charAt(0).toUpperCase()}
+      </span>
+      <div className="min-w-0">
+        <p className="truncate font-semibold capitalize">{pet ?? "Tanpa hewan"}</p>
+        <p className="text-muted-foreground truncate text-xs">
+          {client}
+          {phone ? <> · <span className="tabular-nums">{phone}</span></> : null}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function PatientCell({ pet, client, phone }: { pet: string | null; client: string | null; phone: string | null }) {
   return (
     <td className="px-5 py-3.5">
-      <div className="flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="bg-pastel-peach grid size-9 shrink-0 place-items-center rounded-full text-sm font-bold text-[oklch(0.5_0.1_55)]"
-        >
-          {(pet ?? client ?? "?").trim().charAt(0).toUpperCase()}
-        </span>
-        <div className="min-w-0">
-          <p className="truncate font-semibold capitalize">{pet ?? "Tanpa hewan"}</p>
-          <p className="text-muted-foreground truncate text-xs">
-            {client}
-            {phone ? <> · <span className="tabular-nums">{phone}</span></> : null}
-          </p>
-        </div>
-      </div>
+      <PatientLine pet={pet} client={client} phone={phone} />
     </td>
   );
 }
@@ -480,5 +504,84 @@ function VisitRow({ visit, canCreate }: { visit: QueueRow; canCreate: boolean })
         )}
       </td>
     </tr>
+  );
+}
+
+/** Kartu invoice untuk HP — ringkasan dari InvoiceRow. */
+function InvoiceCard({ invoice }: { invoice: InvoiceSummaryRow }) {
+  const sisa = remainingAmount(invoice);
+  const paidPct = invoice.total > 0 ? Math.min(100, (invoice.paid_amount / invoice.total) * 100) : 100;
+  const lunas = invoice.status === "paid";
+  return (
+    <li className="space-y-3 px-5 py-4">
+      <PatientLine pet={invoice.pet_name} client={invoice.client_name} phone={invoice.client_phone} />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-semibold tabular-nums">{invoice.number}</p>
+          <p className="text-muted-foreground text-xs">
+            {SHORT_DATE.format(new Date(invoice.created_at))} ·{" "}
+            {invoice.queue_number
+              ? `Antrean ${String(invoice.queue_number).padStart(2, "0")}`
+              : invoice.visit_id
+                ? "Tanpa antrean"
+                : "Invoice manual"}
+          </p>
+        </div>
+        <InvoiceStatusBadge status={invoice.status} />
+      </div>
+      <div>
+        <p className="text-sm whitespace-nowrap">
+          <span className="font-heading font-semibold tabular-nums">
+            {formatRupiah(lunas ? invoice.total : sisa)}
+          </span>{" "}
+          <span className="text-muted-foreground text-xs">
+            {lunas
+              ? "lunas"
+              : invoice.paid_amount > 0
+                ? `sisa dari ${formatRupiah(invoice.total)}`
+                : "belum dibayar"}
+          </span>
+        </p>
+        <div className="bg-muted mt-1.5 h-1.5 overflow-hidden rounded-full" aria-hidden="true">
+          <div className="bg-success h-full rounded-full" style={{ width: `${paidPct}%` }} />
+        </div>
+      </div>
+      <Button asChild size="sm" variant={lunas ? "outline" : "default"} className="w-full">
+        <Link href={`/admin/kasir/${invoice.id}`}>{lunas ? "Lihat" : "Bayar"}</Link>
+      </Button>
+    </li>
+  );
+}
+
+/** Kartu kunjungan siap ditagih untuk HP — ringkasan dari VisitRow. */
+function VisitCard({ visit, canCreate }: { visit: QueueRow; canCreate: boolean }) {
+  return (
+    <li className={cn("space-y-3 px-5 py-4", visit.priority && "bg-danger/5")}>
+      <PatientLine pet={visit.pet_name} client={visit.client_name} phone={visit.client_phone} />
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="font-semibold tabular-nums">
+            Antrean {String(visit.queue_number).padStart(2, "0")}
+          </p>
+          <p className="text-muted-foreground text-xs tabular-nums">
+            {VISIT_DATE_FORMAT.format(new Date(`${visit.queue_date}T00:00:00Z`))} ·{" "}
+            {VISIT_STATUS_LABEL[visit.status as VisitStatus] ?? visit.status}
+          </p>
+        </div>
+        <Badge
+          variant="outline"
+          className="border-warning/40 bg-warning/10 whitespace-nowrap text-warning"
+        >
+          Siap ditagih
+        </Badge>
+      </div>
+      <div className="flex justify-end">
+        {canCreate ? (
+          <CreateInvoiceButton visitId={visit.id} />
+        ) : (
+          <span className="text-muted-foreground text-xs">Dibuat kasir</span>
+        )}
+      </div>
+    </li>
   );
 }

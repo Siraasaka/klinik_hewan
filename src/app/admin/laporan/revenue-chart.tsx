@@ -25,7 +25,7 @@ export function RevenueChart({
 }) {
   return (
     <div
-      className="h-72 w-full min-w-[560px]"
+      className="h-72 w-full"
       role="img"
       aria-label={label}
       data-chart-points={data.length}

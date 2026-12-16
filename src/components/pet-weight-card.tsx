@@ -151,9 +151,13 @@ export function PetWeightCard({
             <TableHeader>
               <TableRow>
                 <TableHead className="px-4">Tanggal</TableHead>
-                {!compact && <TableHead className="px-4">Waktu</TableHead>}
+                {!compact && (
+                  <TableHead className="hidden px-4 sm:table-cell">Waktu</TableHead>
+                )}
                 <TableHead className="px-4">Berat</TableHead>
-                <TableHead className="px-4 text-right">
+                <TableHead
+                  className={compact ? "px-4 text-right" : "hidden px-4 text-right sm:table-cell"}
+                >
                   {compact ? "Oleh" : "Diubah oleh"}
                 </TableHead>
               </TableRow>
@@ -173,16 +177,23 @@ export function PetWeightCard({
                         {clock(entry.measured_at)} WIB
                       </span>
                     )}
+                    {/* Di HP kolom Waktu & Diubah oleh disembunyikan; isinya pindah ke sini. */}
+                    {!compact && (
+                      <span className="text-muted-foreground tabular block text-[10.5px] sm:hidden">
+                        {clock(entry.measured_at)} WIB ·{" "}
+                        {entry.recorded_by_name ?? "—"}
+                      </span>
+                    )}
                   </TableCell>
                   {!compact && (
-                    <TableCell className="tabular text-muted-foreground px-4 whitespace-nowrap">
+                    <TableCell className="tabular text-muted-foreground hidden px-4 whitespace-nowrap sm:table-cell">
                       {clock(entry.measured_at)}
                     </TableCell>
                   )}
                   <TableCell className="tabular px-4 font-semibold whitespace-nowrap">
                     {kg(Number(entry.weight_kg))} kg
                   </TableCell>
-                  <TableCell className="px-4">
+                  <TableCell className={compact ? "px-4" : "hidden px-4 sm:table-cell"}>
                     <div className="flex items-center justify-end gap-2">
                       <span className="truncate">
                         {entry.recorded_by_name ?? "—"}

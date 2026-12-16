@@ -13,9 +13,11 @@ import {
   PawPrint,
   Phone,
   Syringe,
+  Trash2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 import { PetWeightCard } from "@/components/pet-weight-card";
 import {
   Card,
@@ -58,6 +60,7 @@ import { VISIT_STATUS_LABEL, type VisitStatus } from "@/lib/domain/visit-status"
 import type { StaffRole } from "@/lib/nav";
 import { PetEditSheet } from "./edit-sheet";
 import { ProfilePhotoForm } from "../../photo-form";
+import { archivePetAction } from "../../actions";
 import { FormSheet } from "@/components/form-sheet";
 import { BackLink } from "@/components/back-link";
 import { RecordDetailSheet } from "./record-sheet";
@@ -404,6 +407,15 @@ export default async function PetDetailPage({
               </Link>
             </Button>
             <PetEditSheet ownerId={owner.id} pet={pet} />
+            <form action={archivePetAction.bind(null, pet.id)}>
+              <ConfirmSubmit
+                label="Arsipkan hewan"
+                message={`Arsipkan ${pet.name}? Riwayat medisnya tetap tersimpan.`}
+              >
+                <Trash2 className="size-4" />
+                <span className="hidden sm:inline">Arsipkan</span>
+              </ConfirmSubmit>
+            </form>
           </div>
         </div>
       </div>

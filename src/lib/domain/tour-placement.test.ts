@@ -65,6 +65,22 @@ describe("placeTourCard", () => {
     expect(p.left + p.width).toBeLessThanOrEqual(308);
   });
 
+  it("HP: target di kolom kiri → kartu menempel di tepi bawah", () => {
+    const target = { top: 120, left: 12, width: 264, height: 40 };
+    const p = placed(target, { width: 390, height: 800 });
+    expect(p.placement).toBe("bottom");
+    expect(p.top + p.maxHeight).toBe(788);
+    expect(overlap(cardRect(p), target)).toBe(false);
+  });
+
+  it("HP: target di bawah 55% → kartu menempel di tepi atas", () => {
+    const target = { top: 620, left: 40, width: 300, height: 60 };
+    const p = placed(target, { width: 390, height: 800 });
+    expect(p.placement).toBe("top");
+    expect(p.top).toBe(12);
+    expect(overlap(cardRect(p), target)).toBe(false);
+  });
+
   it("tanpa target: kartu di tengah", () => {
     const p = placeTourCard({
       target: null,

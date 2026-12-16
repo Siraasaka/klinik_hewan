@@ -7,9 +7,11 @@ test("portal klien: beranda, booking, kartu vaksin, tagihan", async ({ page }) =
   await page.getByRole("button", { name: "Masuk", exact: true }).click();
   await page.waitForURL(/\/portal(\/|$)/, { timeout: 60_000 });
 
-  await expect(page.getByRole("heading", { name: "Budi Santoso" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Hewan saya" })).toBeVisible();
-  await expect(page.getByText("Vaksin berikutnya", { exact: true })).toBeVisible();
+  // Tur klien terbuka otomatis pada kunjungan pertama; tutup agar tidak menutupi tautan.
+  await page.getByRole("button", { name: "Lewati" }).click({ timeout: 3_000 }).catch(() => {});
+  await expect(page.getByRole("heading", { name: /^Halo, / })).toBeVisible();
+  await expect(page.getByText("Hewan saya", { exact: true })).toBeVisible();
+  await expect(page.getByText("Kunjungan berikutnya", { exact: true })).toBeVisible();
   await expect(page.getByText("Tagihan terbuka", { exact: true })).toBeVisible();
 
   // Riwayat digabung ke Booking: status permintaan + riwayat di satu halaman.
@@ -41,8 +43,8 @@ test("portal klien: beranda, booking, kartu vaksin, tagihan", async ({ page }) =
   await page.goto("/portal");
   const cardLinks = page.locator('a[href^="/portal/vaksin/"]');
   test.skip((await cardLinks.count()) === 0, "Fixture klien belum punya hewan.");
-  // Kartu hewan di Beranda: nama hewan di paragraf pertama.
-  const petName = ((await cardLinks.first().locator("p").first().textContent()) ?? "").trim();
+  // Kartu hewan di Beranda: nama hewan di span berkelas font-heading.
+  const petName = ((await cardLinks.first().locator(".font-heading").first().textContent()) ?? "").trim();
   await cardLinks.first().click();
   await page.waitForURL(/\/portal\/vaksin\//);
   await expect(page.getByRole("heading", { name: `Kartu vaksin ${petName}` })).toBeVisible();
