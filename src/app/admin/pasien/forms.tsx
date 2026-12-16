@@ -10,6 +10,7 @@ import type { OwnerDetail, PetRecord } from "@/lib/db/patients";
 import {
   ALLERGY_SEVERITY,
   ALLERGY_SEVERITY_LABEL,
+  normalizePhone,
   PET_SEX,
   PET_SEX_LABEL,
   PET_SPECIES,
@@ -150,6 +151,9 @@ export function OwnerForm({
         placeholder="0812 3456 7890"
         defaultValue={owner?.phone}
         error={state.errors?.phone}
+        onBlur={(event) => {
+          event.currentTarget.value = normalizePhone(event.currentTarget.value);
+        }}
       />
       <TextInput
         name="email"
@@ -169,6 +173,19 @@ export function OwnerForm({
       <Field label="Catatan (opsional)" htmlFor="owner-notes" error={state.errors?.notes} className="sm:col-span-2">
         <Textarea id="owner-notes" name="notes" rows={2} defaultValue={owner?.notes ?? ""} />
       </Field>
+      {!owner && (
+        <Field
+          label="Hewan (pisahkan dengan koma)"
+          htmlFor="pet_names"
+          error={state.errors?.pet_names}
+          className="sm:col-span-2"
+        >
+          <Input id="pet_names" name="pet_names" placeholder="Moza, Mocha, Mochi" />
+          <p className="text-muted-foreground text-xs">
+            Langsung dibuatkan kartu hewan (spesies kucing). Detail tiap hewan dilengkapi lewat tombol Ubah.
+          </p>
+        </Field>
+      )}
       <div className="sm:col-span-2">
         <Submit pending={pending}>{owner ? "Simpan perubahan" : "Simpan klien"}</Submit>
       </div>

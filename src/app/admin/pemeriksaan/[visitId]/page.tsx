@@ -7,6 +7,7 @@ import { PetWeightCard } from "@/components/pet-weight-card";
 import { requireStaff } from "@/lib/auth/session";
 import { getServiceColors } from "@/lib/db/agenda";
 import { getActiveInvoiceByVisit } from "@/lib/db/billing";
+import { listCartCatalog, listVisitCart } from "@/lib/db/cart";
 import {
   getActiveAllergies,
   getLatestVitals,
@@ -38,6 +39,7 @@ import { AttachmentPanel } from "../../medis/attachments";
 import { MedicalRecordCard, PrescriptionCard, PrescriptionForm, SevereAllergyBanner } from "../../medis/forms";
 import { EXAM_ROLES, NoAccess } from "../ui";
 import { ReceptionNote, VisitFlow, VisitNotes, VitalTiles } from "./kunjungan";
+import { VisitCart } from "./visit-cart";
 
 export const instant = false;
 
@@ -49,7 +51,7 @@ const RECORDABLE: readonly VisitStatus[] = ["triaged", "in_exam", "treatment", "
 
 const TABS = [
   { key: "periksa", label: "Periksa" },
-  // Tab "keranjang" kembali setelah komponen keranjang (bagian Ikhwan) siap.
+  { key: "keranjang", label: "Keranjang" },
   { key: "riwayat", label: "Riwayat" },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
@@ -90,7 +92,7 @@ export default async function KunjunganPage({
   if (!visit) notFound();
   const pet = visit.pet;
 
-  const [records, vitals, allergies, weights, owner, colors, photo, services, doctors, invoice] = await Promise.all([
+  const [records, vitals, allergies, weights, owner, colors, photo, services, doctors, invoice, cart, catalog] = await Promise.all([
     listMedicalRecordsByVisit(visitId),
     getLatestVitals(visitId),
     getActiveAllergies(visit.pet_id),
@@ -101,6 +103,8 @@ export default async function KunjunganPage({
     listServices(),
     listDoctors(),
     getActiveInvoiceByVisit(visitId),
+    listVisitCart(visitId),
+    listCartCatalog(),
   ]);
 
   const status = visit.status as VisitStatus;
@@ -246,6 +250,16 @@ export default async function KunjunganPage({
           petId={visit.pet_id}
           petName={petName}
           allergens={allergies.map((a) => a.allergen)}
+        />
+      )}
+
+      {tab === "keranjang" && (
+        <VisitCart
+          visitId={visitId}
+          items={cart}
+          catalog={catalog}
+          invoiceExists={invoice !== null}
+          canEdit={TREATMENT_WRITERS.includes(staff.role) && ["triaged", "in_exam", "treatment"].includes(status)}
         />
       )}
 

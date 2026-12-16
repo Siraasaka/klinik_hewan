@@ -21,8 +21,8 @@ Memori antar sesi. Update di akhir setiap fase, sebelum sesi ditutup.
 ### Database live
 
 - Project ref: `qbohhnodbckqmftepkqw` (`https://qbohhnodbckqmftepkqw.supabase.co`)
-- 74 migrasi file terpasang (0001 … 0074); entri MCP terakhir
-  `0074_visit_medical_record_number`, sebelumnya `0073_identity_soft_delete`.
+- 79 migrasi file terpasang (0001 … 0081); entri MCP terakhir
+  `0081_cart_to_invoice`, sebelumnya `0080_visit_cart`.
 - Data live setelah audit keamanan 28 Nov 2026: `staff=4`, `owners=2`
   (Budi Santoso + satu baris uji `test`), `owner_users=1`, `pets=2`,
   `booking_requests=0`, `notification_outbox=0`, `visits=1` (kunjungan uji Luna
@@ -2389,3 +2389,20 @@ disalin utuh dan 4 digabung manual.
 - E2E: 4 spec disesuaikan (sapaan portal, "Hewan saya", arsip di detail,
   check-in lewat pencarian hewan).
 - `npm run check` hijau (437 test / 40 file). E2E belum dijalankan ulang.
+
+## M4.49 — Keranjang pasien & klien cepat bagian Ikhwan (16 Des 2026)
+
+- `0080`: tabel `visit_cart_items` (RLS: baca semua staf, tulis admin/dokter/
+  paramedis selama kunjungan `triaged`/`in_exam`/`treatment`). Keranjang bukan
+  invoice; stok tidak berubah di sini (obat tetap lewat resep + dispense).
+- `0081`: `app.create_invoice_from_visit` menyalin isi keranjang menjadi
+  `invoice_items` (description + label) lalu mengosongkan keranjang, satu
+  transaksi — kunjungan yang hanya punya item keranjang tetap bisa ditagih.
+- Tab **Keranjang** di `/admin/pemeriksaan/[id]`: tambah layanan/obat/vaksin
+  dari katalog (harga terisi otomatis) atau ketik nama + harga manual, opsi
+  **Gratiskan (Rp 0)**, hapus item, total sementara. Audit `cart.add` /
+  `cart.remove`. Setelah invoice dibuat kasir, form keranjang diganti catatan.
+- Klien baru cepat: satu kolom **Hewan** ("Moza, Mocha, Mochi" → tiga kartu
+  hewan, default kucing, detail menyusul lewat Ubah). Nomor WA dinormalkan ke
+  `62…` saat kolom ditinggalkan. Audit `client.create` menyertakan nama hewan.
+- `npm run check` hijau (442 test / 41 file, 79/79 SQL).

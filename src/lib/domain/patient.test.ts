@@ -5,8 +5,10 @@ import {
   isValidPhone,
   normalizePhone,
   ownerSchema,
+  parsePetNames,
   PatientError,
   petAgeLabel,
+  petNameSchema,
   petSchema,
 } from "./patient";
 
@@ -140,5 +142,24 @@ describe("validasi alergi", () => {
       severity: "kritis",
     });
     expect(result.success).toBe(false);
+  });
+});
+
+describe("nama hewan dari satu kolom", () => {
+  it("memecah koma dan membuang spasi serta duplikat", () => {
+    expect(parsePetNames(" Moza, Mocha ,, mochi \n MOCHA ; ")).toEqual([
+      "Moza",
+      "Mocha",
+      "mochi",
+    ]);
+  });
+
+  it("kosong menghasilkan daftar kosong", () => {
+    expect(parsePetNames("   ")).toEqual([]);
+  });
+
+  it("menolak nama yang terlalu pendek", () => {
+    expect(petNameSchema.safeParse("M").success).toBe(false);
+    expect(petNameSchema.safeParse("Moza").success).toBe(true);
   });
 });
