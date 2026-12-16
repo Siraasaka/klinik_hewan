@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { LogOut, PawPrint } from "lucide-react";
 import { ClientTour, ClientTourButton } from "@/components/client-tour";
 import { PortalNav, PortalTopNav } from "@/components/portal-nav";
@@ -27,9 +28,15 @@ export default async function PortalLayout({
               Klinik Hewan
             </span>
           </Link>
-          <PortalTopNav />
+          {/* usePathname() membaca param rute dinamis; batas Suspense menjaga
+              prerender PPR tidak gagal saat param belum tersedia. */}
+          <Suspense fallback={null}>
+            <PortalTopNav />
+          </Suspense>
           <div className="flex items-center gap-1 [&_button]:text-white/75 [&_button:hover]:bg-white/10 [&_button:hover]:text-white">
-            <ClientTourButton />
+            <Suspense fallback={null}>
+              <ClientTourButton />
+            </Suspense>
             <form method="post" action="/auth/keluar">
               <Button
                 type="submit"
@@ -49,7 +56,9 @@ export default async function PortalLayout({
         {children}
       </main>
 
-      <PortalNav />
+      <Suspense fallback={null}>
+        <PortalNav />
+      </Suspense>
       {session?.ownerId && <ClientTour userId={session.userId} />}
     </div>
   );
