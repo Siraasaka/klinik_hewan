@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { fail, fieldErrors, type FormState, guardStaff, isDuplicate, text } from "@/lib/action";
 import { writeAudit } from "@/lib/auth/audit";
+import type { StaffProfile } from "@/lib/auth/session";
 import {
   confirmBooking,
   decideBookingRequest,
@@ -17,12 +18,19 @@ import {
   insertPet,
 } from "@/lib/db/patients";
 import {
+  listPublicBookedSlots,
+  listPublicSchedule,
+  listPublicTimeOff,
+} from "@/lib/db/public-booking";
+import {
   assignQueueNumber,
   createWalkInVisit,
   getVisit,
+  insertVisit,
   insertVitals,
   updateVisit,
 } from "@/lib/db/queue";
+import { listActiveVisitServices } from "@/lib/db/services";
 import {
   idSchema,
   ownerSchema,
@@ -35,7 +43,16 @@ import {
   requiredRoles,
   triageSchema,
 } from "@/lib/domain/queue";
-import { todayWib, wibDate } from "@/lib/domain/scheduling";
+import {
+  assertBookableDate,
+  assertSlotAvailable,
+  blockPastSlots,
+  generateSlots,
+  SchedulingError,
+  todayWib,
+  wibDate,
+  type Slot,
+} from "@/lib/domain/scheduling";
 import {
   assertTransition,
   type VisitStatus,
@@ -50,6 +67,213 @@ const BOOKING_WRITERS: StaffRole[] = ["admin", "receptionist"];
 
 function optionalUuid(value: string): string | null {
   return value && idSchema.safeParse(value).success ? value : null;
+}
+
+const BOOKING_ROLES: StaffRole[] = ["admin", "receptionist", "vet", "paramedic"];
+const BOOKING_PATH = "/admin";
+
+async function loadBookingSlots(
+  date: string,
+  exclude?: { doctorId: string | null; scheduledAt: string | null },
+): Promise<Slot[]> {
+  const [schedule, timeOff, booked] = await Promise.all([
+    listPublicSchedule(),
+    listPublicTimeOff(),
+    listPublicBookedSlots(date),
+  ]);
+
+  const excludeMs =
+    exclude?.doctorId && exclude.scheduledAt ? Date.parse(exclude.scheduledAt) : null;
+  const occupied = booked
+    .map((row) => ({
+      doctor_id: row.doctor_id,
+      start: row.scheduled_at,
+      end: row.scheduled_end_at,
+    }))
+    .filter(
+      (row) =>
+        !(
+          exclude &&
+          row.doctor_id === exclude.doctorId &&
+          excludeMs !== null &&
+          Date.parse(row.start) === excludeMs
+        ),
+    );
+
+  return blockPastSlots(
+    generateSlots({
+      date,
+      rules: schedule.map((row) => ({ ...row, active: true })),
+      timeOff,
+      occupied,
+    }),
+  );
+}
+
+function isSlotConflict(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    String((error as { message?: unknown }).message).includes("visits_doctor_slot_unique")
+  );
+}
+
+async function resolveIntakePet(
+  formData: FormData,
+  staff: StaffProfile,
+  path: string,
+): Promise<{ clientId: string; petId: string } | { error: FormState }> {
+  const petChoice = text(formData, "pet_id");
+
+  if (petChoice === "__new__") {
+    let clientId: string;
+
+    if (text(formData, "owner_mode") === "new") {
+      const parsedOwner = ownerSchema.safeParse({
+        full_name: text(formData, "full_name"),
+        phone: text(formData, "phone"),
+        email: text(formData, "email"),
+        address: text(formData, "address"),
+        notes: "",
+      });
+
+      if (!parsedOwner.success) {
+        return {
+          error: fail(path, {
+            ok: false,
+            message: "Periksa data klien.",
+            errors: fieldErrors(parsedOwner.error),
+          }),
+        };
+      }
+
+      try {
+        clientId = await insertOwner(parsedOwner.data);
+      } catch (error) {
+        if (isDuplicate(error)) {
+          return {
+            error: fail(path, {
+              ok: false,
+              message: "Nomor WhatsApp sudah terdaftar.",
+              errors: { phone: ["Nomor ini sudah dipakai klien lain."] },
+            }),
+          };
+        }
+        console.error("[visit.create] client", error);
+        return { error: fail(path, { ok: false, message: "Gagal menyimpan klien. Coba lagi." }) };
+      }
+
+      await writeAudit({
+        actorId: staff.id,
+        actorRole: staff.role,
+        action: "client.create",
+        entityType: "clients",
+        entityId: clientId,
+        after: { full_name: parsedOwner.data.full_name, phone: parsedOwner.data.phone },
+      });
+    } else {
+      clientId = text(formData, "owner_id");
+      const owner = idSchema.safeParse(clientId).success
+        ? await getOwnerDetail(clientId)
+        : null;
+      if (!owner) {
+        return {
+          error: fail(path, {
+            ok: false,
+            message: "Pilih klien yang sudah terdaftar.",
+            errors: { owner_id: ["Klien tidak ditemukan."] },
+          }),
+        };
+      }
+    }
+
+    const parsedPet = petSchema.safeParse({
+      name: text(formData, "pet_name"),
+      species: text(formData, "species"),
+      breed: text(formData, "breed"),
+      sex: text(formData, "sex"),
+      birth_date: text(formData, "birth_date"),
+      weight_kg: text(formData, "weight_kg"),
+      color: "",
+      microchip: "",
+      notes: "",
+    });
+
+    if (!parsedPet.success) {
+      return {
+        error: fail(path, {
+          ok: false,
+          message: "Periksa data hewan.",
+          errors: fieldErrors(parsedPet.error),
+        }),
+      };
+    }
+
+    let petId: string;
+    let petCreated = false;
+    try {
+      petId = await insertPet(clientId, parsedPet.data, staff.id);
+      petCreated = true;
+    } catch (error) {
+      if (isDuplicate(error)) {
+        const existing = await findPetByOwnerAndName(clientId, parsedPet.data.name);
+        if (existing) {
+          petId = existing.id;
+        } else {
+          return {
+            error: fail(path, {
+              ok: false,
+              message: "Nama hewan sudah dipakai.",
+              errors: { name: ["Nama ini sudah ada untuk klien ini."] },
+            }),
+          };
+        }
+      } else {
+        console.error("[visit.create] pet", error);
+        return { error: fail(path, { ok: false, message: "Gagal menyimpan hewan. Coba lagi." }) };
+      }
+    }
+
+    if (petCreated) {
+      await writeAudit({
+        actorId: staff.id,
+        actorRole: staff.role,
+        action: "pet.create",
+        entityType: "pets",
+        entityId: petId,
+        after: {
+          client_id: clientId,
+          name: parsedPet.data.name,
+          species: parsedPet.data.species,
+        },
+      });
+    }
+
+    return { clientId, petId };
+  }
+
+  if (!idSchema.safeParse(petChoice).success) {
+    return {
+      error: fail(path, {
+        ok: false,
+        message: "Pilih hewan yang sudah terdaftar, atau tambah hewan baru.",
+        errors: { pet_id: ["Hewan wajib dipilih."] },
+      }),
+    };
+  }
+
+  try {
+    const pet = await getPetById(petChoice);
+    if (!pet) return { error: fail(path, { ok: false, message: "Hewan tidak ditemukan." }) };
+    return { clientId: pet.client_id, petId: pet.id };
+  } catch (error) {
+    if (error instanceof PatientError) {
+      return { error: fail(path, { ok: false, message: error.message }) };
+    }
+    console.error("[visit.create] pet", error);
+    return { error: fail(path, { ok: false, message: "Gagal memeriksa data hewan. Coba lagi." }) };
+  }
 }
 
 export async function checkInAction(
@@ -132,7 +356,6 @@ export async function checkInAction(
     }
   }
 
-  const petChoice = text(formData, "pet_id");
   const doctorId = optionalUuid(text(formData, "doctor_id"));
 
   if (!serviceId) {
@@ -143,139 +366,9 @@ export async function checkInAction(
     });
   }
 
-  let clientId: string;
-  let petId: string;
-
-  if (petChoice === "__new__") {
-    if (text(formData, "owner_mode") === "new") {
-      const parsedOwner = ownerSchema.safeParse({
-        full_name: text(formData, "full_name"),
-        phone: text(formData, "phone"),
-        email: text(formData, "email"),
-        address: text(formData, "address"),
-        notes: "",
-      });
-
-      if (!parsedOwner.success) {
-        return fail(PATH, {
-          ok: false,
-          message: "Periksa data klien.",
-          errors: fieldErrors(parsedOwner.error),
-        });
-      }
-
-      try {
-        clientId = await insertOwner(parsedOwner.data);
-      } catch (error) {
-        if (isDuplicate(error)) {
-          return fail(PATH, {
-            ok: false,
-            message: "Nomor WhatsApp sudah terdaftar.",
-            errors: { phone: ["Nomor ini sudah dipakai klien lain."] },
-          });
-        }
-        console.error("[visit.create] client", error);
-        return fail(PATH, { ok: false, message: "Gagal menyimpan klien. Coba lagi." });
-      }
-
-      await writeAudit({
-        actorId: g.staff.id,
-        actorRole: g.staff.role,
-        action: "client.create",
-        entityType: "clients",
-        entityId: clientId,
-        after: { full_name: parsedOwner.data.full_name, phone: parsedOwner.data.phone },
-      });
-    } else {
-      clientId = text(formData, "owner_id");
-      const owner = idSchema.safeParse(clientId).success
-        ? await getOwnerDetail(clientId)
-        : null;
-      if (!owner) {
-        return fail(PATH, {
-          ok: false,
-          message: "Pilih klien yang sudah terdaftar.",
-          errors: { owner_id: ["Klien tidak ditemukan."] },
-        });
-      }
-    }
-
-    const parsedPet = petSchema.safeParse({
-      name: text(formData, "pet_name"),
-      species: text(formData, "species"),
-      breed: text(formData, "breed"),
-      sex: text(formData, "sex"),
-      birth_date: text(formData, "birth_date"),
-      weight_kg: text(formData, "weight_kg"),
-      color: "",
-      microchip: "",
-      notes: "",
-    });
-
-    if (!parsedPet.success) {
-      return fail(PATH, {
-        ok: false,
-        message: "Periksa data hewan.",
-        errors: fieldErrors(parsedPet.error),
-      });
-    }
-
-    let petCreated = false;
-    try {
-      petId = await insertPet(clientId, parsedPet.data, g.staff.id);
-      petCreated = true;
-    } catch (error) {
-      if (isDuplicate(error)) {
-        const existing = await findPetByOwnerAndName(clientId, parsedPet.data.name);
-        if (existing) {
-          petId = existing.id;
-        } else {
-          return fail(PATH, {
-            ok: false,
-            message: "Nama hewan sudah dipakai.",
-            errors: { name: ["Nama ini sudah ada untuk klien ini."] },
-          });
-        }
-      } else {
-        console.error("[visit.create] pet", error);
-        return fail(PATH, { ok: false, message: "Gagal menyimpan hewan. Coba lagi." });
-      }
-    }
-
-    if (petCreated) {
-      await writeAudit({
-        actorId: g.staff.id,
-        actorRole: g.staff.role,
-        action: "pet.create",
-        entityType: "pets",
-        entityId: petId,
-        after: {
-          client_id: clientId,
-          name: parsedPet.data.name,
-          species: parsedPet.data.species,
-        },
-      });
-    }
-  } else {
-    if (!idSchema.safeParse(petChoice).success) {
-      return fail(PATH, {
-        ok: false,
-        message: "Pilih hewan yang sudah terdaftar, atau tambah hewan baru.",
-        errors: { pet_id: ["Hewan wajib dipilih."] },
-      });
-    }
-
-    try {
-      const pet = await getPetById(petChoice);
-      if (!pet) return fail(PATH, { ok: false, message: "Hewan tidak ditemukan." });
-      petId = pet.id;
-      clientId = pet.client_id;
-    } catch (error) {
-      if (error instanceof PatientError) return fail(PATH, { ok: false, message: error.message });
-      console.error("[visit.create] pet", error);
-      return fail(PATH, { ok: false, message: "Gagal memeriksa data hewan. Coba lagi." });
-    }
-  }
+  const pet = await resolveIntakePet(formData, g.staff, PATH);
+  if ("error" in pet) return pet.error;
+  const { clientId, petId } = pet;
 
   try {
     const visitId = await createWalkInVisit({
@@ -571,4 +664,264 @@ export async function decideBookingAction(
     ok: true,
     message: status === "rejected" ? "Booking ditolak." : "Booking dibatalkan.",
   };
+}
+
+export async function createStaffBookingAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(BOOKING_ROLES, BOOKING_PATH);
+  if ("error" in g) return g.error;
+
+  const date = text(formData, "date");
+  const slotStart = text(formData, "slot_start");
+  const doctorId = text(formData, "doctor_id");
+  const serviceId = optionalUuid(text(formData, "service_id"));
+  const complaint = text(formData, "chief_complaint").trim().slice(0, 300) || null;
+
+  if (!idSchema.safeParse(doctorId).success) {
+    return fail(BOOKING_PATH, {
+      ok: false,
+      message: "Pilih dokter untuk jam tersebut.",
+      errors: { doctor_id: ["Dokter wajib dipilih."] },
+    });
+  }
+
+  if (!serviceId) {
+    return fail(BOOKING_PATH, {
+      ok: false,
+      message: "Pilih layanan kunjungan lebih dulu.",
+      errors: { service_id: ["Layanan wajib dipilih."] },
+    });
+  }
+
+  const services = await listActiveVisitServices();
+  if (!services.some((service) => service.id === serviceId)) {
+    return fail(BOOKING_PATH, {
+      ok: false,
+      message: "Layanan tidak aktif atau tidak ditemukan.",
+      errors: { service_id: ["Pilih layanan lain."] },
+    });
+  }
+
+  let slot;
+  try {
+    assertBookableDate(date);
+    if (wibDate(slotStart) !== date) {
+      return fail(BOOKING_PATH, { ok: false, message: "Jadwal yang dipilih tidak valid." });
+    }
+    slot = assertSlotAvailable(await loadBookingSlots(date), doctorId, slotStart);
+  } catch (error) {
+    if (error instanceof SchedulingError) {
+      return fail(BOOKING_PATH, { ok: false, message: error.message });
+    }
+    console.error("[booking.create] slot", error);
+    return fail(BOOKING_PATH, { ok: false, message: "Gagal memeriksa ketersediaan. Coba lagi." });
+  }
+
+  const pet = await resolveIntakePet(formData, g.staff, BOOKING_PATH);
+  if ("error" in pet) return pet.error;
+
+  try {
+    const visitId = await insertVisit({
+      pet_id: pet.petId,
+      client_id: pet.clientId,
+      doctor_id: doctorId,
+      service_id: serviceId,
+      source: "internal",
+      status: "confirmed",
+      scheduled_at: slot.start,
+      scheduled_end_at: slot.end,
+      priority: false,
+      chief_complaint: complaint,
+      notes: null,
+      queue_date: null,
+      queue_number: null,
+      checked_in_at: null,
+      created_by: g.staff.id,
+    });
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "visit.booking_create",
+      entityType: "visits",
+      entityId: visitId,
+      after: {
+        status: "confirmed",
+        source: "internal",
+        doctor_id: doctorId,
+        service_id: serviceId,
+        scheduled_at: slot.start,
+        scheduled_end_at: slot.end,
+      },
+    });
+
+    revalidatePath(BOOKING_PATH);
+    revalidatePath(PATH);
+    return { ok: true, message: "Booking dibuat." };
+  } catch (error) {
+    if (isSlotConflict(error)) {
+      return fail(BOOKING_PATH, {
+        ok: false,
+        message: "Slot baru saja diambil. Pilih jam lain.",
+      });
+    }
+    console.error("[booking.create]", error);
+    return fail(BOOKING_PATH, { ok: false, message: "Gagal membuat booking. Coba lagi." });
+  }
+}
+
+export async function updateBookingScheduleAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(BOOKING_ROLES, BOOKING_PATH);
+  if ("error" in g) return g.error;
+
+  const visitId = text(formData, "visit_id");
+  if (!idSchema.safeParse(visitId).success) {
+    return fail(BOOKING_PATH, { ok: false, message: "Booking tidak valid." });
+  }
+
+  const date = text(formData, "date");
+  const slotStart = text(formData, "slot_start");
+  const doctorId = text(formData, "doctor_id");
+  const complaint = text(formData, "chief_complaint").trim().slice(0, 300) || null;
+
+  if (!idSchema.safeParse(doctorId).success) {
+    return fail(BOOKING_PATH, {
+      ok: false,
+      message: "Pilih dokter untuk jam tersebut.",
+      errors: { doctor_id: ["Dokter wajib dipilih."] },
+    });
+  }
+
+  const visit = await getVisit(visitId);
+  if (!visit) return fail(BOOKING_PATH, { ok: false, message: "Booking tidak ditemukan." });
+
+  if (visit.status !== "booked" && visit.status !== "confirmed") {
+    return fail(BOOKING_PATH, {
+      ok: false,
+      message: "Hanya booking yang belum check-in yang bisa diubah.",
+    });
+  }
+
+  let slot;
+  try {
+    assertBookableDate(date);
+    if (wibDate(slotStart) !== date) {
+      return fail(BOOKING_PATH, { ok: false, message: "Jadwal yang dipilih tidak valid." });
+    }
+    slot = assertSlotAvailable(
+      await loadBookingSlots(date, {
+        doctorId: visit.doctor_id,
+        scheduledAt: visit.scheduled_at,
+      }),
+      doctorId,
+      slotStart,
+    );
+  } catch (error) {
+    if (error instanceof SchedulingError) {
+      return fail(BOOKING_PATH, { ok: false, message: error.message });
+    }
+    console.error("[booking.reschedule] slot", error);
+    return fail(BOOKING_PATH, { ok: false, message: "Gagal memeriksa ketersediaan. Coba lagi." });
+  }
+
+  try {
+    await updateVisit(visitId, {
+      doctor_id: doctorId,
+      scheduled_at: slot.start,
+      scheduled_end_at: slot.end,
+      ...(complaint ? { chief_complaint: complaint } : {}),
+    });
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "visit.reschedule",
+      entityType: "visits",
+      entityId: visitId,
+      before: {
+        doctor_id: visit.doctor_id,
+        scheduled_at: visit.scheduled_at,
+        status: visit.status,
+      },
+      after: {
+        doctor_id: doctorId,
+        scheduled_at: slot.start,
+        scheduled_end_at: slot.end,
+        status: visit.status,
+      },
+    });
+
+    revalidatePath(BOOKING_PATH);
+    revalidatePath(PATH);
+    return { ok: true, message: "Jadwal booking diperbarui." };
+  } catch (error) {
+    if (isSlotConflict(error)) {
+      return fail(BOOKING_PATH, {
+        ok: false,
+        message: "Slot baru saja diambil. Pilih jam lain.",
+      });
+    }
+    console.error("[booking.reschedule]", error);
+    return fail(BOOKING_PATH, { ok: false, message: "Gagal mengubah jadwal. Coba lagi." });
+  }
+}
+
+export async function cancelBookingAction(
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const g = await guardStaff(BOOKING_ROLES, BOOKING_PATH);
+  if ("error" in g) return g.error;
+
+  const visitId = text(formData, "visit_id");
+  if (!idSchema.safeParse(visitId).success) {
+    return fail(BOOKING_PATH, { ok: false, message: "Booking tidak valid." });
+  }
+
+  const visit = await getVisit(visitId);
+  if (!visit) return fail(BOOKING_PATH, { ok: false, message: "Booking tidak ditemukan." });
+
+  if (visit.status !== "booked" && visit.status !== "confirmed") {
+    return fail(BOOKING_PATH, {
+      ok: false,
+      message: "Hanya booking yang belum check-in yang bisa dibatalkan.",
+    });
+  }
+
+  try {
+    assertTransition(visit.status as VisitStatus, "cancelled", { priority: visit.priority });
+  } catch {
+    return fail(BOOKING_PATH, { ok: false, message: "Status booking tidak bisa dibatalkan." });
+  }
+
+  const reason = text(formData, "reason").trim().slice(0, 300) || "Dibatalkan staf";
+
+  try {
+    await updateVisit(visitId, {
+      status: "cancelled",
+      cancellation_reason: reason,
+    });
+
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "visit.cancel_booking",
+      entityType: "visits",
+      entityId: visitId,
+      before: { status: visit.status },
+      after: { status: "cancelled", reason },
+    });
+
+    revalidatePath(BOOKING_PATH);
+    revalidatePath(PATH);
+    return { ok: true, message: "Booking dibatalkan." };
+  } catch (error) {
+    console.error("[booking.cancel]", error);
+    return fail(BOOKING_PATH, { ok: false, message: "Gagal membatalkan booking. Coba lagi." });
+  }
 }
