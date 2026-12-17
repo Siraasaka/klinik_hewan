@@ -82,6 +82,8 @@ export function VisitCart({
       setGratis(item.price === 0);
     } else {
       setSelection("");
+      setPrice("");
+      setGratis(false);
     }
   }
 
