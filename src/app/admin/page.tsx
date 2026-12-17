@@ -12,7 +12,7 @@ import { listInvoiceSummaries } from "@/lib/db/billing";
 import { listBookingRequests } from "@/lib/db/bookings";
 import { listDrugStock, listExpiringBatches } from "@/lib/db/inventory";
 import { listVaccineDue } from "@/lib/db/vaccinations";
-import { parseDateParam, weekStart } from "@/lib/domain/agenda";
+import { weekStart } from "@/lib/domain/agenda";
 import { auditPurgeNotice } from "@/lib/domain/audit";
 import { clinicProfileStatus } from "@/lib/domain/clinic-profile";
 import { stockLevel } from "@/lib/domain/inventory";
@@ -170,15 +170,10 @@ function AttentionSkeleton() {
   );
 }
 
-export default async function AdminDashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ tgl?: string }>;
-}) {
+export default async function AdminDashboardPage() {
   await connection();
   const today = todayWib();
-  const selected = parseDateParam((await searchParams).tgl, today);
-  const monday = weekStart(selected);
+  const monday = weekStart(today);
 
   const [agenda, colors, bookings, session, profile] = await Promise.all([
     listAgenda(monday, addDays(monday, 6)),
@@ -244,7 +239,7 @@ export default async function AdminDashboardPage({
       <AgendaWeek
         rows={agenda}
         monday={monday}
-        selected={selected}
+        selected={today}
         today={today}
         colors={colors}
         closedWeekdays={closedWeekdays}
