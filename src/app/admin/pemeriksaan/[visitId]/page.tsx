@@ -189,7 +189,6 @@ export default async function KunjunganPage({
         visitId={visitId}
         status={status}
         color={color}
-        invoiceId={invoice?.id ?? null}
         followUp={{
           pets: owner?.pets.map((p) => ({ id: p.id, name: p.name })) ?? [{ id: visit.pet_id, name: petName }],
           services: services.map((s) => ({ id: s.id, name: s.name })),
@@ -256,7 +255,8 @@ export default async function KunjunganPage({
           visitId={visitId}
           items={cart}
           catalog={catalog}
-          invoiceExists={invoice !== null}
+          invoiceId={invoice?.id ?? null}
+          canInvoice={(["admin", "receptionist", "vet", "paramedic"] as StaffRole[]).includes(staff.role)}
           canEdit={
             TREATMENT_WRITERS.includes(staff.role) &&
             ["checked_in", "triaged", "in_exam", "treatment", "awaiting_payment"].includes(status) &&

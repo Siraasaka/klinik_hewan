@@ -1,13 +1,15 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Trash2 } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { FormState } from "@/lib/action";
 import type { CartCatalog, CartCatalogItem, CartItemRow } from "@/lib/db/cart";
 import { formatRupiah } from "@/lib/domain/money";
+import { createInvoiceAction } from "../../kasir/actions";
 import { addCartItemAction, removeCartItemAction, updateCartItemAction } from "./cart-actions";
 
 const INITIAL: FormState = { ok: false };
@@ -23,23 +25,40 @@ export function VisitCart({
   items,
   catalog,
   canEdit,
-  invoiceExists,
+  invoiceId,
+  canInvoice,
 }: {
   visitId: string;
   items: CartItemRow[];
   catalog: CartCatalog;
   canEdit: boolean;
-  invoiceExists: boolean;
+  invoiceId: string | null;
+  canInvoice: boolean;
 }) {
   const [state, formAction, pending] = useActionState(addCartItemAction.bind(null, visitId), INITIAL);
+  const [invoiceState, invoiceAction, invoicePending] = useActionState(createInvoiceAction, INITIAL);
   const [selection, setSelection] = useState("");
   const [description, setDescription] = useState("");
-  const [label, setLabel] = useState("");
+  const [quantity, setQuantity] = useState("1");
   const [price, setPrice] = useState("");
   const [gratis, setGratis] = useState(false);
 
-  const chosen = GROUPS.flatMap((group) => group.items(catalog)).find((item) => item.key === selection);
+  const allCatalog = GROUPS.flatMap((group) => group.items(catalog));
+  const chosen = allCatalog.find((item) => item.key === selection);
   const total = items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0);
+
+  const cartQtyByDrug = new Map<string, number>();
+  for (const item of items) {
+    if (item.ref_type === "drug" && item.ref_id) {
+      cartQtyByDrug.set(item.ref_id, (cartQtyByDrug.get(item.ref_id) ?? 0) + item.quantity);
+    }
+  }
+  const drugById = new Map(catalog.drugs.map((drug) => [drug.refId, drug]));
+  const requestedQty = Number.parseInt(quantity, 10) || 0;
+  const chosenStock = chosen?.refType === "drug" ? (chosen.stock ?? 0) : null;
+  const chosenInCart = chosen?.refType === "drug" ? (cartQtyByDrug.get(chosen.refId) ?? 0) : 0;
+  const stockInsufficient =
+    chosenStock !== null && chosenStock < chosenInCart + requestedQty;
 
   const [prevState, setPrevState] = useState(state);
   if (state !== prevState) {
@@ -47,19 +66,21 @@ export function VisitCart({
     if (state.ok) {
       setSelection("");
       setDescription("");
-      setLabel("");
+      setQuantity("1");
       setPrice("");
       setGratis(false);
     }
   }
 
-  function pick(key: string) {
-    setSelection(key);
-    const item = GROUPS.flatMap((group) => group.items(catalog)).find((entry) => entry.key === key);
+  function typeName(value: string) {
+    setDescription(value);
+    const item = allCatalog.find((entry) => entry.name === value);
     if (item) {
-      setDescription(item.name);
+      setSelection(item.key);
       setPrice(String(item.price));
       setGratis(item.price === 0);
+    } else {
+      setSelection("");
     }
   }
 
@@ -84,10 +105,18 @@ export function VisitCart({
                         <span className="bg-muted ml-2 rounded-full px-2 py-0.5 text-xs font-semibold">Gratis</span>
                       )}
                     </p>
-                    {item.label && <p className="text-muted-foreground truncate text-xs">{item.description}</p>}
                     <p className="text-muted-foreground text-xs">
                       {item.quantity} × {formatRupiah(item.unit_price)}
                     </p>
+                    {item.ref_type === "drug" && item.ref_id && (
+                      cartQtyByDrug.get(item.ref_id) !== undefined &&
+                      (drugById.get(item.ref_id)?.stock ?? 0) < (cartQtyByDrug.get(item.ref_id) ?? 0) && (
+                        <p className="text-destructive flex items-center gap-1 text-xs">
+                          <AlertTriangle className="size-3.5 shrink-0" />
+                          Stok kurang dari jumlah di keranjang (stok {drugById.get(item.ref_id)?.stock ?? 0}).
+                        </p>
+                      )
+                    )}
                   </div>
                   <p className="text-sm font-medium tabular-nums">
                     {formatRupiah(item.unit_price * item.quantity)}
@@ -140,65 +169,62 @@ export function VisitCart({
         )}
       </section>
 
-      {invoiceExists ? (
+      {invoiceId ? (
+        <div className="space-y-2">
+          <Button asChild className="w-full sm:w-auto">
+            <Link href={`/admin/kasir/${invoiceId}`}>Lihat invoice</Link>
+          </Button>
+        </div>
+      ) : canInvoice ? (
+        <form action={invoiceAction} className="space-y-2">
+          <input type="hidden" name="visit_id" value={visitId} />
+          <Button type="submit" disabled={invoicePending} className="w-full sm:w-auto">
+            {invoicePending ? "Membuat…" : "Buat invoice"}
+          </Button>
+          {invoiceState.message && !invoiceState.ok && (
+            <p role="alert" className="text-destructive text-sm">
+              {invoiceState.message}
+            </p>
+          )}
+        </form>
+      ) : null}
+
+      {invoiceId ? (
         <p className="text-muted-foreground text-sm">
-          Invoice kunjungan ini sudah dibuat kasir. Tambahan item dilakukan dari halaman kasir.
+          Invoice kunjungan ini sudah dibuat. Tambahan item dilakukan dari halaman kasir.
         </p>
       ) : canEdit ? (
         <form action={formAction} className="bg-card space-y-3 rounded-2xl border p-4">
           <h3 className="font-heading text-sm font-semibold">Tambah item</h3>
-
-          <div className="space-y-1">
-            <Label htmlFor="cart_catalog">Dari katalog</Label>
-            <select
-              id="cart_catalog"
-              value={selection}
-              onChange={(event) => pick(event.currentTarget.value)}
-              className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
-            >
-              <option value="">— Pilih atau ketik manual di bawah —</option>
-              {GROUPS.map((group) => {
-                const groupItems = group.items(catalog);
-                if (groupItems.length === 0) return null;
-                return (
-                  <optgroup key={group.label} label={group.label}>
-                    {groupItems.map((item) => (
-                      <option key={item.key} value={item.key}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </optgroup>
-                );
-              })}
-            </select>
-          </div>
 
           <input type="hidden" name="ref_type" value={chosen?.refType ?? "manual"} />
           <input type="hidden" name="ref_id" value={chosen?.refId ?? ""} />
 
           <div className="grid gap-3 sm:grid-cols-4">
             <div className="space-y-1 sm:col-span-2">
-              <Label htmlFor="cart_description">Nama item</Label>
+              <Label htmlFor="cart_description">Nama item (tampil di invoice)</Label>
               <Input
                 id="cart_description"
                 name="description"
                 maxLength={160}
                 required
+                list="cart-catalog-list"
+                autoComplete="off"
                 placeholder="Cek darah, obat cacing, …"
                 value={description}
-                onChange={(event) => setDescription(event.currentTarget.value)}
+                onChange={(event) => typeName(event.currentTarget.value)}
               />
-            </div>
-            <div className="space-y-1 sm:col-span-2">
-              <Label htmlFor="cart_label">Nama tampilan invoice (opsional)</Label>
-              <Input
-                id="cart_label"
-                name="label"
-                maxLength={160}
-                placeholder="Nama di struk, mis. 'Cek darah lengkap'"
-                value={label}
-                onChange={(event) => setLabel(event.currentTarget.value)}
-              />
+              <datalist id="cart-catalog-list">
+                {GROUPS.map((group) =>
+                  group.items(catalog).map((item) => (
+                    <option
+                      key={item.key}
+                      value={item.name}
+                      label={`${group.label} · ${formatRupiah(item.price)}${item.refType === "drug" ? ` · Stok ${item.stock ?? 0}` : ""}`}
+                    />
+                  )),
+                )}
+              </datalist>
             </div>
             <div className="space-y-1">
               <Label htmlFor="cart_quantity">Jumlah</Label>
@@ -208,7 +234,8 @@ export function VisitCart({
                 type="number"
                 min={1}
                 max={999}
-                defaultValue={1}
+                value={quantity}
+                onChange={(event) => setQuantity(event.currentTarget.value)}
                 className="tabular-nums"
               />
             </div>
@@ -239,13 +266,22 @@ export function VisitCart({
             Gratiskan (Rp 0)
           </label>
 
+          {stockInsufficient && chosen && (
+            <p role="alert" className="text-destructive flex items-center gap-1.5 text-sm">
+              <AlertTriangle className="size-4 shrink-0" />
+              {chosenStock === 0
+                ? `Stok ${chosen.name} habis.`
+                : `Stok ${chosen.name} tidak mencukupi (stok ${chosenStock}, di keranjang ${chosenInCart}).`}
+            </p>
+          )}
+
           {state.message && (
             <p role="alert" className={state.ok ? "text-muted-foreground text-sm" : "text-destructive text-sm"}>
               {state.message}
             </p>
           )}
 
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || stockInsufficient}>
             {pending ? "Menyimpan…" : "Tambahkan"}
           </Button>
         </form>
