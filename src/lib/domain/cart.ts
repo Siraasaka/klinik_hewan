@@ -12,6 +12,10 @@ export const CART_REF_TYPES = [
 ] as const;
 export type CartRefType = (typeof CART_REF_TYPES)[number];
 
+export function isStockShort(stock: number, inCart: number, requested: number): boolean {
+  return stock < inCart + requested;
+}
+
 export const cartItemSchema = invoiceItemSchema.extend({
   ref_type: z.enum(CART_REF_TYPES, { message: "Jenis item tidak valid" }),
   ref_id: z

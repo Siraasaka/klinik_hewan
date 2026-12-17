@@ -6,7 +6,7 @@ import { writeAudit } from "@/lib/auth/audit";
 import { getActiveInvoiceByVisit } from "@/lib/db/billing";
 import { deleteCartItem, insertCartItem, listCartCatalog, listVisitCart, updateCartItem } from "@/lib/db/cart";
 import { getVisit } from "@/lib/db/queue";
-import { cartItemEditSchema, cartItemSchema } from "@/lib/domain/cart";
+import { cartItemEditSchema, cartItemSchema, isStockShort } from "@/lib/domain/cart";
 import type { StaffRole } from "@/lib/nav";
 
 const CLINICAL: StaffRole[] = ["admin", "vet", "paramedic"];
@@ -75,7 +75,7 @@ export async function addCartItemAction(
       const inCart = cart
         .filter((item) => item.ref_type === "drug" && item.ref_id === found.refId)
         .reduce((sum, item) => sum + item.quantity, 0);
-      if (stock < inCart + parsed.data.quantity) {
+      if (isStockShort(stock, inCart, parsed.data.quantity)) {
         return fail(path(visitId), {
           ok: false,
           message:

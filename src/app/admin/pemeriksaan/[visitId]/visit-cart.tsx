@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { FormState } from "@/lib/action";
 import type { CartCatalog, CartCatalogItem, CartItemRow } from "@/lib/db/cart";
+import { isStockShort } from "@/lib/domain/cart";
 import { formatRupiah } from "@/lib/domain/money";
 import { createInvoiceAction } from "../../kasir/actions";
 import { addCartItemAction, removeCartItemAction, updateCartItemAction } from "./cart-actions";
@@ -58,7 +59,7 @@ export function VisitCart({
   const chosenStock = chosen?.refType === "drug" ? (chosen.stock ?? 0) : null;
   const chosenInCart = chosen?.refType === "drug" ? (cartQtyByDrug.get(chosen.refId) ?? 0) : 0;
   const stockInsufficient =
-    chosenStock !== null && chosenStock < chosenInCart + requestedQty;
+    chosenStock !== null && isStockShort(chosenStock, chosenInCart, requestedQty);
 
   const [prevState, setPrevState] = useState(state);
   if (state !== prevState) {
@@ -110,7 +111,7 @@ export function VisitCart({
                     </p>
                     {item.ref_type === "drug" && item.ref_id && (
                       cartQtyByDrug.get(item.ref_id) !== undefined &&
-                      (drugById.get(item.ref_id)?.stock ?? 0) < (cartQtyByDrug.get(item.ref_id) ?? 0) && (
+                      isStockShort(drugById.get(item.ref_id)?.stock ?? 0, cartQtyByDrug.get(item.ref_id) ?? 0, 0) && (
                         <p className="text-destructive flex items-center gap-1 text-xs">
                           <AlertTriangle className="size-3.5 shrink-0" />
                           Stok kurang dari jumlah di keranjang (stok {drugById.get(item.ref_id)?.stock ?? 0}).
