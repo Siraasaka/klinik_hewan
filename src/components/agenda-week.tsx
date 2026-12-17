@@ -1,9 +1,12 @@
+"use client";
+
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { useState, useTransition, type CSSProperties } from "react";
 import { Check, ChevronLeft, ChevronRight, Flag, Plus, Stethoscope } from "lucide-react";
+import { loadAgendaWeekAction } from "@/app/admin/agenda-actions";
 import { Button } from "@/components/ui/button";
 import type { AgendaRow } from "@/lib/db/agenda";
-import { agendaState, textOn } from "@/lib/domain/agenda";
+import { agendaState, textOn, weekStart } from "@/lib/domain/agenda";
 import { addDays, weekdayOfDate } from "@/lib/domain/scheduling";
 import type { ServiceCategory } from "@/lib/domain/service";
 import { cn } from "@/lib/utils";
@@ -131,9 +134,9 @@ function Legend() {
 }
 
 export function AgendaWeek({
-  rows,
-  monday,
-  selected,
+  rows: initialRows,
+  monday: initialMonday,
+  selected: initialSelected,
   today,
   colors,
   closedWeekdays,
@@ -147,16 +150,47 @@ export function AgendaWeek({
   closedWeekdays: number[];
   canOpenVisit: boolean;
 }) {
+  const [monday, setMonday] = useState(initialMonday);
+  const [selected, setSelected] = useState(initialSelected);
+  const [rows, setRows] = useState(initialRows);
+  const [failed, setFailed] = useState(false);
+  const [pending, startTransition] = useTransition();
+
+  const load = (nextMonday: string) => {
+    startTransition(async () => {
+      try {
+        setRows(await loadAgendaWeekAction(nextMonday));
+        setFailed(false);
+      } catch {
+        setFailed(true);
+      }
+    });
+  };
+
+  const shiftWeek = (weeks: number) => {
+    const nextMonday = addDays(monday, weeks * 7);
+    setMonday(nextMonday);
+    setSelected(addDays(selected, weeks * 7));
+    load(nextMonday);
+  };
+
+  const goToday = () => {
+    const nextMonday = weekStart(today);
+    setSelected(today);
+    if (nextMonday === monday) return;
+    setMonday(nextMonday);
+    load(nextMonday);
+  };
+
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const byDay = new Map(days.map((d) => [d, rows.filter((r) => r.agenda_date === d)]));
   const colorOf = (row: AgendaRow) => colors[row.service_category ?? "lainnya"];
   const closed = (d: string) => closedWeekdays.includes(weekdayOfDate(d));
   const todayCount = byDay.get(today)?.length;
-  const link = (d: string) => (d === today ? "/admin" : `/admin?tgl=${d}`);
   const selectedRows = byDay.get(selected) ?? [];
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-4" aria-busy={pending}>
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0">
           <h1 className="font-heading text-xl font-semibold md:text-2xl">{rangeLabel(days[0], days[6])}</h1>
@@ -165,18 +199,14 @@ export function AgendaWeek({
           </p>
         </div>
         <div className="ml-auto flex gap-1.5">
-          <Button variant="outline" size="icon" asChild>
-            <Link href={link(addDays(selected, -7))} aria-label="Minggu lalu">
-              <ChevronLeft className="size-4" />
-            </Link>
+          <Button variant="outline" size="icon" onClick={() => shiftWeek(-1)} disabled={pending} aria-label="Minggu lalu">
+            <ChevronLeft className="size-4" />
           </Button>
-          <Button variant="outline" className="hidden sm:inline-flex" asChild>
-            <Link href="/admin">Hari ini</Link>
+          <Button variant="outline" className="hidden sm:inline-flex" onClick={goToday} disabled={pending}>
+            Hari ini
           </Button>
-          <Button variant="outline" size="icon" asChild>
-            <Link href={link(addDays(selected, 7))} aria-label="Minggu depan">
-              <ChevronRight className="size-4" />
-            </Link>
+          <Button variant="outline" size="icon" onClick={() => shiftWeek(1)} disabled={pending} aria-label="Minggu depan">
+            <ChevronRight className="size-4" />
           </Button>
           <Button asChild>
             <Link href="/admin/antrean" aria-label="Tambah kunjungan">
@@ -189,16 +219,35 @@ export function AgendaWeek({
 
       <Legend />
 
+      {pending && (
+        <p role="status" className="text-muted-foreground text-xs">
+          Memuat agenda minggu ini…
+        </p>
+      )}
+
+      {failed && (
+        <div
+          role="alert"
+          className="bg-destructive/10 text-destructive flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm"
+        >
+          <span>Gagal memuat agenda minggu ini.</span>
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => load(monday)}>
+            Coba lagi
+          </Button>
+        </div>
+      )}
+
       { }
       <div className="space-y-3 md:hidden">
         <nav className="grid grid-cols-7 gap-1" aria-label="Pilih hari">
           {days.map((d) => (
-            <Link
+            <button
               key={d}
-              href={link(d)}
+              type="button"
+              onClick={() => setSelected(d)}
               aria-current={d === selected ? "date" : undefined}
               className={cn(
-                "bg-card rounded-[10px] border px-0.5 py-1.5 text-center",
+                "bg-card cursor-pointer rounded-[10px] border px-0.5 py-1.5 text-center",
                 d === selected && "bg-foreground text-background border-foreground",
               )}
             >
@@ -209,7 +258,7 @@ export function AgendaWeek({
               <span className="block text-[11px] tabular-nums opacity-70">
                 {byDay.get(d)!.length || (closed(d) ? "Tutup" : "0")}
               </span>
-            </Link>
+            </button>
           ))}
         </nav>
         {selectedRows.length === 0 ? (
@@ -239,7 +288,11 @@ export function AgendaWeek({
                 isClosed && "bg-muted",
               )}
             >
-              <Link href={link(d)} className="flex items-baseline gap-1.5 px-1 pb-2">
+              <button
+                type="button"
+                onClick={() => setSelected(d)}
+                className="flex w-full items-baseline gap-1.5 px-1 pb-2 text-left"
+              >
                 <span className={cn("font-heading text-xl font-semibold", d === today && "text-primary")}>
                   {DAY.format(utc(d))}
                 </span>
@@ -249,7 +302,7 @@ export function AgendaWeek({
                     {list.length}
                   </span>
                 )}
-              </Link>
+              </button>
               {isClosed ? (
                 <p className="text-muted-foreground px-1 text-xs">Tutup</p>
               ) : (
