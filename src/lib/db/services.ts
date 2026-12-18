@@ -79,6 +79,12 @@ export async function updateService(id: string, patch: Partial<ServiceInput> & {
   if (error) throw error;
 }
 
+export async function deleteService(id: string): Promise<void> {
+  const supabase = await getSupabaseServerClient();
+  const { error } = await supabase.from("services").delete().eq("id", id);
+  if (error) throw error;
+}
+
 export async function updatePriceRow(id: string, patch: { price?: number; valid_to?: string }): Promise<void> {
   const supabase = await getSupabaseServerClient();
   const { error } = await supabase.from("service_prices").update(patch).eq("id", id);
