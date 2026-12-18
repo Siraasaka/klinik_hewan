@@ -95,6 +95,17 @@ export async function deleteServiceAction(id: string): Promise<FormState> {
   try {
     const service = await getServiceWithPrices(id);
     if (!service) return { ok: false, message: "Layanan tidak ditemukan." };
+    const grooming = await (await getSupabaseServerClient())
+      .from("grooming_bookings")
+      .select("id", { count: "exact", head: true })
+      .eq("service_id", id);
+    if (grooming.error) throw grooming.error;
+    if ((grooming.count ?? 0) > 0) {
+      return {
+        ok: false,
+        message: "Layanan sudah dipakai di kunjungan atau booking. Nonaktifkan layanan ini sebagai gantinya.",
+      };
+    }
     await deleteService(id);
     await writeAudit({
       actorId: g.staff.id,
