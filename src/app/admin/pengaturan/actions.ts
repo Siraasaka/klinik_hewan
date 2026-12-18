@@ -4,6 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { isDuplicate, fieldErrors, guardStaff, type FormState } from "@/lib/action";
 import { writeAudit } from "@/lib/auth/audit";
 import {
+  deleteService,
   getServiceWithPrices,
   insertPriceRow,
   insertService,
@@ -26,6 +27,11 @@ const ROLES = ["admin"] as const;
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error);
+}
+
+function isForeignKey(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error &&
+    (error as { code?: string }).code === "23503";
 }
 
 export async function saveServiceAction(id: string | null, formData: FormData): Promise<FormState> {
@@ -79,6 +85,52 @@ export async function setServiceActiveAction(id: string, active: boolean): Promi
   } catch (error) {
     console.error("[service.active]", errorText(error));
     return { ok: false, message: "Gagal mengubah status layanan." };
+  }
+  return { ok: true };
+}
+
+export async function deleteServiceAction(id: string): Promise<FormState> {
+  const g = await guardStaff([...ROLES], PATH);
+  if ("error" in g) return g.error;
+  try {
+    const service = await getServiceWithPrices(id);
+    if (!service) return { ok: false, message: "Layanan tidak ditemukan." };
+    const grooming = await (await getSupabaseServerClient())
+      .from("grooming_bookings")
+      .select("id", { count: "exact", head: true })
+      .eq("service_id", id);
+    if (grooming.error) throw grooming.error;
+    if ((grooming.count ?? 0) > 0) {
+      return {
+        ok: false,
+        message: "Layanan sudah dipakai di kunjungan atau booking. Nonaktifkan layanan ini sebagai gantinya.",
+      };
+    }
+    await deleteService(id);
+    await writeAudit({
+      actorId: g.staff.id,
+      actorRole: g.staff.role,
+      action: "service.delete",
+      entityType: "services",
+      entityId: id,
+      before: {
+        code: service.code,
+        name: service.name,
+        category: service.category,
+        duration_minutes: service.duration_minutes,
+        active: service.active,
+      },
+    });
+    revalidatePath(PATH);
+  } catch (error) {
+    if (isForeignKey(error)) {
+      return {
+        ok: false,
+        message: "Layanan sudah dipakai di kunjungan atau booking. Nonaktifkan layanan ini sebagai gantinya.",
+      };
+    }
+    console.error("[service.delete]", errorText(error));
+    return { ok: false, message: "Gagal menghapus layanan." };
   }
   return { ok: true };
 }

@@ -1,9 +1,15 @@
+"use client";
+
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { useState, useTransition, type CSSProperties } from "react";
 import { Check, ChevronLeft, ChevronRight, Flag, Plus, Stethoscope } from "lucide-react";
+import { loadAgendaWeekAction } from "@/app/admin/agenda-actions";
+import { BookingSheet } from "@/app/admin/booking-sheet";
+import type { BookingEdit, BookingOptions } from "@/app/admin/antrean/forms";
+import { VisitDetailSheet } from "@/app/admin/visit-detail-sheet";
 import { Button } from "@/components/ui/button";
 import type { AgendaRow } from "@/lib/db/agenda";
-import { agendaState, textOn } from "@/lib/domain/agenda";
+import { agendaState, textOn, weekStart } from "@/lib/domain/agenda";
 import { addDays, weekdayOfDate } from "@/lib/domain/scheduling";
 import type { ServiceCategory } from "@/lib/domain/service";
 import { cn } from "@/lib/utils";
@@ -27,16 +33,34 @@ function hrefFor(row: AgendaRow, canOpenVisit: boolean): string {
   return canOpenVisit ? `/admin/pemeriksaan/${row.id}` : "/admin/antrean";
 }
 
+function editOf(row: AgendaRow, options: BookingOptions): BookingEdit {
+  const owner = options.owners.find(
+    (entry) => entry.pet_name === row.pet_name && entry.client_name === row.client_name,
+  );
+  const service = options.services.find((entry) => entry.name === row.service_name);
+  const doctor = options.doctors.find((entry) => entry.full_name === row.doctor_name);
+  return {
+    id: row.id,
+    petId: owner?.pet_id ?? "",
+    serviceId: service?.id ?? null,
+    doctorId: doctor?.id ?? null,
+    scheduledAt: row.agenda_at,
+    chiefComplaint: null,
+  };
+}
+
 function VisitBox({
   row,
   color,
   full,
   canOpenVisit,
+  onOpen,
 }: {
   row: AgendaRow;
   color: string;
   full?: boolean;
   canOpenVisit: boolean;
+  onOpen?: () => void;
 }) {
   const state = agendaState(row.status);
   const solid = state !== "booking";
@@ -56,19 +80,15 @@ function VisitBox({
   ) : null;
   const time = TIME.format(new Date(row.agenda_at));
   const meta = [row.species, row.client_name, row.doctor_name].filter(Boolean).join(" · ");
-
-  return (
-    <Link
-      href={hrefFor(row, canOpenVisit)}
-      style={style}
-      title={`${row.pet_name} · ${row.service_name ?? "Tanpa layanan"} · ${meta}`}
-      className={cn(
-        "relative block rounded-[10px] border-2 border-[var(--c)] transition-transform active:scale-[0.98]",
-        solid ? "bg-[var(--c)] text-[var(--t)]" : "bg-card hover:bg-muted/50",
-        here && "-translate-y-px shadow-[0_8px_18px_-6px_color-mix(in_oklab,var(--c)_70%,transparent)]",
-        full ? "grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2.5 px-3 py-2.5 pr-10" : "px-2 py-1.5 pr-5 text-xs leading-snug",
-      )}
-    >
+  const title = `${row.pet_name} · ${row.service_name ?? "Tanpa layanan"} · ${meta}`;
+  const className = cn(
+    "relative z-10 block w-full rounded-[10px] border-2 border-[var(--c)] text-left transition-transform active:scale-[0.98]",
+    solid ? "bg-[var(--c)] text-[var(--t)]" : "bg-card hover:bg-muted/50",
+    here && "-translate-y-px shadow-[0_8px_18px_-6px_color-mix(in_oklab,var(--c)_70%,transparent)]",
+    full ? "grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2.5 px-3 py-2.5 pr-10" : "px-2 py-1.5 pr-5 text-xs leading-snug",
+  );
+  const body = (
+    <>
       {full ? (
         <>
           <span className="row-span-2 pt-px text-sm font-semibold tabular-nums opacity-80">{time}</span>
@@ -103,6 +123,20 @@ function VisitBox({
           {icon}
         </span>
       )}
+    </>
+  );
+
+  if (onOpen) {
+    return (
+      <button type="button" onClick={onOpen} style={style} title={title} className={className}>
+        {body}
+      </button>
+    );
+  }
+
+  return (
+    <Link href={hrefFor(row, canOpenVisit)} style={style} title={title} className={className}>
+      {body}
     </Link>
   );
 }
@@ -131,13 +165,15 @@ function Legend() {
 }
 
 export function AgendaWeek({
-  rows,
-  monday,
-  selected,
+  rows: initialRows,
+  monday: initialMonday,
+  selected: initialSelected,
   today,
   colors,
   closedWeekdays,
   canOpenVisit,
+  canBook,
+  bookingOptions,
 }: {
   rows: AgendaRow[];
   monday: string;
@@ -146,17 +182,62 @@ export function AgendaWeek({
   colors: Record<ServiceCategory, string>;
   closedWeekdays: number[];
   canOpenVisit: boolean;
+  canBook: boolean;
+  bookingOptions: BookingOptions;
 }) {
+  const [monday, setMonday] = useState(initialMonday);
+  const [selected, setSelected] = useState(initialSelected);
+  const [rows, setRows] = useState(initialRows);
+  const [failed, setFailed] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const [bookingDate, setBookingDate] = useState<string | null>(null);
+  const [detailRow, setDetailRow] = useState<AgendaRow | null>(null);
+  const [editVisit, setEditVisit] = useState<BookingEdit | null>(null);
+
+  const load = (nextMonday: string) => {
+    startTransition(async () => {
+      try {
+        setRows(await loadAgendaWeekAction(nextMonday));
+        setFailed(false);
+      } catch {
+        setFailed(true);
+      }
+    });
+  };
+
+  const shiftWeek = (weeks: number) => {
+    const nextMonday = addDays(monday, weeks * 7);
+    setMonday(nextMonday);
+    setSelected(addDays(selected, weeks * 7));
+    load(nextMonday);
+  };
+
+  const goToday = () => {
+    const nextMonday = weekStart(today);
+    setSelected(today);
+    if (nextMonday === monday) return;
+    setMonday(nextMonday);
+    load(nextMonday);
+  };
+
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const byDay = new Map(days.map((d) => [d, rows.filter((r) => r.agenda_date === d)]));
   const colorOf = (row: AgendaRow) => colors[row.service_category ?? "lainnya"];
   const closed = (d: string) => closedWeekdays.includes(weekdayOfDate(d));
   const todayCount = byDay.get(today)?.length;
-  const link = (d: string) => (d === today ? "/admin" : `/admin?tgl=${d}`);
   const selectedRows = byDay.get(selected) ?? [];
+  const openDetail = (row: AgendaRow) => {
+    setDetailRow(row);
+    setEditVisit(editOf(row, bookingOptions));
+  };
+  const openBooking = (date: string) => {
+    setEditVisit(null);
+    setBookingDate(date);
+  };
+  const isBooking = (row: AgendaRow) => agendaState(row.status) === "booking";
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-4" aria-busy={pending}>
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0">
           <h1 className="font-heading text-xl font-semibold md:text-2xl">{rangeLabel(days[0], days[6])}</h1>
@@ -165,18 +246,14 @@ export function AgendaWeek({
           </p>
         </div>
         <div className="ml-auto flex gap-1.5">
-          <Button variant="outline" size="icon" asChild>
-            <Link href={link(addDays(selected, -7))} aria-label="Minggu lalu">
-              <ChevronLeft className="size-4" />
-            </Link>
+          <Button variant="outline" size="icon" onClick={() => shiftWeek(-1)} disabled={pending} aria-label="Minggu lalu">
+            <ChevronLeft className="size-4" />
           </Button>
-          <Button variant="outline" className="hidden sm:inline-flex" asChild>
-            <Link href="/admin">Hari ini</Link>
+          <Button variant="outline" className="hidden sm:inline-flex" onClick={goToday} disabled={pending}>
+            Hari ini
           </Button>
-          <Button variant="outline" size="icon" asChild>
-            <Link href={link(addDays(selected, 7))} aria-label="Minggu depan">
-              <ChevronRight className="size-4" />
-            </Link>
+          <Button variant="outline" size="icon" onClick={() => shiftWeek(1)} disabled={pending} aria-label="Minggu depan">
+            <ChevronRight className="size-4" />
           </Button>
           <Button asChild>
             <Link href="/admin/antrean" aria-label="Tambah kunjungan">
@@ -189,16 +266,35 @@ export function AgendaWeek({
 
       <Legend />
 
+      {pending && (
+        <p role="status" className="text-muted-foreground text-xs">
+          Memuat agenda minggu ini…
+        </p>
+      )}
+
+      {failed && (
+        <div
+          role="alert"
+          className="bg-destructive/10 text-destructive flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm"
+        >
+          <span>Gagal memuat agenda minggu ini.</span>
+          <Button size="sm" variant="outline" disabled={pending} onClick={() => load(monday)}>
+            Coba lagi
+          </Button>
+        </div>
+      )}
+
       { }
       <div className="space-y-3 md:hidden">
         <nav className="grid grid-cols-7 gap-1" aria-label="Pilih hari">
           {days.map((d) => (
-            <Link
+            <button
               key={d}
-              href={link(d)}
+              type="button"
+              onClick={() => setSelected(d)}
               aria-current={d === selected ? "date" : undefined}
               className={cn(
-                "bg-card rounded-[10px] border px-0.5 py-1.5 text-center",
+                "bg-card cursor-pointer rounded-[10px] border px-0.5 py-1.5 text-center",
                 d === selected && "bg-foreground text-background border-foreground",
               )}
             >
@@ -209,7 +305,7 @@ export function AgendaWeek({
               <span className="block text-[11px] tabular-nums opacity-70">
                 {byDay.get(d)!.length || (closed(d) ? "Tutup" : "0")}
               </span>
-            </Link>
+            </button>
           ))}
         </nav>
         {selectedRows.length === 0 ? (
@@ -219,9 +315,25 @@ export function AgendaWeek({
         ) : (
           <div className="space-y-2">
             {selectedRows.map((row) => (
-              <VisitBox key={row.id} row={row} color={colorOf(row)} full canOpenVisit={canOpenVisit} />
+              <VisitBox
+                key={row.id}
+                row={row}
+                color={colorOf(row)}
+                full
+                canOpenVisit={canOpenVisit}
+                onOpen={isBooking(row) ? () => openDetail(row) : undefined}
+              />
             ))}
           </div>
+        )}
+        {canBook && (
+          <button
+            type="button"
+            onClick={() => openBooking(selected)}
+            className="text-muted-foreground hover:bg-muted/50 w-full rounded-xl border border-dashed py-3 text-center text-sm font-medium"
+          >
+            Tambah booking
+          </button>
         )}
       </div>
 
@@ -234,12 +346,24 @@ export function AgendaWeek({
             <div
               key={d}
               className={cn(
-                "bg-card min-h-[420px] min-w-0 rounded-xl border p-2",
+                "bg-card relative min-h-[420px] min-w-0 rounded-xl border p-2",
                 d === today && "border-primary ring-primary ring-1",
                 isClosed && "bg-muted",
               )}
             >
-              <Link href={link(d)} className="flex items-baseline gap-1.5 px-1 pb-2">
+              {canBook && !closed(d) && (
+                <button
+                  type="button"
+                  onClick={() => openBooking(d)}
+                  aria-label={`Tambah booking ${DAY.format(utc(d))} ${MONTH.format(utc(d))}`}
+                  className="absolute inset-0 rounded-xl"
+                />
+              )}
+              <button
+                type="button"
+                onClick={() => setSelected(d)}
+                className="relative z-10 flex w-full items-baseline gap-1.5 px-1 pb-2 text-left"
+              >
                 <span className={cn("font-heading text-xl font-semibold", d === today && "text-primary")}>
                   {DAY.format(utc(d))}
                 </span>
@@ -249,13 +373,19 @@ export function AgendaWeek({
                     {list.length}
                   </span>
                 )}
-              </Link>
+              </button>
               {isClosed ? (
-                <p className="text-muted-foreground px-1 text-xs">Tutup</p>
+                <p className="text-muted-foreground relative z-10 px-1 text-xs">Tutup</p>
               ) : (
                 <div className="space-y-1.5">
                   {list.map((row) => (
-                    <VisitBox key={row.id} row={row} color={colorOf(row)} canOpenVisit={canOpenVisit} />
+                    <VisitBox
+                      key={row.id}
+                      row={row}
+                      color={colorOf(row)}
+                      canOpenVisit={canOpenVisit}
+                      onOpen={isBooking(row) ? () => openDetail(row) : undefined}
+                    />
                   ))}
                 </div>
               )}
@@ -263,6 +393,31 @@ export function AgendaWeek({
           );
         })}
       </div>
+
+      {detailRow && (
+        <VisitDetailSheet
+          open
+          onOpenChange={(next) => {
+            if (!next) {
+              setDetailRow(null);
+              setEditVisit(null);
+            }
+          }}
+          row={detailRow}
+          booking={canBook && editVisit ? { ...bookingOptions, editVisit } : undefined}
+          canOpenVisit={canOpenVisit}
+          onChanged={() => load(monday)}
+        />
+      )}
+
+      <BookingSheet
+        open={bookingDate !== null}
+        onOpenChange={(next) => {
+          if (!next) setBookingDate(null);
+        }}
+        booking={{ ...bookingOptions, defaultDate: bookingDate ?? today }}
+        onSaved={() => load(monday)}
+      />
     </section>
   );
 }

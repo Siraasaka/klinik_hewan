@@ -22,9 +22,27 @@ import {
   PET_SPECIES_LABEL,
   type PetSpecies,
 } from "@/lib/domain/patient";
-import { wibClock } from "@/lib/domain/scheduling";
+import {
+  blockPastSlots,
+  generateSlots,
+  isoToWibInput,
+  wibClock,
+  wibDate,
+  wibInputToIso,
+  weekdayOfDate,
+  type OccupiedSlot,
+  type ScheduleRule,
+  type Slot,
+  type TimeOff,
+} from "@/lib/domain/scheduling";
 import { cn } from "@/lib/utils";
-import { checkInAction, decideBookingAction, triageAction } from "./actions";
+import {
+  checkInAction,
+  createStaffBookingAction,
+  decideBookingAction,
+  triageAction,
+  updateBookingScheduleAction,
+} from "./actions";
 
 const INITIAL: FormState = { ok: false };
 
@@ -122,6 +140,10 @@ function petLabel(row: OwnerPetOption) {
   return `${row.pet_name} (${PET_SPECIES_LABEL[row.species as PetSpecies] ?? row.species}) · ${row.client_name}`;
 }
 
+function clientKey(owners: OwnerPetOption[]): OwnerPetOption[] {
+  return Array.from(new Map(owners.map((row) => [row.client_id, row])).values());
+}
+
 function PetPicker({
   id,
   owners,
@@ -145,6 +167,7 @@ function PetPicker({
         (row) =>
           row.pet_name.toLowerCase().includes(needle) ||
           row.client_name.toLowerCase().includes(needle) ||
+          (row.client_email ?? "").toLowerCase().includes(needle) ||
           (digits.length >= 3 && row.client_phone.replace(/\D/g, "").includes(digits)),
       )
     : owners;
@@ -181,7 +204,7 @@ function PetPicker({
             autoFocus
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Cari nama hewan, pemilik, atau no HP…"
+            placeholder="Cari nama hewan, pemilik, HP, atau email…"
             aria-label="Cari hewan"
             className="h-9"
           />
@@ -196,6 +219,7 @@ function PetPicker({
                   <span className="block truncate text-sm">{petLabel(row)}</span>
                   <span className="text-muted-foreground tabular block text-xs">
                     {row.client_phone}
+                    {row.client_email ? ` · ${row.client_email}` : ""}
                   </span>
                 </button>
               </li>
@@ -218,6 +242,98 @@ function PetPicker({
           >
             ＋ Tambah hewan baru / lainnya…
           </button>
+        </PopoverContent>
+      </Popover>
+    </>
+  );
+}
+
+function ClientPicker({
+  id,
+  owners,
+  value,
+  onChange,
+  invalid,
+}: {
+  id: string;
+  owners: OwnerPetOption[];
+  value: string;
+  onChange: (value: string) => void;
+  invalid?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const clients = clientKey(owners);
+  const selected = clients.find((row) => row.client_id === value) ?? null;
+  const needle = query.trim().toLowerCase();
+  const digits = query.replace(/\D/g, "");
+  const results = needle
+    ? clients.filter(
+        (row) =>
+          row.client_name.toLowerCase().includes(needle) ||
+          (row.client_email ?? "").toLowerCase().includes(needle) ||
+          (digits.length >= 3 && row.client_phone.replace(/\D/g, "").includes(digits)),
+      )
+    : clients;
+
+  const pick = (clientId: string) => {
+    onChange(clientId);
+    setOpen(false);
+    setQuery("");
+  };
+
+  return (
+    <>
+      <input type="hidden" name="owner_id" value={value} />
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            id={id}
+            type="button"
+            className={cn(
+              "flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-input bg-card px-2.5 text-left text-sm md:h-9",
+              "outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+              "dark:bg-input/30",
+              invalid && "border-destructive",
+            )}
+          >
+            <span className={cn("truncate", !selected && "text-muted-foreground")}>
+              {selected ? `${selected.client_name} · ${selected.client_phone}` : "Pilih klien…"}
+            </span>
+            <ChevronDown className="text-muted-foreground size-4 shrink-0" />
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-2">
+          <Input
+            autoFocus
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Cari nama, HP, atau email klien…"
+            aria-label="Cari klien"
+            className="h-9"
+          />
+          <ul className="mt-2 max-h-64 overflow-y-auto">
+            {results.slice(0, 50).map((row) => (
+              <li key={row.client_id}>
+                <button
+                  type="button"
+                  onClick={() => pick(row.client_id)}
+                  className="hover:bg-muted w-full rounded-md px-2 py-1.5 text-left"
+                >
+                  <span className="block truncate text-sm">{row.client_name}</span>
+                  <span className="text-muted-foreground tabular block text-xs">
+                    {row.client_phone}
+                    {row.client_email ? ` · ${row.client_email}` : ""}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {results.length === 0 && (
+              <li className="text-muted-foreground px-2 py-3 text-center text-xs">
+                Tidak ada klien yang cocok.
+              </li>
+            )}
+          </ul>
         </PopoverContent>
       </Popover>
     </>
@@ -370,7 +486,143 @@ export function CheckInSheet(props: CheckInFormProps) {
   );
 }
 
-export function WalkInForm({
+export type BookingEdit = {
+  id: string;
+  petId: string;
+  serviceId: string | null;
+  doctorId: string | null;
+  scheduledAt: string;
+  chiefComplaint: string | null;
+};
+
+export type BookingOptions = {
+  owners: OwnerPetOption[];
+  doctors: DoctorOption[];
+  services: VisitServiceOption[];
+  rules: ScheduleRule[];
+  timeOff: TimeOff[];
+  occupied: OccupiedSlot[];
+  minDate: string;
+  maxDate: string;
+  defaultDate?: string;
+  editVisit?: BookingEdit;
+};
+
+function NewPetFields({
+  prefix,
+  owners,
+  errors,
+  ownerMode,
+  setOwnerMode,
+  clientChoice,
+  setClientChoice,
+}: {
+  prefix: string;
+  owners: OwnerPetOption[];
+  errors?: Record<string, string[]>;
+  ownerMode: "existing" | "new";
+  setOwnerMode: (mode: "existing" | "new") => void;
+  clientChoice: string;
+  setClientChoice: (value: string) => void;
+}) {
+  const id = (suffix: string) => `${prefix}-${suffix}`;
+
+  return (
+    <>
+      <Field label="Nama hewan" htmlFor={id("pet-name")} error={errors?.name}>
+        <Input id={id("pet-name")} name="pet_name" required placeholder="Contoh: Mochi" />
+      </Field>
+      <Field label="Spesies" htmlFor={id("species")} error={errors?.species}>
+        <NativeSelect id={id("species")} name="species" required defaultValue="">
+          <option value="" disabled>
+            Pilih spesies…
+          </option>
+          {PET_SPECIES.map((species) => (
+            <option key={species} value={species}>
+              {PET_SPECIES_LABEL[species]}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      <Field label="Ras (opsional)" htmlFor={id("breed")} error={errors?.breed}>
+        <Input id={id("breed")} name="breed" placeholder="Contoh: Persia" />
+      </Field>
+      <Field label="Jenis kelamin" htmlFor={id("sex")} error={errors?.sex}>
+        <NativeSelect id={id("sex")} name="sex" required defaultValue="tidak_diketahui">
+          {PET_SEX.map((sex) => (
+            <option key={sex} value={sex}>
+              {PET_SEX_LABEL[sex]}
+            </option>
+          ))}
+        </NativeSelect>
+      </Field>
+      <Field label="Tanggal lahir (opsional)" htmlFor={id("birth")} error={errors?.birth_date}>
+        <Input id={id("birth")} name="birth_date" type="date" max={new Date().toISOString().slice(0, 10)} />
+      </Field>
+      <Field label="Berat kg (opsional)" htmlFor={id("weight")} error={errors?.weight_kg}>
+        <Input id={id("weight")} name="weight_kg" inputMode="decimal" placeholder="4.2" />
+      </Field>
+
+      <div className="sm:col-span-2">
+        <p className="text-muted-foreground mb-1.5 text-xs font-semibold tracking-widest uppercase">
+          Klien
+        </p>
+        <div className="flex flex-wrap gap-1">
+          {(["existing", "new"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              onClick={() => setOwnerMode(mode)}
+              aria-pressed={ownerMode === mode}
+              className={cn(
+                "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                ownerMode === mode
+                  ? "bg-foreground text-background border-foreground"
+                  : "text-muted-foreground hover:bg-muted",
+              )}
+            >
+              {mode === "existing" ? "Klien terdaftar" : "Klien baru"}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {ownerMode === "existing" ? (
+        <Field
+          label="Pilih klien"
+          htmlFor={id("owner")}
+          error={errors?.owner_id}
+          className="sm:col-span-2"
+        >
+          <ClientPicker
+            id={id("owner")}
+            owners={owners}
+            value={clientChoice}
+            onChange={setClientChoice}
+            invalid={!!errors?.owner_id}
+          />
+        </Field>
+      ) : (
+        <>
+          <Field label="Nama klien" htmlFor={id("full-name")} error={errors?.full_name}>
+            <Input id={id("full-name")} name="full_name" required placeholder="Nama lengkap" />
+          </Field>
+          <Field label="WhatsApp" htmlFor={id("phone")} error={errors?.phone}>
+            <Input id={id("phone")} name="phone" required inputMode="tel" placeholder="0812 3456 7890" />
+          </Field>
+          <Field label="Email" htmlFor={id("email")} error={errors?.email}>
+            <Input id={id("email")} name="email" type="email" required placeholder="nama@email.com" />
+          </Field>
+          <Field label="Alamat (opsional)" htmlFor={id("address")} error={errors?.address}>
+            <Input id={id("address")} name="address" placeholder="Alamat klien" />
+          </Field>
+        </>
+      )}
+    </>
+  );
+}
+
+function WalkInFields({
   owners,
   doctors,
   services,
@@ -383,12 +635,10 @@ export function WalkInForm({
 }) {
   const [state, action, pending] = useActionState(checkInAction, INITIAL);
   const [petChoice, setPetChoice] = useState("");
+  const [clientChoice, setClientChoice] = useState("");
   const [ownerMode, setOwnerMode] = useState<"existing" | "new">("existing");
   const isNewPet = petChoice === "__new__";
   const selected = owners.find((row) => row.pet_id === petChoice);
-  const clients = Array.from(
-    new Map(owners.map((row) => [row.client_id, row])).values(),
-  );
 
   useEffect(() => {
     if (state.ok) onSuccess?.();
@@ -417,100 +667,15 @@ export function WalkInForm({
       </Field>
 
       {isNewPet && (
-        <>
-          <Field label="Nama hewan" htmlFor="walk-pet-name" error={state.errors?.name}>
-            <Input id="walk-pet-name" name="pet_name" required placeholder="Contoh: Mochi" />
-          </Field>
-          <Field label="Spesies" htmlFor="walk-species" error={state.errors?.species}>
-            <NativeSelect id="walk-species" name="species" required defaultValue="">
-              <option value="" disabled>
-                Pilih spesies…
-              </option>
-              {PET_SPECIES.map((species) => (
-                <option key={species} value={species}>
-                  {PET_SPECIES_LABEL[species]}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-          <Field label="Ras (opsional)" htmlFor="walk-breed" error={state.errors?.breed}>
-            <Input id="walk-breed" name="breed" placeholder="Contoh: Persia" />
-          </Field>
-          <Field label="Jenis kelamin" htmlFor="walk-sex" error={state.errors?.sex}>
-            <NativeSelect id="walk-sex" name="sex" required defaultValue="tidak_diketahui">
-              {PET_SEX.map((sex) => (
-                <option key={sex} value={sex}>
-                  {PET_SEX_LABEL[sex]}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
-          <Field label="Tanggal lahir (opsional)" htmlFor="walk-birth" error={state.errors?.birth_date}>
-            <Input id="walk-birth" name="birth_date" type="date" max={new Date().toISOString().slice(0, 10)} />
-          </Field>
-          <Field label="Berat kg (opsional)" htmlFor="walk-weight" error={state.errors?.weight_kg}>
-            <Input id="walk-weight" name="weight_kg" inputMode="decimal" placeholder="4.2" />
-          </Field>
-
-          <div className="sm:col-span-2">
-            <p className="text-muted-foreground mb-1.5 text-xs font-semibold tracking-widest uppercase">
-              Klien
-            </p>
-            <div className="flex flex-wrap gap-1">
-              {(["existing", "new"] as const).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setOwnerMode(mode)}
-                  aria-pressed={ownerMode === mode}
-                  className={cn(
-                    "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
-                    ownerMode === mode
-                      ? "bg-foreground text-background border-foreground"
-                      : "text-muted-foreground hover:bg-muted",
-                  )}
-                >
-                  {mode === "existing" ? "Klien terdaftar" : "Klien baru"}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {ownerMode === "existing" ? (
-            <Field
-              label="Pilih klien"
-              htmlFor="walk-owner"
-              error={state.errors?.owner_id}
-              className="sm:col-span-2"
-            >
-              <NativeSelect id="walk-owner" name="owner_id" required defaultValue="">
-                <option value="" disabled>
-                  Pilih klien…
-                </option>
-                {clients.map((row) => (
-                  <option key={row.client_id} value={row.client_id}>
-                    {row.client_name} · {row.client_phone}
-                  </option>
-                ))}
-              </NativeSelect>
-            </Field>
-          ) : (
-            <>
-              <Field label="Nama klien" htmlFor="walk-full-name" error={state.errors?.full_name}>
-                <Input id="walk-full-name" name="full_name" required placeholder="Nama lengkap" />
-              </Field>
-              <Field label="WhatsApp" htmlFor="walk-phone" error={state.errors?.phone}>
-                <Input id="walk-phone" name="phone" required inputMode="tel" placeholder="0812 3456 7890" />
-              </Field>
-              <Field label="Email" htmlFor="walk-email" error={state.errors?.email}>
-                <Input id="walk-email" name="email" type="email" required placeholder="nama@email.com" />
-              </Field>
-              <Field label="Alamat (opsional)" htmlFor="walk-address" error={state.errors?.address}>
-                <Input id="walk-address" name="address" placeholder="Alamat klien" />
-              </Field>
-            </>
-          )}
-        </>
+        <NewPetFields
+          prefix="walk"
+          owners={owners}
+          errors={state.errors}
+          ownerMode={ownerMode}
+          setOwnerMode={setOwnerMode}
+          clientChoice={clientChoice}
+          setClientChoice={setClientChoice}
+        />
       )}
 
       <Field label="Layanan" htmlFor="walk-service" error={state.errors?.service_id}>
@@ -531,6 +696,340 @@ export function WalkInForm({
       <div className="sm:col-span-2">
         <Button type="submit" disabled={pending}>
           {pending ? "Menyimpan…" : "Masukkan antrean"}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function WalkInForm(props: {
+  owners: OwnerPetOption[];
+  doctors: DoctorOption[];
+  services: VisitServiceOption[];
+  onSuccess?: () => void;
+  mode?: "walk_in" | "booking";
+  booking?: BookingOptions;
+}) {
+  if (props.mode === "booking" && props.booking) {
+    return (
+      <BookingForm
+        owners={props.owners}
+        doctors={props.doctors}
+        services={props.services}
+        booking={props.booking}
+        onSuccess={props.onSuccess}
+      />
+    );
+  }
+  return (
+    <WalkInFields
+      owners={props.owners}
+      doctors={props.doctors}
+      services={props.services}
+      onSuccess={props.onSuccess}
+    />
+  );
+}
+
+function slotInstant(value: string): number {
+  return new Date(value).getTime();
+}
+
+function overlaps(start: string, end: string, otherStart: string, otherEnd: string): boolean {
+  return slotInstant(start) < slotInstant(otherEnd) && slotInstant(end) > slotInstant(otherStart);
+}
+
+function unavailableReason({
+  doctorId,
+  start,
+  end,
+  date,
+  slot,
+  rules,
+  timeOff,
+  occupied,
+}: {
+  doctorId: string;
+  start: string;
+  end: string;
+  date: string;
+  slot: Slot | undefined;
+  rules: ScheduleRule[];
+  timeOff: TimeOff[];
+  occupied: OccupiedSlot[];
+}): string | null {
+  if (slot?.available) return null;
+  if (
+    slot &&
+    timeOff.some(
+      (entry) => entry.staff_id === doctorId && overlaps(start, end, entry.starts_at, entry.ends_at),
+    )
+  ) {
+    return "Cuti";
+  }
+  if (
+    slot &&
+    occupied.some(
+      (entry) => entry.doctor_id === doctorId && overlaps(start, end, entry.start, entry.end),
+    )
+  ) {
+    return "Ada jadwal lain";
+  }
+  const weekday = weekdayOfDate(date);
+  const dayRules = rules.filter(
+    (rule) => rule.active && rule.staff_id === doctorId && rule.weekday === weekday,
+  );
+  if (dayRules.length === 0) return "Tidak praktik di jam ini";
+  return "Di luar jam praktik";
+}
+
+function BookingForm({
+  owners,
+  doctors,
+  services,
+  booking,
+  onSuccess,
+}: {
+  owners: OwnerPetOption[];
+  doctors: DoctorOption[];
+  services: VisitServiceOption[];
+  booking: BookingOptions;
+  onSuccess?: () => void;
+}) {
+  const editing = booking.editVisit;
+  const initialSlot = editing ? wibInputToIso(isoToWibInput(editing.scheduledAt)) : "";
+  const [state, action, pending] = useActionState(
+    editing ? updateBookingScheduleAction : createStaffBookingAction,
+    INITIAL,
+  );
+  const [date, setDate] = useState(
+    editing ? wibDate(editing.scheduledAt) : (booking.defaultDate ?? booking.minDate),
+  );
+  const [slotStart, setSlotStart] = useState(initialSlot);
+  const [doctorId, setDoctorId] = useState(editing?.doctorId ?? "");
+  const [petChoice, setPetChoice] = useState(editing?.petId ?? "");
+  const [clientChoice, setClientChoice] = useState("");
+  const [ownerMode, setOwnerMode] = useState<"existing" | "new">("existing");
+
+  useEffect(() => {
+    if (state.ok) onSuccess?.();
+  }, [state.ok, onSuccess]);
+
+  const isNewPet = !editing && petChoice === "__new__";
+  const selected = owners.find((row) => row.pet_id === petChoice) ?? null;
+  const editService = editing
+    ? (services.find((service) => service.id === editing.serviceId) ?? null)
+    : null;
+  const occupied = booking.occupied.filter(
+    (entry) =>
+      !(
+        editing &&
+        editing.doctorId === entry.doctor_id &&
+        slotInstant(entry.start) === slotInstant(initialSlot)
+      ),
+  );
+
+  let slots: Slot[] = [];
+  try {
+    slots = blockPastSlots(
+      generateSlots({ date, rules: booking.rules, timeOff: booking.timeOff, occupied }),
+    );
+  } catch {
+    slots = [];
+  }
+
+  const starts = Array.from(new Set(slots.map((slot) => slot.start)));
+  const availableStarts = new Set(
+    slots.filter((slot) => slot.available).map((slot) => slot.start),
+  );
+  const chosenSlot = slots.find((slot) => slot.doctor_id === doctorId && slot.start === slotStart);
+
+  return (
+    <form action={action} className="grid gap-4 sm:grid-cols-2">
+      {editing && <input type="hidden" name="visit_id" value={editing.id} />}
+      <input type="hidden" name="owner_mode" value={ownerMode} />
+      <input type="hidden" name="slot_start" value={slotStart} />
+      <input type="hidden" name="slot_end" value={chosenSlot?.end ?? ""} />
+      <input type="hidden" name="doctor_id" value={doctorId} />
+      <FormAlert state={state} />
+
+      <Field label="Tanggal" htmlFor="book-date" className="sm:col-span-2">
+        <Input
+          id="book-date"
+          name="date"
+          type="date"
+          required
+          min={booking.minDate}
+          max={booking.maxDate}
+          value={date}
+          onChange={(event) => {
+            setDate(event.target.value);
+            setSlotStart("");
+            setDoctorId("");
+          }}
+        />
+      </Field>
+
+      <div className="space-y-1.5 sm:col-span-2">
+        <p className="text-sm font-medium">Jam</p>
+        {starts.length === 0 ? (
+          <p className="text-muted-foreground text-sm">Tidak ada jam praktik pada tanggal ini.</p>
+        ) : (
+          <div className="flex flex-wrap gap-1.5">
+            {starts.map((start) => {
+              const open = availableStarts.has(start);
+              const active = slotStart === start;
+              return (
+                <button
+                  key={start}
+                  type="button"
+                  disabled={!open}
+                  aria-pressed={active}
+                  onClick={() => {
+                    if (start !== slotStart) setDoctorId("");
+                    setSlotStart(start);
+                  }}
+                  className={cn(
+                    "tabular rounded-lg border px-2.5 py-1.5 text-sm transition-colors",
+                    active
+                      ? "bg-foreground text-background border-foreground"
+                      : "hover:bg-muted",
+                    !open && "text-muted-foreground cursor-not-allowed opacity-40 line-through",
+                  )}
+                >
+                  {start.slice(11, 16)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-2 sm:col-span-2">
+        <p className="text-sm font-medium">Dokter</p>
+        {!slotStart ? (
+          <p className="text-muted-foreground text-sm">Pilih jam dulu untuk melihat dokter.</p>
+        ) : (
+          <div className="space-y-1.5">
+            {doctors.map((doctor) => {
+              const slot = slots.find(
+                (entry) => entry.doctor_id === doctor.id && entry.start === slotStart,
+              );
+              const reason = unavailableReason({
+                doctorId: doctor.id,
+                start: slotStart,
+                end: slot?.end ?? slotStart,
+                date,
+                slot,
+                rules: booking.rules,
+                timeOff: booking.timeOff,
+                occupied,
+              });
+              const disabled = reason !== null;
+              return (
+                <label
+                  key={doctor.id}
+                  className={cn(
+                    "flex items-center gap-2.5 rounded-lg border px-3 py-2 text-sm",
+                    disabled ? "text-muted-foreground opacity-60" : "hover:bg-muted cursor-pointer",
+                    doctorId === doctor.id && "border-primary bg-accent/60",
+                  )}
+                >
+                  <input
+                    type="radio"
+                    name="doctor_choice"
+                    value={doctor.id}
+                    checked={doctorId === doctor.id}
+                    disabled={disabled}
+                    onChange={() => setDoctorId(doctor.id)}
+                    className="size-4 accent-primary"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-medium">
+                      {doctor.full_name}
+                      {doctor.title ? `, ${doctor.title}` : ""}
+                    </span>
+                    {reason && <span className="block text-xs">{reason}</span>}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <Field
+        label="Pasien"
+        htmlFor="book-pet"
+        error={state.errors?.pet_id}
+        className="sm:col-span-2"
+      >
+        {editing ? (
+          <SummaryBox>
+            <span className="font-medium">{selected ? petLabel(selected) : "Pasien terdaftar"}</span>
+            {selected && (
+              <span className="text-muted-foreground tabular">
+                {" "}
+                · {selected.client_phone}
+              </span>
+            )}
+          </SummaryBox>
+        ) : (
+          <>
+            <PetPicker
+              id="book-pet"
+              owners={owners}
+              value={petChoice}
+              onChange={setPetChoice}
+              invalid={!!state.errors?.pet_id}
+            />
+            {selected && (
+              <SummaryBox>
+                <span className="font-medium">{selected.client_name}</span>
+                <span className="text-muted-foreground tabular"> · {selected.client_phone}</span>
+              </SummaryBox>
+            )}
+          </>
+        )}
+      </Field>
+
+      {isNewPet && (
+        <NewPetFields
+          prefix="book"
+          owners={owners}
+          errors={state.errors}
+          ownerMode={ownerMode}
+          setOwnerMode={setOwnerMode}
+          clientChoice={clientChoice}
+          setClientChoice={setClientChoice}
+        />
+      )}
+
+      <Field
+        label="Layanan"
+        htmlFor="book-service"
+        error={state.errors?.service_id}
+        className="sm:col-span-2"
+      >
+        {editing ? (
+          <SummaryBox>{editService?.name ?? "Layanan tersimpan"}</SummaryBox>
+        ) : (
+          <ServiceSelect id="book-service" services={services} />
+        )}
+      </Field>
+
+      <Field label="Keluhan" htmlFor="book-complaint" className="sm:col-span-2">
+        <Input
+          id="book-complaint"
+          name="chief_complaint"
+          defaultValue={editing?.chiefComplaint ?? ""}
+          placeholder="Contoh: muntah sejak pagi"
+        />
+      </Field>
+
+      <div className="sm:col-span-2">
+        <Button type="submit" disabled={pending || !slotStart || !doctorId}>
+          {pending ? "Menyimpan…" : editing ? "Simpan jadwal" : "Simpan booking"}
         </Button>
       </div>
     </form>

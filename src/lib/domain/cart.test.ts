@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cartItemEditSchema, cartItemSchema } from "./cart";
+import { cartItemEditSchema, cartItemSchema, isStockShort } from "./cart";
 
 const base = {
   description: "Tindakan: cek darah",
@@ -57,5 +57,25 @@ describe("cartItemEditSchema", () => {
   it("menolak harga negatif dan jumlah nol", () => {
     expect(cartItemEditSchema.safeParse({ unit_price: "-1", quantity: "1" }).success).toBe(false);
     expect(cartItemEditSchema.safeParse({ unit_price: "1000", quantity: "0" }).success).toBe(false);
+  });
+});
+
+describe("isStockShort", () => {
+  it("stok 0 selalu kurang", () => {
+    expect(isStockShort(0, 0, 1)).toBe(true);
+  });
+
+  it("stok kurang dari jumlah di keranjang ditambah diminta", () => {
+    expect(isStockShort(2, 1, 2)).toBe(true);
+    expect(isStockShort(2, 3, 0)).toBe(true);
+  });
+
+  it("stok pas tidak kurang", () => {
+    expect(isStockShort(3, 1, 2)).toBe(false);
+    expect(isStockShort(3, 3, 0)).toBe(false);
+  });
+
+  it("stok cukup tidak kurang", () => {
+    expect(isStockShort(10, 1, 2)).toBe(false);
   });
 });

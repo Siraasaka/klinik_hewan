@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { fail, fieldErrors, guardStaff, text, type FormState } from "@/lib/action";
 import { writeAudit } from "@/lib/auth/audit";
 import { getActiveInvoiceByVisit } from "@/lib/db/billing";
-import { deleteCartItem, insertCartItem, listCartCatalog, updateCartItem } from "@/lib/db/cart";
+import { deleteCartItem, insertCartItem, listCartCatalog, listVisitCart, updateCartItem } from "@/lib/db/cart";
 import { getVisit } from "@/lib/db/queue";
-import { cartItemEditSchema, cartItemSchema } from "@/lib/domain/cart";
+import { cartItemEditSchema, cartItemSchema, isStockShort } from "@/lib/domain/cart";
 import type { StaffRole } from "@/lib/nav";
 
 const CLINICAL: StaffRole[] = ["admin", "vet", "paramedic"];
@@ -69,6 +69,23 @@ export async function addCartItemAction(
       });
     }
     description = found.name;
+    if (found.refType === "drug") {
+      const stock = found.stock ?? 0;
+      const cart = await listVisitCart(visitId);
+      const inCart = cart
+        .filter((item) => item.ref_type === "drug" && item.ref_id === found.refId)
+        .reduce((sum, item) => sum + item.quantity, 0);
+      if (isStockShort(stock, inCart, parsed.data.quantity)) {
+        return fail(path(visitId), {
+          ok: false,
+          message:
+            stock === 0
+              ? `Stok ${found.name} habis.`
+              : `Stok ${found.name} tidak mencukupi. Sisa stok ${stock}, di keranjang ${inCart}, diminta ${parsed.data.quantity}.`,
+          errors: { quantity: ["Stok obat tidak mencukupi."] },
+        });
+      }
+    }
     if (found.refType === "drug" && found.price === 0 && !gratis && parsed.data.unit_price === 0) {
       return fail(path(visitId), {
         ok: false,

@@ -512,13 +512,14 @@ export type OwnerPetOption = {
   species: string;
   client_name: string;
   client_phone: string;
+  client_email: string | null;
 };
 
 export async function listOwnerPetOptions(): Promise<OwnerPetOption[]> {
   const supabase = await getSupabaseServerClient();
   const { data, error } = await supabase
     .from("v_patient_directory")
-    .select("pet_id, client_id, pet_name, species, client_name, client_phone")
+    .select("pet_id, client_id, pet_name, species, client_name, client_phone, client_email")
     .is("archived_at", null)
     .order("client_name")
     .order("pet_name");

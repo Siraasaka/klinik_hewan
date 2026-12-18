@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition, type CSSProperties } from "react";
-import Link from "next/link";
 import { CalendarPlus, Check, MoreHorizontal, Pencil, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,13 +24,11 @@ export function VisitFlow({
   status,
   color,
   followUp,
-  invoiceId,
 }: {
   visitId: string;
   status: VisitStatus;
   color: string;
   followUp: FollowUpOptions;
-  invoiceId: string | null;
 }) {
   const step = flowStep(status);
   const action = flowAction(status);
@@ -57,11 +54,6 @@ export function VisitFlow({
           <DropdownMenuItem onSelect={() => setFollowOpen(true)}>
             <CalendarPlus className="size-4" />
             Booking lanjutan
-          </DropdownMenuItem>
-          <DropdownMenuItem asChild>
-            <Link href={invoiceId ? `/admin/kasir/${invoiceId}/struk?format=58` : "/admin/kasir"}>
-              {invoiceId ? "Lihat invoice" : "Buka kasir"}
-            </Link>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

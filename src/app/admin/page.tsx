@@ -11,13 +11,16 @@ import { getClinicProfile } from "@/lib/db/clinic";
 import { listInvoiceSummaries } from "@/lib/db/billing";
 import { listBookingRequests } from "@/lib/db/bookings";
 import { listDrugStock, listExpiringBatches } from "@/lib/db/inventory";
+import { listOwnerPetOptions } from "@/lib/db/patients";
+import { listDoctors, listPublicBookedSlotsRange, listPublicSchedule, listPublicTimeOff } from "@/lib/db/public-booking";
+import { listActiveVisitServices } from "@/lib/db/services";
 import { listVaccineDue } from "@/lib/db/vaccinations";
-import { parseDateParam, weekStart } from "@/lib/domain/agenda";
+import { weekStart } from "@/lib/domain/agenda";
 import { auditPurgeNotice } from "@/lib/domain/audit";
 import { clinicProfileStatus } from "@/lib/domain/clinic-profile";
 import { stockLevel } from "@/lib/domain/inventory";
 import { formatRupiah } from "@/lib/domain/money";
-import { addDays, todayWib } from "@/lib/domain/scheduling";
+import { addDays, BOOKING_WINDOW_DAYS, todayWib } from "@/lib/domain/scheduling";
 import { cn } from "@/lib/utils";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 
@@ -170,27 +173,43 @@ function AttentionSkeleton() {
   );
 }
 
-export default async function AdminDashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ tgl?: string }>;
-}) {
+export default async function AdminDashboardPage() {
   await connection();
   const today = todayWib();
-  const selected = parseDateParam((await searchParams).tgl, today);
-  const monday = weekStart(selected);
+  const monday = weekStart(today);
 
-  const [agenda, colors, bookings, session, profile] = await Promise.all([
-    listAgenda(monday, addDays(monday, 6)),
-    getServiceColors(),
-    listBookingRequests(),
-    getSession(),
-    isSupabaseConfigured() ? getClinicProfile() : null,
-  ]);
+  const [agenda, colors, bookings, session, profile, owners, doctors, services, schedule, timeOff, occupied] =
+    await Promise.all([
+      listAgenda(monday, addDays(monday, 6)),
+      getServiceColors(),
+      listBookingRequests(),
+      getSession(),
+      isSupabaseConfigured() ? getClinicProfile() : null,
+      listOwnerPetOptions(),
+      listDoctors(),
+      listActiveVisitServices(),
+      listPublicSchedule(),
+      listPublicTimeOff(),
+      listPublicBookedSlotsRange(today, addDays(today, BOOKING_WINDOW_DAYS)),
+    ]);
   const purge = session?.staff?.role === "admin" ? auditPurgeNotice(today) : null;
   const clinicStatus = session?.staff?.role === "admin" && profile ? clinicProfileStatus(profile) : null;
   const closedWeekdays = (profile?.opening_hours ?? []).filter((h) => "closed" in h && h.closed).map((h) => h.day);
   const pendingBookings = bookings.filter((row) => row.status === "pending");
+  const bookingOptions = {
+    owners,
+    doctors,
+    services,
+    rules: schedule.map((rule) => ({ ...rule, active: true })),
+    timeOff,
+    occupied: occupied.map((slot) => ({
+      doctor_id: slot.doctor_id,
+      start: slot.scheduled_at,
+      end: slot.scheduled_end_at,
+    })),
+    minDate: today,
+    maxDate: addDays(today, BOOKING_WINDOW_DAYS),
+  };
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6">
@@ -244,11 +263,13 @@ export default async function AdminDashboardPage({
       <AgendaWeek
         rows={agenda}
         monday={monday}
-        selected={selected}
+        selected={today}
         today={today}
         colors={colors}
         closedWeekdays={closedWeekdays}
         canOpenVisit={["admin", "vet", "paramedic"].includes(session?.staff?.role ?? "")}
+        canBook={Boolean(session?.staff)}
+        bookingOptions={bookingOptions}
       />
 
       <Suspense fallback={<AttentionSkeleton />}>

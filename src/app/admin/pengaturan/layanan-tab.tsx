@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { AlertTriangle, Pencil, Tag } from "lucide-react";
+import { AlertTriangle, Pencil, Tag, Trash2 } from "lucide-react";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 import { FormSheet } from "@/components/form-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import { formatRupiah } from "@/lib/domain/money";
 import { todayWib } from "@/lib/domain/scheduling";
 import { parseRupiahInput, SERVICE_CATEGORIES, type PriceRow } from "@/lib/domain/service";
 import { cn } from "@/lib/utils";
-import { saveServiceAction, setServiceActiveAction, setServicePriceAction } from "./actions";
+import { deleteServiceAction, saveServiceAction, setServiceActiveAction, setServicePriceAction } from "./actions";
 import { Field, Toggle } from "./ui";
 
 type ServiceRow = ServiceWithPrices;
@@ -151,11 +152,43 @@ export function LayananTab({ initial: rows }: { initial: ServiceRow[] }) {
 }
 
 function RowActions({ row }: { row: ServiceRow }) {
+  const [error, setError] = useState<string | null>(null);
   return (
-    <div className="flex justify-end gap-1">
-      <PriceSheet row={row} />
-      <ServiceSheet row={row} />
+    <div className="flex flex-col items-end gap-1">
+      <div className="flex justify-end gap-1">
+        <PriceSheet row={row} />
+        <ServiceSheet row={row} />
+        <DeleteButton row={row} onError={setError} />
+      </div>
+      {error && (
+        <p role="alert" className="text-destructive max-w-64 text-right text-xs">
+          {error}
+        </p>
+      )}
     </div>
+  );
+}
+
+function DeleteButton({ row, onError }: { row: ServiceRow; onError: (message: string | null) => void }) {
+  const [pending, start] = useTransition();
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (pending) return;
+        start(async () => {
+          const res = await deleteServiceAction(row.id);
+          onError(res.ok ? null : (res.message ?? "Gagal menghapus layanan."));
+        });
+      }}
+    >
+      <ConfirmSubmit
+        label={`Hapus ${row.name}`}
+        message={`Hapus layanan ${row.name}? Tindakan ini tidak bisa dibatalkan.`}
+      >
+        <Trash2 className="size-4" />
+      </ConfirmSubmit>
+    </form>
   );
 }
 

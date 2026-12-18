@@ -21,9 +21,10 @@ Memori antar sesi. Update di akhir setiap fase, sebelum sesi ditutup.
 ### Database live
 
 - Project ref: `qbohhnodbckqmftepkqw` (`https://qbohhnodbckqmftepkqw.supabase.co`)
-- 82 migrasi file terpasang (0001 … 0085); entri MCP terakhir
-  `0085_cart_status_window`, sebelumnya `0084_drug_sell_price`,
-  `0083_client_email_nullable`, `0082_fix_cart_invoice`.
+- 84 migrasi file terpasang (0001 … 0087); entri MCP terakhir
+  `0087_invoice_creator_roles`, sebelumnya `0086_patient_directory_email`,
+  `0085_cart_status_window`, `0084_drug_sell_price`, `0083_client_email_nullable`,
+  `0082_fix_cart_invoice`.
 - Data live setelah audit keamanan 28 Nov 2026: `staff=4`, `owners=2`
   (Budi Santoso + satu baris uji `test`), `owner_users=1`, `pets=2`,
   `booking_requests=0`, `notification_outbox=0`, `visits=1` (kunjungan uji Luna
@@ -2408,15 +2409,15 @@ disalin utuh dan 4 digabung manual.
   `62…` saat kolom ditinggalkan. Audit `client.create` menyertakan nama hewan.
 - `npm run check` hijau (442 test / 41 file, 79/79 SQL).
 
-## M4.50 � Perbaikan keranjang & klien cepat Ikhwan (17 Des 2026, branch feat/ikhwan-krelos-perbaikan)
+## M4.50 � Perbaikan keranjang & klien cepat Ikhwan (17 Des 2026, branch feat/ikhwan-krelos-perbaikan)
 
 Branch dari master 9db34a0. Migrasi 0080/0081 tidak diubah (append-only).
 Koreksi atas M4.49: klaim "kunjungan hanya-keranjang tetap bisa ditagih"
-ternyata salah � loop keranjang 0081 tidak menaikkan v_items/v_sort.
+ternyata salah � loop keranjang 0081 tidak menaikkan v_items/v_sort.
 
 - `0082`: perbaiki loop keranjang (item_count & sort_order benar); item obat
   keranjang (ref_type drug) memotong stok FEFO via stock_movements saat
-  invoice dibuat � stok kurang = seluruh transaksi gagal, keranjang utuh.
+  invoice dibuat � stok kurang = seluruh transaksi gagal, keranjang utuh.
   GRANT eksplisit visit_cart_items + revoke TRUNCATE anon/authenticated.
   Uji live rollback: hanya-keranjang -> invoice 2 item + stok -2; qty 999
   melebihi stok -> ditolak, 0 invoice bocor, keranjang utuh.
@@ -2451,7 +2452,66 @@ ternyata salah � loop keranjang 0081 tidak menaikkan v_items/v_sort.
   keranjang terkunci setelah invoice). Suite E2E penuh di build produksi:
   15 lolos, 3 gagal di luar cakupan branch ini (a11y kontras /admin,
   heading Selamat di uat-auth-mobile, Turnstile booking publik di mode
-  produksi) � tidak ada file terkait yang disentuh branch ini.
+  produksi) � tidak ada file terkait yang disentuh branch ini.
   Catatan: visit-to-receipt.spec.ts masih memakai label lama
   "Mulai periksa"/"Selesai periksa" padahal UI sekarang "Mulai"/"Selesai"
-  (visit-flow.ts) � perlu disesuaikan pemilik alur kunjungan.
+  (visit-flow.ts) � perlu disesuaikan pemilik alur kunjungan.
+
+## M4.51 — Revisi dashboard, booking, lampiran, keranjang, layanan (19 Des 2026)
+
+Branch `feat/revisi-dashboard`, basis `master` @ `56f638a`. Enam sesi
+dikerjakan paralel di worktree masing-masing, lalu digabung berurutan:
+S1 (`e70f252`), S2 (`1a9a7c5`), S3 (`96cb632`), S6 (`8eac0bf` + `6e58b79`),
+S4 (`c83fa5f`), S5 (`c2912f1`). Tidak ada push; worktree sesi dibiarkan bersih.
+
+- [x] **S1 dashboard satu URL** — `/admin` tidak lagi memakai `?tgl=`;
+  pindah tanggal/minggu memakai state `AgendaWeek`, scroll tidak reset, dan
+  refresh kembali ke minggu berjalan.
+- [x] **S2 booking side sheet** — alur tanggal → jam → dokter → pasien →
+  layanan → keluhan; booking baru langsung `confirmed` dan masuk kalender.
+- [x] **S3 detail booking** — klik booking membuka detail; ubah jadwal dan
+  batal memakai action yang sama; prefill edit memakai nama karena
+  `AgendaRow` belum membawa ID.
+- [x] **S4 lampiran preview** — `attachmentLinksAction` membuat dua signed URL
+  (view + download, 300 detik); sheet menampilkan PDF/gambar dengan tombol
+  **Lihat**, **Unduh**, dan **Tutup**. Guard admin/dokter/paramedis; arsip
+  tetap admin-only.
+- [x] **S5 keranjang** — satu field nama item (katalog atau manual), warning
+  stok obat, tombol **Buat invoice** / **Lihat invoice** di tab Keranjang.
+  Pembuatan invoice oleh semua staf; pembayaran/void tetap admin/resepsionis.
+  Migrasi `0087` memperluas role RPC menjadi admin/resepsionis/dokter/paramedis.
+- [x] **S6 layanan** — layanan yang belum dipakai bisa dihapus; yang sudah
+  dipakai grooming ditolak dengan pesan jelas; nonaktifkan tetap bekerja.
+  FK grooming `ON DELETE SET NULL` tidak diubah, jadi pre-check tetap penting.
+
+Migrasi live:
+
+- `0086_patient_directory_email` — `v_patient_directory` menambah
+  `client_email`; wajib agar `/admin` dan direktori pasien tidak gagal.
+- `0087_invoice_creator_roles` — `app.create_invoice_from_visit` mengizinkan
+  semua staf aktif; fungsi live terverifikasi.
+
+Verifikasi:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 454 test, 85/85 SQL valid; 0 error, 3 warning (1 baru `<img>` S4, 2 lama portal) |
+| `npm run build` | sukses; 43 halaman/route, termasuk `/admin`, `/admin/medis`, `/admin/kasir` |
+| Migrasi live | 84 entri; `0086`/`0087` terpasang dan terverifikasi |
+| Git | `feat/revisi-dashboard` bersih; semua branch sesi sudah digabung |
+
+Catatan/risiko:
+
+- Uji klik manual (dashboard satu URL, booking, preview lampiran, keranjang,
+  hapus layanan) belum dijalankan pada sesi ini; perlu staf login di browser.
+- Signed URL S4 hanya 300 detik; jika sheet terbuka terlalu lama, klik
+  **Lihat** lagi. Preview PDF di iOS/Safari belum punya fallback tab baru.
+- Warning stok S5 mencegah tambah item; edit quantity obat tidak dicek di
+  server action, tetapi RPC invoice tetap menolak stok kurang. Resepsionis
+  membuat invoice dari `/admin/kasir`, bukan dari tab Keranjang yang hanya
+  dibuka admin/dokter/paramedis.
+- S6 masih punya celah balapan kecil antara pre-check dan DELETE karena FK
+  grooming memakai `ON DELETE SET NULL`.
+- E2E `keranjang.spec.ts` masih memakai field `#cart_label` dan label lama;
+  perlu disesuaikan bila suite E2E dijalankan ulang.
+- Belum di-push. Merge ke `master` dilakukan setelah QA ini.
