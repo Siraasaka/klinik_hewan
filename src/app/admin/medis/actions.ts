@@ -866,35 +866,33 @@ export async function uploadAttachmentAction(
   return { ok: true, message: "Lampiran diunggah." };
 }
 
-export async function downloadAttachmentAction(
-  _prev: FormState,
-  formData: FormData,
-): Promise<FormState> {
-  const g = await guardStaff(["admin", "vet", "paramedic"], PATH);
-  if ("error" in g) return g.error;
+export type AttachmentLinks = { viewUrl: string; downloadUrl: string } | { error: string };
 
-  const id = text(formData, "attachment_id");
-  if (!idSchema.safeParse(id).success) {
-    return fail(PATH, { ok: false, message: "Lampiran tidak valid." });
-  }
+export async function attachmentLinksAction(id: string): Promise<AttachmentLinks> {
+  const g = await guardStaff(["admin", "vet", "paramedic"], PATH);
+  if ("error" in g) return { error: g.error.message ?? "Akses ditolak." };
+
+  if (!idSchema.safeParse(id).success) return { error: "Lampiran tidak valid." };
 
   const attachment = await getAttachment(id);
-  if (!attachment) return fail(PATH, { ok: false, message: "Lampiran tidak ditemukan." });
+  if (!attachment) return { error: "Lampiran tidak ditemukan." };
   if (!canDownloadAttachment(g.staff.role, attachment.archived_at !== null)) {
-    return fail(PATH, { ok: false, message: "Lampiran yang diarsipkan hanya bisa dibuka admin." });
+    return { error: "Lampiran yang diarsipkan hanya bisa dibuka admin." };
   }
 
   const supabase = await getSupabaseServerClient();
-  const { data, error } = await supabase.storage
-    .from(ATTACHMENT_BUCKET)
-    .createSignedUrl(attachment.storage_path, 60);
+  const bucket = supabase.storage.from(ATTACHMENT_BUCKET);
+  const [view, download] = await Promise.all([
+    bucket.createSignedUrl(attachment.storage_path, 300),
+    bucket.createSignedUrl(attachment.storage_path, 300, { download: attachment.file_name }),
+  ]);
 
-  if (error || !data?.signedUrl) {
-    console.error("[medical_record.attachment_download]", error);
-    return fail(PATH, { ok: false, message: "Gagal membuka lampiran. Coba lagi." });
+  if (view.error || !view.data?.signedUrl || download.error || !download.data?.signedUrl) {
+    console.error("[medical_record.attachment_links]", view.error ?? download.error);
+    return { error: "Gagal membuka lampiran. Coba lagi." };
   }
 
-  redirect(data.signedUrl);
+  return { viewUrl: view.data.signedUrl, downloadUrl: download.data.signedUrl };
 }
 
 export async function archiveAttachmentAction(

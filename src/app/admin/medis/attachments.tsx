@@ -1,15 +1,24 @@
 "use client";
 
-import { useActionState } from "react";
-import { Archive, Download, FileImage, FileText, Paperclip } from "lucide-react";
+import { useActionState, useState } from "react";
+import { Archive, Download, Eye, FileImage, FileText, Paperclip } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import type { FormState } from "@/lib/action";
 import { cn } from "@/lib/utils";
 import {
   archiveAttachmentAction,
-  downloadAttachmentAction,
+  attachmentLinksAction,
   uploadAttachmentAction,
 } from "./actions";
 
@@ -45,19 +54,87 @@ function formatBytes(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function DownloadForm({ attachment }: { attachment: AttachmentItem }) {
-  const [state, action, pending] = useActionState(downloadAttachmentAction, INITIAL);
+function AttachmentPreview({ attachment }: { attachment: AttachmentItem }) {
+  const [open, setOpen] = useState(false);
+  const [links, setLinks] = useState<{ viewUrl: string; downloadUrl: string } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const isPdf = attachment.mime_type === "application/pdf";
+
+  async function openPreview() {
+    setOpen(true);
+    setLinks(null);
+    setError(null);
+    setLoading(true);
+    try {
+      const result = await attachmentLinksAction(attachment.id);
+      if ("error" in result) setError(result.error);
+      else setLinks(result);
+    } catch {
+      setError("Gagal membuka lampiran. Coba lagi.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
-    <div className="space-y-1">
-      <form action={action}>
-        <input type="hidden" name="attachment_id" value={attachment.id} />
-        <Button type="submit" size="sm" variant="outline" disabled={pending}>
-          <Download className="size-3.5" aria-hidden="true" />
-          {pending ? "Membuka…" : "Buka"}
-        </Button>
-      </form>
-      {state.message && <p className="text-destructive text-xs">{state.message}</p>}
-    </div>
+    <>
+      <Button type="button" size="sm" variant="outline" onClick={openPreview} disabled={loading}>
+        <Eye className="size-3.5" aria-hidden="true" />
+        {loading ? "Memuat…" : "Lihat"}
+      </Button>
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent className="data-[side=right]:w-full data-[side=right]:sm:max-w-3xl">
+          <SheetHeader>
+            <SheetTitle className="truncate pr-8">{attachment.file_name}</SheetTitle>
+            <SheetDescription>
+              {formatBytes(attachment.size_bytes)} ·{" "}
+              {new Date(attachment.created_at).toLocaleString("id-ID", {
+                dateStyle: "short",
+                timeStyle: "short",
+                timeZone: "Asia/Jakarta",
+              })}
+            </SheetDescription>
+          </SheetHeader>
+
+          <div className="min-h-0 flex-1 overflow-auto px-4">
+            {error ? (
+              <Alert state={{ ok: false, message: error }} />
+            ) : !links ? (
+              <p className="text-muted-foreground text-sm">Memuat pratinjau…</p>
+            ) : isPdf ? (
+              <iframe
+                src={links.viewUrl}
+                title={attachment.file_name}
+                className="h-full min-h-[70vh] w-full rounded-lg border"
+              />
+            ) : (
+              <img
+                src={links.viewUrl}
+                alt={attachment.file_name}
+                className="mx-auto max-h-[75vh] rounded-lg border object-contain"
+              />
+            )}
+          </div>
+
+          <SheetFooter className="flex-row justify-end gap-2">
+            {links && (
+              <Button asChild size="sm">
+                <a href={links.downloadUrl}>
+                  <Download className="size-3.5" aria-hidden="true" />
+                  Unduh
+                </a>
+              </Button>
+            )}
+            <SheetClose asChild>
+              <Button type="button" size="sm" variant="outline">
+                Tutup
+              </Button>
+            </SheetClose>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }
 
@@ -129,7 +206,7 @@ export function AttachmentPanel({
                     })}
                   </p>
                 </div>
-                <DownloadForm attachment={attachment} />
+                <AttachmentPreview attachment={attachment} />
                 {canArchive && <ArchiveForm attachment={attachment} />}
               </li>
             );
