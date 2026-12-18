@@ -2515,3 +2515,25 @@ Catatan/risiko:
 - E2E `keranjang.spec.ts` masih memakai field `#cart_label` dan label lama;
   perlu disesuaikan bila suite E2E dijalankan ulang.
 - Belum di-push. Merge ke `master` dilakukan setelah QA ini.
+
+## M4.52 — Guard booking lampau & header dashboard (19 Des 2026)
+
+Branch `fix/dashboard-booking-guard` dari `master` @ `22168f8`.
+
+- Klik tanggal yang sudah lewat tidak lagi membuka side sheet booking; muncul
+  peringatan inline dan tombol **Tutup**. Server tetap memakai
+  `assertBookableDate` dan `blockPastSlots`.
+- Tombol **Hari ini** sekarang selalu tampil di HP; sebelumnya disembunyikan
+  `sm:inline-flex`.
+- Judul dashboard berubah dari rentang minggu menjadi tanggal hari ini,
+  contoh `19 Desember 2026`.
+- E2E baru `tests/e2e/agenda-booking-guard.spec.ts`: viewport HP, judul tanggal,
+  tombol Hari ini, klik minggu lalu, dan peringatan booking lampau.
+
+Verifikasi:
+
+| Cek | Hasil |
+|---|---|
+| `npm run check` | hijau; 454 test, 85/85 SQL valid; 0 error, 3 warning lama |
+| `npm run build` | sukses |
+| E2E `agenda-booking-guard.spec.ts` | 1/1 lulus |

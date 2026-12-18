@@ -18,16 +18,14 @@ const TIME = new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digi
 const DAY = new Intl.DateTimeFormat("id-ID", { day: "numeric", timeZone: "UTC" });
 const MONTH = new Intl.DateTimeFormat("id-ID", { month: "long", timeZone: "UTC" });
 const WEEKDAY = new Intl.DateTimeFormat("id-ID", { weekday: "short", timeZone: "UTC" });
+const DATE = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
 
 const utc = (date: string) => new Date(`${date}T00:00:00Z`);
-
-function rangeLabel(from: string, to: string): string {
-  const [a, b] = [utc(from), utc(to)];
-  const sameMonth = MONTH.format(a) === MONTH.format(b);
-  return sameMonth
-    ? `${DAY.format(a)} - ${DAY.format(b)} ${MONTH.format(b)}`
-    : `${DAY.format(a)} ${MONTH.format(a).slice(0, 3)} - ${DAY.format(b)} ${MONTH.format(b).slice(0, 3)}`;
-}
 
 function hrefFor(row: AgendaRow, canOpenVisit: boolean): string {
   return canOpenVisit ? `/admin/pemeriksaan/${row.id}` : "/admin/antrean";
@@ -191,8 +189,14 @@ export function AgendaWeek({
   const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
   const [bookingDate, setBookingDate] = useState<string | null>(null);
+  const [bookingWarning, setBookingWarning] = useState<string | null>(null);
   const [detailRow, setDetailRow] = useState<AgendaRow | null>(null);
   const [editVisit, setEditVisit] = useState<BookingEdit | null>(null);
+
+  const selectDay = (date: string) => {
+    setSelected(date);
+    setBookingWarning(null);
+  };
 
   const load = (nextMonday: string) => {
     startTransition(async () => {
@@ -209,12 +213,14 @@ export function AgendaWeek({
     const nextMonday = addDays(monday, weeks * 7);
     setMonday(nextMonday);
     setSelected(addDays(selected, weeks * 7));
+    setBookingWarning(null);
     load(nextMonday);
   };
 
   const goToday = () => {
     const nextMonday = weekStart(today);
     setSelected(today);
+    setBookingWarning(null);
     if (nextMonday === monday) return;
     setMonday(nextMonday);
     load(nextMonday);
@@ -231,6 +237,13 @@ export function AgendaWeek({
     setEditVisit(editOf(row, bookingOptions));
   };
   const openBooking = (date: string) => {
+    if (date < today) {
+      setBookingWarning(
+        "Tidak bisa menambah booking untuk tanggal yang sudah lewat. Pilih tanggal hari ini atau setelahnya.",
+      );
+      return;
+    }
+    setBookingWarning(null);
     setEditVisit(null);
     setBookingDate(date);
   };
@@ -240,7 +253,7 @@ export function AgendaWeek({
     <section className="space-y-4" aria-busy={pending}>
       <div className="flex flex-wrap items-start gap-3">
         <div className="min-w-0">
-          <h1 className="font-heading text-xl font-semibold md:text-2xl">{rangeLabel(days[0], days[6])}</h1>
+          <h1 className="font-heading text-xl font-semibold md:text-2xl">{DATE.format(utc(today))}</h1>
           <p className="text-muted-foreground text-sm">
             {todayCount !== undefined ? `Hari ini ${todayCount} pasien, minggu ini ${rows.length}` : `${rows.length} pasien minggu ini`}
           </p>
@@ -249,7 +262,7 @@ export function AgendaWeek({
           <Button variant="outline" size="icon" onClick={() => shiftWeek(-1)} disabled={pending} aria-label="Minggu lalu">
             <ChevronLeft className="size-4" />
           </Button>
-          <Button variant="outline" className="hidden sm:inline-flex" onClick={goToday} disabled={pending}>
+          <Button variant="outline" onClick={goToday} disabled={pending}>
             Hari ini
           </Button>
           <Button variant="outline" size="icon" onClick={() => shiftWeek(1)} disabled={pending} aria-label="Minggu depan">
@@ -263,6 +276,18 @@ export function AgendaWeek({
           </Button>
         </div>
       </div>
+
+      {bookingWarning && (
+        <div
+          role="alert"
+          className="bg-destructive/10 text-destructive flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm"
+        >
+          <span>{bookingWarning}</span>
+          <Button size="sm" variant="outline" onClick={() => setBookingWarning(null)}>
+            Tutup
+          </Button>
+        </div>
+      )}
 
       <Legend />
 
@@ -291,7 +316,7 @@ export function AgendaWeek({
             <button
               key={d}
               type="button"
-              onClick={() => setSelected(d)}
+              onClick={() => selectDay(d)}
               aria-current={d === selected ? "date" : undefined}
               className={cn(
                 "bg-card cursor-pointer rounded-[10px] border px-0.5 py-1.5 text-center",
@@ -361,7 +386,7 @@ export function AgendaWeek({
               )}
               <button
                 type="button"
-                onClick={() => setSelected(d)}
+                onClick={() => selectDay(d)}
                 className="relative z-10 flex w-full items-baseline gap-1.5 px-1 pb-2 text-left"
               >
                 <span className={cn("font-heading text-xl font-semibold", d === today && "text-primary")}>
