@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useState, useTransition, type CSSProperties } from "react";
 import { Check, ChevronLeft, ChevronRight, Flag, Plus, Stethoscope } from "lucide-react";
 import { loadAgendaWeekAction } from "@/app/admin/agenda-actions";
+import { BookingSheet } from "@/app/admin/booking-sheet";
+import type { BookingEdit, BookingOptions } from "@/app/admin/antrean/forms";
+import { VisitDetailSheet } from "@/app/admin/visit-detail-sheet";
 import { Button } from "@/components/ui/button";
 import type { AgendaRow } from "@/lib/db/agenda";
 import { agendaState, textOn, weekStart } from "@/lib/domain/agenda";
@@ -30,16 +33,34 @@ function hrefFor(row: AgendaRow, canOpenVisit: boolean): string {
   return canOpenVisit ? `/admin/pemeriksaan/${row.id}` : "/admin/antrean";
 }
 
+function editOf(row: AgendaRow, options: BookingOptions): BookingEdit {
+  const owner = options.owners.find(
+    (entry) => entry.pet_name === row.pet_name && entry.client_name === row.client_name,
+  );
+  const service = options.services.find((entry) => entry.name === row.service_name);
+  const doctor = options.doctors.find((entry) => entry.full_name === row.doctor_name);
+  return {
+    id: row.id,
+    petId: owner?.pet_id ?? "",
+    serviceId: service?.id ?? null,
+    doctorId: doctor?.id ?? null,
+    scheduledAt: row.agenda_at,
+    chiefComplaint: null,
+  };
+}
+
 function VisitBox({
   row,
   color,
   full,
   canOpenVisit,
+  onOpen,
 }: {
   row: AgendaRow;
   color: string;
   full?: boolean;
   canOpenVisit: boolean;
+  onOpen?: () => void;
 }) {
   const state = agendaState(row.status);
   const solid = state !== "booking";
@@ -59,19 +80,15 @@ function VisitBox({
   ) : null;
   const time = TIME.format(new Date(row.agenda_at));
   const meta = [row.species, row.client_name, row.doctor_name].filter(Boolean).join(" · ");
-
-  return (
-    <Link
-      href={hrefFor(row, canOpenVisit)}
-      style={style}
-      title={`${row.pet_name} · ${row.service_name ?? "Tanpa layanan"} · ${meta}`}
-      className={cn(
-        "relative block rounded-[10px] border-2 border-[var(--c)] transition-transform active:scale-[0.98]",
-        solid ? "bg-[var(--c)] text-[var(--t)]" : "bg-card hover:bg-muted/50",
-        here && "-translate-y-px shadow-[0_8px_18px_-6px_color-mix(in_oklab,var(--c)_70%,transparent)]",
-        full ? "grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2.5 px-3 py-2.5 pr-10" : "px-2 py-1.5 pr-5 text-xs leading-snug",
-      )}
-    >
+  const title = `${row.pet_name} · ${row.service_name ?? "Tanpa layanan"} · ${meta}`;
+  const className = cn(
+    "relative z-10 block w-full rounded-[10px] border-2 border-[var(--c)] text-left transition-transform active:scale-[0.98]",
+    solid ? "bg-[var(--c)] text-[var(--t)]" : "bg-card hover:bg-muted/50",
+    here && "-translate-y-px shadow-[0_8px_18px_-6px_color-mix(in_oklab,var(--c)_70%,transparent)]",
+    full ? "grid grid-cols-[3rem_minmax(0,1fr)] gap-x-2.5 px-3 py-2.5 pr-10" : "px-2 py-1.5 pr-5 text-xs leading-snug",
+  );
+  const body = (
+    <>
       {full ? (
         <>
           <span className="row-span-2 pt-px text-sm font-semibold tabular-nums opacity-80">{time}</span>
@@ -106,6 +123,20 @@ function VisitBox({
           {icon}
         </span>
       )}
+    </>
+  );
+
+  if (onOpen) {
+    return (
+      <button type="button" onClick={onOpen} style={style} title={title} className={className}>
+        {body}
+      </button>
+    );
+  }
+
+  return (
+    <Link href={hrefFor(row, canOpenVisit)} style={style} title={title} className={className}>
+      {body}
     </Link>
   );
 }
@@ -141,6 +172,8 @@ export function AgendaWeek({
   colors,
   closedWeekdays,
   canOpenVisit,
+  canBook,
+  bookingOptions,
 }: {
   rows: AgendaRow[];
   monday: string;
@@ -149,12 +182,17 @@ export function AgendaWeek({
   colors: Record<ServiceCategory, string>;
   closedWeekdays: number[];
   canOpenVisit: boolean;
+  canBook: boolean;
+  bookingOptions: BookingOptions;
 }) {
   const [monday, setMonday] = useState(initialMonday);
   const [selected, setSelected] = useState(initialSelected);
   const [rows, setRows] = useState(initialRows);
   const [failed, setFailed] = useState(false);
   const [pending, startTransition] = useTransition();
+  const [bookingDate, setBookingDate] = useState<string | null>(null);
+  const [detailRow, setDetailRow] = useState<AgendaRow | null>(null);
+  const [editVisit, setEditVisit] = useState<BookingEdit | null>(null);
 
   const load = (nextMonday: string) => {
     startTransition(async () => {
@@ -188,6 +226,15 @@ export function AgendaWeek({
   const closed = (d: string) => closedWeekdays.includes(weekdayOfDate(d));
   const todayCount = byDay.get(today)?.length;
   const selectedRows = byDay.get(selected) ?? [];
+  const openDetail = (row: AgendaRow) => {
+    setDetailRow(row);
+    setEditVisit(editOf(row, bookingOptions));
+  };
+  const openBooking = (date: string) => {
+    setEditVisit(null);
+    setBookingDate(date);
+  };
+  const isBooking = (row: AgendaRow) => agendaState(row.status) === "booking";
 
   return (
     <section className="space-y-4" aria-busy={pending}>
@@ -268,9 +315,25 @@ export function AgendaWeek({
         ) : (
           <div className="space-y-2">
             {selectedRows.map((row) => (
-              <VisitBox key={row.id} row={row} color={colorOf(row)} full canOpenVisit={canOpenVisit} />
+              <VisitBox
+                key={row.id}
+                row={row}
+                color={colorOf(row)}
+                full
+                canOpenVisit={canOpenVisit}
+                onOpen={isBooking(row) ? () => openDetail(row) : undefined}
+              />
             ))}
           </div>
+        )}
+        {canBook && (
+          <button
+            type="button"
+            onClick={() => openBooking(selected)}
+            className="text-muted-foreground hover:bg-muted/50 w-full rounded-xl border border-dashed py-3 text-center text-sm font-medium"
+          >
+            Tambah booking
+          </button>
         )}
       </div>
 
@@ -283,15 +346,23 @@ export function AgendaWeek({
             <div
               key={d}
               className={cn(
-                "bg-card min-h-[420px] min-w-0 rounded-xl border p-2",
+                "bg-card relative min-h-[420px] min-w-0 rounded-xl border p-2",
                 d === today && "border-primary ring-primary ring-1",
                 isClosed && "bg-muted",
               )}
             >
+              {canBook && !closed(d) && (
+                <button
+                  type="button"
+                  onClick={() => openBooking(d)}
+                  aria-label={`Tambah booking ${DAY.format(utc(d))} ${MONTH.format(utc(d))}`}
+                  className="absolute inset-0 rounded-xl"
+                />
+              )}
               <button
                 type="button"
                 onClick={() => setSelected(d)}
-                className="flex w-full items-baseline gap-1.5 px-1 pb-2 text-left"
+                className="relative z-10 flex w-full items-baseline gap-1.5 px-1 pb-2 text-left"
               >
                 <span className={cn("font-heading text-xl font-semibold", d === today && "text-primary")}>
                   {DAY.format(utc(d))}
@@ -304,11 +375,17 @@ export function AgendaWeek({
                 )}
               </button>
               {isClosed ? (
-                <p className="text-muted-foreground px-1 text-xs">Tutup</p>
+                <p className="text-muted-foreground relative z-10 px-1 text-xs">Tutup</p>
               ) : (
                 <div className="space-y-1.5">
                   {list.map((row) => (
-                    <VisitBox key={row.id} row={row} color={colorOf(row)} canOpenVisit={canOpenVisit} />
+                    <VisitBox
+                      key={row.id}
+                      row={row}
+                      color={colorOf(row)}
+                      canOpenVisit={canOpenVisit}
+                      onOpen={isBooking(row) ? () => openDetail(row) : undefined}
+                    />
                   ))}
                 </div>
               )}
@@ -316,6 +393,31 @@ export function AgendaWeek({
           );
         })}
       </div>
+
+      {detailRow && (
+        <VisitDetailSheet
+          open
+          onOpenChange={(next) => {
+            if (!next) {
+              setDetailRow(null);
+              setEditVisit(null);
+            }
+          }}
+          row={detailRow}
+          booking={canBook && editVisit ? { ...bookingOptions, editVisit } : undefined}
+          canOpenVisit={canOpenVisit}
+          onChanged={() => load(monday)}
+        />
+      )}
+
+      <BookingSheet
+        open={bookingDate !== null}
+        onOpenChange={(next) => {
+          if (!next) setBookingDate(null);
+        }}
+        booking={{ ...bookingOptions, defaultDate: bookingDate ?? today }}
+        onSaved={() => load(monday)}
+      />
     </section>
   );
 }
