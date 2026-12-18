@@ -37,6 +37,8 @@ const PATH = "/admin/kasir";
 
 const CASHIER_ROLES = ["admin", "receptionist"] as const;
 
+const INVOICE_CREATORS = ["admin", "receptionist", "vet", "paramedic"] as const;
+
 const STAFF_ROLES = ["admin", "receptionist", "vet", "paramedic"] as const;
 
 function revalidateInvoice(invoiceId: string): void {
@@ -111,7 +113,7 @@ export async function createInvoiceAction(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
-  const g = await guardStaff([...CASHIER_ROLES], PATH);
+  const g = await guardStaff([...INVOICE_CREATORS], PATH);
   if ("error" in g) return g.error;
 
   const visitId = text(formData, "visit_id");

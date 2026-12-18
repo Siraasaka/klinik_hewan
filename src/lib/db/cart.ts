@@ -21,6 +21,7 @@ export type CartCatalogItem = {
   price: number;
   refType: CartRefType;
   refId: string;
+  stock: number | null;
 };
 
 export type CartCatalog = {
@@ -112,7 +113,7 @@ export async function listCartCatalog(): Promise<CartCatalog> {
   const supabase = await getSupabaseServerClient();
   const today = todayWib();
 
-  const [services, prices, drugs, vaccines] = await Promise.all([
+  const [services, prices, drugs, drugStock, vaccines] = await Promise.all([
     supabase
       .from("services")
       .select("id, name, category")
@@ -125,10 +126,11 @@ export async function listCartCatalog(): Promise<CartCatalog> {
       .lte("valid_from", today)
       .order("valid_from", { ascending: false }),
     supabase.from("drugs").select("id, name, unit, sell_price").eq("active", true).order("name"),
+    supabase.from("v_drug_stock").select("id, stock"),
     supabase.from("vaccine_programs").select("id, name").eq("active", true).order("name"),
   ]);
 
-  const failed = [services, prices, drugs, vaccines].find((result) => result.error);
+  const failed = [services, prices, drugs, drugStock, vaccines].find((result) => result.error);
   if (failed?.error) throw new Error(`Gagal memuat katalog: ${failed.error.message}`);
 
   const priceByService = new Map<string, number>();
@@ -139,6 +141,11 @@ export async function listCartCatalog(): Promise<CartCatalog> {
     }
   }
 
+  const stockByDrug = new Map<string, number>();
+  for (const row of drugStock.data ?? []) {
+    stockByDrug.set(row.id as string, (row.stock as number | null) ?? 0);
+  }
+
   return {
     services: (services.data ?? []).map((row) => ({
       key: `service:${row.id}`,
@@ -146,6 +153,7 @@ export async function listCartCatalog(): Promise<CartCatalog> {
       price: priceByService.get(row.id) ?? 0,
       refType: "service" as const,
       refId: row.id as string,
+      stock: null,
     })),
     drugs: (drugs.data ?? []).map((row) => ({
       key: `drug:${row.id}`,
@@ -153,6 +161,7 @@ export async function listCartCatalog(): Promise<CartCatalog> {
       price: (row.sell_price as number | null) ?? 0,
       refType: "drug" as const,
       refId: row.id as string,
+      stock: stockByDrug.get(row.id as string) ?? 0,
     })),
     vaccines: (vaccines.data ?? []).map((row) => ({
       key: `vaccine:${row.id}`,
@@ -160,6 +169,7 @@ export async function listCartCatalog(): Promise<CartCatalog> {
       price: 0,
       refType: "vaccine" as const,
       refId: row.id as string,
+      stock: null,
     })),
   };
 }
